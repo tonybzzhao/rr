@@ -12,7 +12,7 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const isRing=p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net==='Havenbolme'&&/^S1[12]$/.test(p.line));
  const ring=isRing?rrRingWay(p.mp):null;
  if(ring&&p.net==='Havenbolme')p.line=ring==='cw'?'S11':'S12';
- const label=ring&&p.net!=='Havenbolme'?'O':p.type==='Local'?(p.pat==='S'?p.line:p.line.replace(/\d+/g,'')):p.pat==='AX'?'AX':p.pat+' '+p.line,plat=String(p.dir),platforms=Object.fromEntries(p.stops.map(n=>[n,plat]));
+ const label=ring&&p.net!=='Havenbolme'?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,plat=String(p.dir),platforms=Object.fromEntries(p.stops.map(n=>[n,plat]));
  for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
   TRAINS.push({id:`${p.type==='Local'?p.line:label}·${p.code}-${p.dir}${String(hh).padStart(2,'0')}${p.type==='Local'||p.pat==='AX'?String(s0%60).padStart(2,'0'):''}`,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,ring})}}
 /* Daily operations. The timetable is identical every day; what changes is
@@ -177,7 +177,7 @@ const RR_LOCAL_COLORS={O:'#5A6B7B',A:'#D3141E',B:'#C25500',C:'#00803A',D:'#005EA
 // Letters I-Z for the bigger run-8 networks (user 2026-11-25 "color coding stopped for local": they all fell back to the Local
 // red); a ring labelled "Ring" takes the ring grey O.
 const rrLocalKey=t=>{const l=String(t.label||t.line);return l==='Ring'?'O':l[0]};
-function rrLineColor(t){return t?.type==='Local'?(t.network==='Havenbolme'?C.Local:(t.network==='Peiting'&&RR_PEITING_COLORS[rrLocalKey(t)])||RR_LOCAL_COLORS[rrLocalKey(t)]||C.Local):null}   // S-Bahn Havenbolme is RR Local: one colour, the Local red
+function rrLineColor(t){return t?.type==='Local'?((t.network==='Peiting'&&RR_PEITING_COLORS[rrLocalKey(t)])||RR_LOCAL_COLORS[rrLocalKey(t)]||C.Local):null}   // S-Bahn Havenbolme is RR Local: one colour, the Local red
 // Line colours in the panels meet WCAG AA (4.5:1 for badge text). Light colours (Peiting yellow and orange) keep dark ink;
 // every other line colour carries white text, deepened just enough where the brand colour is too pale for it (Peiting green, pink).
 // The map keeps the brand colours (rrMapColor).
