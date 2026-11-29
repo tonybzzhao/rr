@@ -9,10 +9,10 @@ function rrRingWay(mp){const pts=GRAPH.paths?.[mp]?rrMapPath(mp).map(i=>GRAPH.pt
  const c=[pts.reduce((a,p)=>a+p[0],0)/pts.length,pts.reduce((a,p)=>a+p[1],0)/pts.length];let s_=0;
  for(let i=1;i<pts.length;i++)s_+=(pts[i-1][0]-c[0])*(pts[i][1]-c[1])-(pts[i-1][1]-c[1])*(pts[i][0]-c[0]);return s_>0?'cw':'ccw'}
 if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
- const isRing=p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net==='Havenbolme'&&/^S1[12]$/.test(p.line));
+ const isRing=p.ring===1||p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net==='Havenbolme'&&/^S1[12]$/.test(p.line));   // ring = 1: the builder's closed loop, any label or tier (2026-11-29)
  const ring=isRing?rrRingWay(p.mp):null;
  if(ring&&p.net==='Havenbolme')p.line=ring==='cw'?'S11':'S12';
- const label=ring&&p.net!=='Havenbolme'?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,plat=String(p.dir),platforms=Object.fromEntries(p.stops.map(n=>[n,plat]));
+ const label=ring&&p.type==='Local'&&p.net!=='Havenbolme'?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,plat=String(p.dir),platforms=Object.fromEntries(p.stops.map(n=>[n,plat]));
  for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
   TRAINS.push({id:`${p.type==='Local'?p.line:label}·${p.code}-${p.dir}${String(hh).padStart(2,'0')}${p.type==='Local'||p.pat==='AX'?String(s0%60).padStart(2,'0'):''}`,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,ring})}}
 /* Daily operations. The timetable is identical every day; what changes is
@@ -235,8 +235,9 @@ function rrRingIcon(t){return t.ring?`<svg class="rr-action-icon rr-ring-icon" a
 // "via": the next main stations or interchanges (Mainline / Regio) the train calls at after this station (before it, for
 // arrivals), the end itself left out - two for a ring train, one otherwise.
 function rrVia(t,isArrival,n=t.ring?2:1){const i0=t.hereIndex??t.route.findIndex(r=>r[0]===currentStation);if(i0<0)return [];
- const seq=isArrival?t.route.slice(0,i0).reverse():t.route.slice(i0+1),end=isArrival?t.origin:t.dest,out=[];
+ const seq=t.ring?(isArrival?[...t.route.slice(0,i0).reverse(),...t.route.slice(i0+1,-1).reverse()]:[...t.route.slice(i0+1),...t.route.slice(1,i0)]):isArrival?t.route.slice(0,i0).reverse():t.route.slice(i0+1),end=isArrival?t.origin:t.dest,out=[];   // a ring: round the loop (2026-11-29)
  for(const [nm] of seq){if(nm===end&&!t.ring)continue;const s_=S.get(nm);if(LABELS.includes(nm)||/[MR]/.test(s_?.sys||'')&&s_?.sys!==(t.type==='Regio'?'R':'')){out.push(nm);if(out.length>=n)break}}
+ if(t.ring&&!out.length)for(const [nm] of seq){if(nm!==t.route[i0][0]&&!out.includes(nm)){out.push(nm);if(out.length>=n)break}}   // a ring with no main station on it: its next calls
  const air=rrViaAirport(t,seq,end);if(air&&!out.includes(air))out.push(air);return out}
 // a Regio or Local train always names the airport it calls at on the way (user 2026-11-21), the end itself left out
 function rrViaAirport(t,seq,end){if(t.type!=='Regio'&&t.type!=='Local')return null;for(const [nm] of seq)if(nm!==end&&rrIsAirport(nm))return nm;return null}
@@ -855,14 +856,15 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
    stations in clockwise order (from the station you came from), a return track closing the loop, clockwise down the list and
    anticlockwise up it - and the next departures each way round. */
 function rrRingRoute(type,net,line,from=currentStation){
- const trains=TRAINS.filter(t=>t.ring&&t.network===net);if(!trains.length)return;
+ const ofRing=t=>t.ring&&t.type===type&&t.network===net&&(net==='Havenbolme'||String(t.line)===String(line)||t.label===line);   // this ring only (Marenia: R1160 among other lines)
+ const trains=TRAINS.filter(ofRing);if(!trains.length)return;
  const cw=trains.filter(t=>t.ring==='cw').sort((a,b)=>b.route.length-a.route.length)[0]||trains[0];
  const loop=cw.route.map(r=>r[0]);if(loop.length>1&&loop[0]===loop.at(-1))loop.pop();
  const k=loop.indexOf(from),order=k>0?loop.slice(k).concat(loop.slice(0,k)):loop;
  const ccw=trains.find(t=>t.ring==='ccw'),badges=net==='Havenbolme'&&ccw?rrBadge(cw)+rrBadge(ccw):rrBadge(cw);
  rrDetailsHeading('Route details','rr-ui-more');$('focusRoute').hidden=false;
  let deps='';
- if(order.includes(from)){const up=upcoming(from).filter(t=>t.ring&&t.network===net),g=new Map();
+ if(order.includes(from)){const up=upcoming(from).filter(ofRing),g=new Map();
   for(const t of up){if(!g.has(t.ring))g.set(t.ring,[]);if(g.get(t.ring).length<3)g.get(t.ring).push(t)}
   deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${['cw','ccw'].filter(w=>g.has(w)).map(w=>`<div class="route-dir"><div class="rr-card-sub ring-dir">${rrRingIcon({ring:w})}<span>${rrRingName(w)}</span></div>${g.get(w).map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">via ${(rrVia(t,false).map(rrStnText).join(' · '))||rrStnText(t.dest)}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`}
  // the ring as a long oval (user 2026-11-20): stations evenly down both sides - clockwise down the right side from the station

@@ -156,7 +156,7 @@
     const d=(ra.top+ra.height/2)-(rb.top+rb.height/2);if(Math.abs(d)>1.5){bad('items in a row not centred on each other',view+': '+(a.className.baseVal??a.className)+' / '+(b.className.baseVal??b.className)+' '+d.toFixed(1)+' px');break outer}}}};
   const st=LABELS.find(n=>S.has(n));setCurrentStation(st);scan('board');fillStationInfo(st);detail.querySelectorAll('details').forEach(d=>d.open=true);scan('station information');
   for(const ty of ['Local','Regio','InterCity']){const t=upcoming(st).find(x=>x.type===ty);if(t){chooseTrain(t);scan('train '+ty)}}
-  const tr=TRAINS.find(x=>x.ring);if(tr){setCurrentStation(tr.route[1][0]);chooseTrain(tr);scan('ring train');fillRouteInfo('Local',tr.network,tr.line,tr.route[1][0]);scan('ring route')}
+  for(const tr of [...new Map(TRAINS.filter(x=>x.ring).map(x=>[x.type+x.network+x.line,x])).values()]){setCurrentStation(tr.route[1][0]);chooseTrain(tr);scan('ring train');fillRouteInfo(tr.type,tr.network,tr.line,tr.route[1][0]);scan('ring route')}
   const tl=TRAINS.find(x=>x.type==='Local'&&!x.ring);fillRouteInfo('Local',tl.network,tl.line,tl.route[0][0]);scan('route');
   for(const n of new Set(TRAINS.filter(x=>x.type==='Local').map(x=>x.network))){fillLocalSystem(n);scan('network '+n)}
   const js=findJourneys(st,TRAINS.find(x=>x.type==='Local'&&x.route.some(r=>r[0]===st))?.route.at(-1)[0]||st,false);if(js[0]){chooseJourney(js[0]);scan('journey')}
@@ -188,7 +188,25 @@
      k=v.indexOf(n,k+n.length)}}}};
   const ap=[...S.keys()].filter(n=>rrIsAirport(n)&&TRAINS.some(t=>t.route.some(r=>r[0]===n)));
   let nb=0;for(const st of STATIONS.map(s=>s.name)){if(nb>=6)break;if(!upcoming(st).slice(0,12).some(t=>rrVia(t,false).some(rrIsAirport)))continue;nb++;setCurrentStation(st);await scan('board '+st)}   // timetables whose via lines name an airport
-  for(const t of TRAINS.filter(t=>t.ring).slice(0,2)){fillRouteInfo('Local',t.network,t.line,t.route[1][0]);await scan('ring route')}
+  for(const t of TRAINS.filter(t=>t.ring).slice(0,2)){fillRouteInfo(t.type,t.network,t.line,t.route[1][0]);await scan('ring route')}
+ // RING PROTOCOL (user 2026-11-22; 2026-11-29 "you forgot our protocol of presenting ring line"): every closed-loop pattern (first stop =
+ // last stop) runs as ring trains (cw / ccw) both ways round; the board shows its Outer / Inner circle badge and 'via'; the calling list
+ // ends with 'continues'; the ring route page draws the loop ('Ring line') with only this line's trains; the network page says 'Ring line'
+ {let nr=0;const st1=currentStation;
+  for(const p of RR_PATTERNS.filter(p=>p.stops.length>2&&p.stops[0]===p.stops.at(-1))){const ts=TRAINS.filter(t=>t.mp===p.mp),nm=p.type+' '+p.net+' '+p.line;nr++;
+   if(!ts.length||!ts.every(t=>t.ring==='cw'||t.ring==='ccw')){bad('closed-loop service not shown as a ring (cw / ccw)',nm);continue}
+   const t0=ts[0],mine=TRAINS.filter(t=>t.ring&&t.type===t0.type&&t.network===t0.network&&t.line===t0.line);
+   if(!mine.some(t=>t.ring==='cw')||!mine.some(t=>t.ring==='ccw'))bad('ring not run both ways round (Outer and Inner circle)',nm);
+   const at=t0.route[1][0];setCurrentStation(at);
+   if(upcoming(at).some(t=>mine.includes(t))&&!board.querySelector('.rr-ring-tag'))bad('station board without the Outer / Inner circle badge',nm+' at '+at);
+   if(!/^via /.test(rrDestText(t0))&&!/circle/.test(rrDestText(t0)))bad('ring train not named via its next main station',nm);
+   chooseTrain(t0);if(!detail.querySelector('.stop-continues'))bad('ring train calling list does not continue round the circle',nm);
+   fillRouteInfo(t0.type,t0.network,t0.line,at);
+   if(!detail.querySelector('.ring-oval')||!detail.querySelector('.ring-facts'))bad('ring route page missing (loop / Ring line)',nm);
+   else{const ids=[...detail.querySelectorAll('.route-dep[data-train]')].map(b=>b.dataset.train);if(ids.some(id=>!mine.some(t=>String(t.id)===id)))bad('ring route page lists another line\'s trains',nm)}
+   if(t0.type==='Local'){fillLocalSystem(t0.network,at);if(!detail.querySelector('.system-line .ring-facts'))bad('network page without its Ring line',nm)}   // Regio has no network page (user 2026-11-22)
+  }
+  if(st1)setCurrentStation(st1);out.counts['ring protocol: closed-loop services checked']=nr}
   if(st0)setCurrentStation(st0);out.counts['airport names in texts checked']=nv}
  // train formation: no coach selected at first; clicking a coach selects it, clicking it again deselects it (user 2026-11-20)
  {const t=TRAINS.find(x=>x.type!=='Local'&&RR_FORMATIONS[rrFormationKey(x)]);if(t){setCurrentStation(t.route[0][0]);chooseTrain(t);const w=detail.querySelector('.rr-formation');
