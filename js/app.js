@@ -1372,15 +1372,46 @@ const ctx=document.createElement('canvas').getContext('2d');
 // A screen-space grid for the name placement (2026-11-22 load/zoom profile): each candidate spot asked every on-screen
 // segment, dot and placed name whether it was in the way. The grid hands a test only the items whose box shares a cell with
 // the queried box, so the same predicates give the same answers. Boxes are clamped to just beyond the map.
-function rrScreenGrid(){const G=48,cells=new Map(),lo=-G,hx=W+G,hy=H+G;
- const span=(a,b,hi)=>[Math.floor(Math.max(lo,Math.min(a,b))/G),Math.floor(Math.min(hi,Math.max(a,b))/G)];
- return{add(x0,y0,x1,y1,it){const [i0,i1]=span(x0,x1,hx),[j0,j1]=span(y0,y1,hy);for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=(i+2)*65536+j+2;let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(it)}},
-  some(x0,y0,x1,y1,fn){const [i0,i1]=span(x0,x1,hx),[j0,j1]=span(y0,y1,hy);for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const c=cells.get((i+2)*65536+j+2);if(c)for(const it of c)if(fn(it))return true}return false}}}
+function rrScreenGrid(){
+ const cellSize=48,cells=new Map(),minEdge=-cellSize,maxX=W+cellSize,maxY=H+cellSize;
+ const lower=(a,b)=>Math.floor(Math.max(minEdge,Math.min(a,b))/cellSize);
+ const upper=(a,b,limit)=>Math.floor(Math.min(limit,Math.max(a,b))/cellSize);
+ return{
+  add(x0,y0,x1,y1,value){
+   const xMin=lower(x0,x1),xMax=upper(x0,x1,maxX),yMin=lower(y0,y1),yMax=upper(y0,y1,maxY);
+   for(let x=xMin;x<=xMax;x++)for(let y=yMin;y<=yMax;y++){
+    const key=(x+2)*65536+y+2;
+    let cell=cells.get(key);
+    if(!cell)cells.set(key,cell=[]);
+    cell.push(value);
+   }
+  },
+  some(x0,y0,x1,y1,predicate){
+   const xMin=lower(x0,x1),xMax=upper(x0,x1,maxX),yMin=lower(y0,y1),yMax=upper(y0,y1,maxY);
+   for(let x=xMin;x<=xMax;x++)for(let y=yMin;y<=yMax;y++){
+    const cell=cells.get((x+2)*65536+y+2);
+    if(cell)for(const value of cell)if(predicate(value))return true;
+   }
+   return false;
+  }
+ };
+}
 function rectOverlap(a,b,g=5){return a.x-g<b.x+b.w && a.x+a.w+g>b.x && a.y-g<b.y+b.h && a.y+a.h+g>b.y}
 function inRect(x,y,r){return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h}
 function lineRect(x1,y1,x2,y2,r){
- let t0=0,t1=1;const dx=x2-x1,dy=y2-y1;
- for(const [p,q] of [[-dx,x1-r.x],[dx,r.x+r.w-x1],[-dy,y1-r.y],[dy,r.y+r.h-y1]]){if(Math.abs(p)<1e-8){if(q<0)return false}else{const t=q/p;if(p<0){if(t>t1)return false;t0=Math.max(t0,t)}else{if(t<t0)return false;t1=Math.min(t1,t)}}}return t0<=t1
+ const dx=x2-x1,dy=y2-y1;
+ let start=0,end=1;
+ if(Math.abs(dx)<1e-8){
+  if(x1<r.x||x1>r.x+r.w)return false;
+ }else{
+  const left=(r.x-x1)/dx,right=(r.x+r.w-x1)/dx;
+  start=Math.max(start,Math.min(left,right));
+  end=Math.min(end,Math.max(left,right));
+  if(start>end)return false;
+ }
+ if(Math.abs(dy)<1e-8)return y1>=r.y&&y1<=r.y+r.h;
+ const top=(r.y-y1)/dy,bottom=(r.y+r.h-y1)/dy;
+ return Math.max(start,Math.min(top,bottom))<=Math.min(end,Math.max(top,bottom));
 }
 // Two-line candidates are measured in screen pixels and attached to the actual dot.
 // Airport glyph: the RR airport pictogram is a font character (U+2708 in fonts/RRGlyphs.woff), one no-break space after the name
