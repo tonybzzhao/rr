@@ -971,8 +971,8 @@ body{font-size:14px}
  color:inherit;vertical-align:middle;font:inherit;min-width:0;max-width:100%;text-align:left}
 .rr-service-identity>span{color:inherit;font:inherit;white-space:normal;overflow-wrap:anywhere}
 .rr-service-logo{height:.5em;width:1.08em;flex:0 0 1.08em;display:block;color:var(--rr-service-identity-color);fill:currentColor}
-/* Train detail Service fact: exactly 125% of the v15 emblem, text unchanged. */
-.info-grid .rr-service-logo{height:.625em;width:1.35em;flex:0 0 1.35em}
+/* Match the RR mark size in Train details and Station information. */
+.info-grid .rr-service-logo,.station-services .rr-service-logo{height:.625em;width:1.35em;flex:0 0 1.35em}
 .info-grid .rr-service-identity{justify-content:flex-start}
 .journey-leg-heading .rr-service-identity{font-size:inherit;font-weight:700}
 .station-fac-link{justify-content:flex-start;gap:7px}
