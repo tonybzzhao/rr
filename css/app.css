@@ -2411,7 +2411,4 @@ body{font-size:14px}
 
 
 .route-contrast-edge{fill:none;stroke:var(--rail-highlight-outline,#515D69);stroke-width:7.5;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.stop-list[style*="--rr-timeline-edge"] .stop-marker::before,
-.stop-list[style*="--rr-timeline-edge"] .stop-icon{
- box-shadow:0 0 0 1px var(--rr-timeline-edge,transparent);
-}
+.label.route-label-contrast{paint-order:stroke fill;stroke-width:1.35px;stroke-linejoin:round}

@@ -131,17 +131,6 @@ function rrVisibleServiceAccent(color) {
  if (color === RR_TRAVELLED_C[C.Nightline]) return RR_UI_CSS_COLOR('--travel-night');
  return rrLocalAccentTokens.has(color) ? RR_UI_CSS_COLOR(rrLocalAccentTokens.get(color)) : color;
 }
-function rrReadableRouteLabelColor(color){
- // Route labels on the map meet WCAG AA (4.5:1) against the land colour of the current theme:
- // a colour too pale for the light map is deepened, one too dark for the dark map (Peiting navy) is lifted.
- const base=rrVisibleServiceAccent(color),px=v=>{v=String(v).trim();if(/^#[0-9a-f]{6}$/i.test(v))return [1,3,5].map(i=>parseInt(v.substr(i,2),16));const m=v.match(/rgba?\(([^)]+)\)/);return m?m[1].split(/[ ,\/]+/).filter(Boolean).slice(0,3).map(Number):null};
- let c=px(base);const bg=px(RR_UI_CSS_COLOR('--map-land'))||[251,251,250];if(!c)return base;
- const Y=v=>v.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4}).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);
- const ratio=v=>{const a=Y(v),b=Y(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)},lift=Y(bg)<.2;
- if(ratio(c)>=4.5)return base;
- for(let k=0;k<60&&ratio(c)<4.5;k++)c=lift?c.map(x=>x+(255-x)*.08):c.map(x=>x*.94);
- return `rgb(${c.map(Math.round)})`;
-}
 const RR_TRAVELLED_C=Object.freeze({
  [C.Max]:RR_UI_CSS_COLOR('--rr-base-travel-main'),[C.VIA]:RR_UI_CSS_COLOR('--rr-base-travel-via'),
  [C.Nightline]:RR_UI_CSS_COLOR('--rr-base-travel-night'),[C.Regio]:RR_UI_CSS_COLOR('--rr-base-travel-regio')
@@ -205,6 +194,10 @@ const rrHexY = color => [1, 3, 5].map(i => {
  const c = parseInt(color.substr(i, 2), 16) / 255;
  return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
 }).reduce((sum, channel, i) => sum + channel * [.2126, .7152, .0722][i], 0);
+function rrPaintContrast(foreground, background) {
+ const a = rrHexY(foreground), b = rrHexY(background);
+ return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+}
 function rrTrainCss(t) {
  const operator = rrOpenAccessCode(t);
  const local = rrLocalAccentTokens.get(rrLineColor(t));
@@ -219,27 +212,25 @@ function rrOfficialAccent(t) {
  return operator ? RR_UI_CSS_COLOR('--rr-oao-official-' + operator.toLowerCase()) : rrLineColor(t) || C[t.type] || C.Max;
 }
 function rrInk(t) {
- const level = rrHexY(rrOfficialAccent(t));
- return level > 1.05 / 4.5 - .05 ? ';--rr-badge-ink:light-dark(#000,#FFF)' : '';
+ if (rrOutline(t) && !rrOpenAccessCode(t)) return '';
+ return rrPaintContrast(rrOfficialAccent(t), '#FFFFFF') < 4.5 ? ';--rr-badge-ink:light-dark(#000,#FFF)' : '';
 }
 const rrAccentBorders = new Map();
 function rrAccentNeedsBorder(accent) {
  const color = rrVisibleServiceAccent(accent);
  if (!/^#[0-9a-f]{6}$/i.test(color)) return false;
- const key = document.documentElement.dataset.theme + '|' + color;
- if (rrAccentBorders.has(key)) return rrAccentBorders.get(key);
- const level = rrHexY(color);
- const needsBorder = ['--map-land', '--map'].some(token => {
-  const background = RR_UI_CSS_COLOR(token);
-  if (!/^#[0-9a-f]{6}$/i.test(background)) return false;
-  const y = rrHexY(background);
-  return (Math.max(level, y) + .05) / (Math.min(level, y) + .05) < 3;
- });
- rrAccentBorders.set(key, needsBorder);
- return needsBorder;
+ const land = RR_UI_CSS_COLOR('--map-land'), water = RR_UI_CSS_COLOR('--map');
+ const key = [color, land, water].join('|');
+ if (!rrAccentBorders.has(key)) {
+  rrAccentBorders.set(key, [land, water].some(background => rrPaintContrast(color, background) < 3));
+ }
+ return rrAccentBorders.get(key);
 }
-function rrTimelineEdge(t) {
- return rrHexY(rrOfficialAccent(t)) > .24 ? ';--rr-timeline-edge:light-dark(#515D69,transparent)' : '';
+function rrRouteLabelHalo(color) {
+ const land = RR_UI_CSS_COLOR('--map-land'), water = RR_UI_CSS_COLOR('--map');
+ if (rrPaintContrast(color, land) >= 4.5 && rrPaintContrast(color, water) >= 4.5) return '';
+ // Keep the exact route colour in each glyph. The contrasting halo keeps it readable against the map.
+ return ['#182027', '#000000', '#FFFFFF'].find(halo => rrPaintContrast(color, halo) >= 4.5);
 }
 // The one train badge: service colour, outline for InterCity and Regio RS, label (Regio shows the line, e.g. RX 37).
 // Where a train is going, as the board shows it: a ring train by its direction (it never really ends), others by their end.
@@ -1352,7 +1343,7 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
  const fold=here>=5?here-2:0,ckDay=rrTrainDayBase(t);
  const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><div class="stop-time"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span><span class="jt-chevron" aria-hidden="true"></span></button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${stopTimeMarkup(t,i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</div>`).join('');
- detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${t.type==='Regio'||t.type==='Local'?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${stopTimeMarkup(t,here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div></div></div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval">${statusTag(stopStatus(t,here))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)${rrTimelineEdge(t)}">${stops}${rrRingContinues(t)}</div>${rrCoachFormation(t)}`;
+ detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${t.type==='Regio'||t.type==='Local'?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${stopTimeMarkup(t,here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div></div></div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval">${statusTag(stopStatus(t,here))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${rrCoachFormation(t)}`;
  if(rrTrainReturn?.trainId===t.id){const ret=rrTrainReturn;$('backToJourney').addEventListener('click',()=>rrReturnToJourney(ret))}
  requestAnimationFrame(rrEnsureCoachVisible);
  detail.querySelector('.train-route-link')?.addEventListener('click',()=>fillRouteInfo(t.type,t.network,t.line,currentStation));
@@ -1766,11 +1757,10 @@ function drawMap(){
   const colors=selectedJourney?legStationColors.get(s.name)||[]:[];
   const activeColors=selected&&selectedPath.length?(colors.length?colors:[passedTrainColor&&!current&&passedStationNames.has(s.name)?RR_UI_CSS_COLOR('--passed'):routeColor]):[];
   const transferMarker=selected&&selectedPath.length?interchangeMarkers.get(s.name):null;
-  if(selected&&(selectedTrain||selectedJourney)&&activeColors.length){
-   // A mixed-colour interchange has a neutral name; the split station ring
-   // preserves each connecting service colour. Same-colour names stay coloured.
+  if(activeColors.length&&(selectedTrain||selectedJourney||selectedRouteLine)){
+   // The dedicated interchange mark and name use neutral ink when two service colours meet.
    const mixedServiceInterchange=transferMarker?.colors.length>1;
-   selectedLabelColors.set(s.name,mixedServiceInterchange?RR_UI_CSS_COLOR('--ink'):rrReadableRouteLabelColor(activeColors.at(-1)));
+   selectedLabelColors.set(s.name,mixedServiceInterchange?RR_UI_CSS_COLOR('--ink'):rrVisibleServiceAccent(activeColors.at(-1)));
   }
   if(activeColors.length)g.setAttribute('data-service-colors',activeColors.map(rrVisibleServiceAccent).join(','));
   if(transferMarker)g.setAttribute('data-interchange-colors',transferMarker.colors.map(rrVisibleServiceAccent).join(','));
@@ -1963,17 +1953,24 @@ function drawMap(){
   if(missCost()>=was.cost){({placedGrid,named,plan,misses}=was);for(const v of visible)v.hidden=false;for(const v of was.hid)v.hidden=true;break}}
  for(const v of visible)if(v.hidden)v.g.remove();
  for(const {name,chosen,important,mixedServiceInterchange,tripHub,fontSize} of plan){
-  const group=se('g',{class:'station-label',role:'button',tabindex:0,'aria-label':`Show departures at ${name}`});
+  const group=se('g',{class:'station-label',role:'button',tabindex:0,'aria-label':`Show departures at ${name}`,'data-station':name});
   const textX=chosen.anchor==='end'?chosen.x+chosen.w:chosen.anchor==='middle'?chosen.x+chosen.w/2:chosen.x;
   const text=se('text',{x:textX,y:chosen.y+fontSize,'text-anchor':chosen.anchor,style:`font-size:${fontSize}px`,class:'label'+(important?' important':'')+(chosen.overLines?' over-lines':''),'pointer-events':'all'});
   const routeNameColor=selectedLabelColors.get(name);
   if(routeNameColor){
    text.style.fill=routeNameColor;
+   if(!mixedServiceInterchange){
+    const halo=rrRouteLabelHalo(routeNameColor);
+    if(halo){
+     text.classList.add('route-label-contrast');
+     text.style.stroke=halo;
+    }
+   }
    if(mixedServiceInterchange){
     text.style.fontWeight='700';
     text.setAttribute('data-interchange-label','mixed');
    }
-   text.setAttribute('data-route-label',selectedTrain&&passedStationNames.has(name)?'passed':'forthcoming');
+   text.setAttribute('data-route-label',selectedTrain&&name!==currentStation&&passedStationNames.has(name)?'passed':'forthcoming');
   }
   if(tripHub)text.setAttribute('data-trip','hub');
   if(selectedTrain&&passedStationNames.has(name)&&name!==currentStation)text.setAttribute('data-trip','passed');
@@ -2702,7 +2699,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   const walking=j.walks?.find(w=>w.before===index);
   if(walking)rows+=rrWalkTimeline(walking,rrJourneyDay);
   const t=leg.train,last=index===j.legs.length-1;
-  const accent=`--leg:${rrTrainCss(t)}${rrTimelineEdge(t)}`;
+  const accent=`--leg:${rrTrainCss(t)}`;
   const calls=t.route.slice(leg.fromIdx+1,leg.toIdx);
   const callsId=`jt-calls-${index}`;
   const stopsLabel=calls.length?`${calls.length} ${calls.length===1?'stop':'stops'}`:'Non-stop';
