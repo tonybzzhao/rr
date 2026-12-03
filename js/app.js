@@ -1826,10 +1826,7 @@ function drawMap(){
   const important=rrTrip?tripKey:RR_MAP_LABELS.has(name);
   const mixedServiceInterchange=!!(selectedJourney&&selectedPath.length&&selectedSet.has(name)&&interchangeMarkers.get(name)?.colors.length>1);
   const minor=(!!byVisible.get(name)?.regio&&!important)||tripHub;
-  const accent=selectedLabelColors.get(name);
-  // Large bold text meets the dark map contrast target while sharing the same white-text badge accent.
-  const large=accent&&[RR_UI_CSS_COLOR('--map-land'),RR_UI_CSS_COLOR('--map')].some(bg=>rrPaintContrast(accent,bg)<4.5);
-  const fontSize=large?19:minor?12.5:15.625,weight=large||important||mixedServiceInterchange?700:500,lh=large?22:minor?14.5:18.125;
+  const fontSize=minor?12.5:15.625,weight=important||mixedServiceInterchange?700:500,lh=minor?14.5:18.125;
   ctx.font=`${weight} ${fontSize}px 'RR Glyphs',Frutiger,Arial`;
   const splits=rrIsAirport(name)?splitName(name).map(ls=>[...ls.slice(0,-1),ls.at(-1)+RR_AIR]):splitName(name);
   const widths=splits.map(lines=>Math.ceil(Math.max(...lines.map(l=>ctx.measureText(l).width)))+2);   // each split measured once
@@ -1882,10 +1879,6 @@ function drawMap(){
      if(dir.endsWith('S')&&(isLeft||isRight)){y=s.sy+k+gap+hw;x=isRight?s.sx+k+gap+hw:s.sx-k-gap-hw-width}
      if(shift&&(dir==='N'||dir==='S')){x=shift>0?s.sx-R:s.sx+R-width;anchor=shift>0?'start':'end'}
      if(shift&&(isLeft||isRight))y=shift>0?s.sy-lh/2:s.sy-height+lh/2;
-     if(tripKey&&(dir==='N'||dir==='S')){
-      const inside=Math.max(12,Math.min(W-12-width,x));
-      if(Math.abs(inside-x)<=fontSize)x=inside;
-     }
      const r={x,y,w:width,h:height};
      // Collisions are tested at the current pixel zoom; no rectangles or label backplates are painted.
      if(x<12||y<12||x+width>W-12||y+height>H-12)continue;
@@ -1910,7 +1903,7 @@ function drawMap(){
   }
   if(!chosen&&best){chosen=best.c;hidden.splice(0,hidden.length,...best.h)}else if(chosen&&!best)hidden.length=0;
   if(!chosen)return mustName?{fail:true}:null;
-  return {name,chosen,hidden:[...new Set(hidden)],key:important||name===currentStation||selectedSet.has(name),important,mixedServiceInterchange,tripHub,fontSize,weight};
+  return {name,chosen,hidden:[...new Set(hidden)],key:important||name===currentStation||selectedSet.has(name),important,mixedServiceInterchange,tripHub,fontSize};
  };
  const commit=e=>{for(const v of e.hidden)v.hidden=true;   // minor halts that give way to a main station's name (they show when zoomed in)
   e.chosen.dead=false;named.add(e.name);placedGrid.add(e.chosen.x,e.chosen.y,e.chosen.x+e.chosen.w,e.chosen.y+e.chosen.h,e.chosen);plan.push(e)};
@@ -1932,14 +1925,15 @@ function drawMap(){
   place([...misses,...priorities.filter(n=>!m.has(n))]);
   if(missCost()>=was.cost){({placedGrid,named,plan,misses}=was);for(const v of visible)v.hidden=false;for(const v of was.hid)v.hidden=true;break}}
  for(const v of visible)if(v.hidden)v.g.remove();
- for(const {name,chosen,important,mixedServiceInterchange,tripHub,fontSize,weight} of plan){
+ for(const {name,chosen,important,mixedServiceInterchange,tripHub,fontSize} of plan){
   const group=se('g',{class:'station-label',role:'button',tabindex:0,'aria-label':`Show departures at ${name}`,'data-station':name});
   const textX=chosen.anchor==='end'?chosen.x+chosen.w:chosen.anchor==='middle'?chosen.x+chosen.w/2:chosen.x;
-  const text=se('text',{x:textX,y:chosen.y+fontSize,'text-anchor':chosen.anchor,style:`font-size:${fontSize}px;font-weight:${weight}`,class:'label'+(important?' important':'')+(chosen.overLines?' over-lines':''),'pointer-events':'all'});
+  const text=se('text',{x:textX,y:chosen.y+fontSize,'text-anchor':chosen.anchor,style:`font-size:${fontSize}px`,class:'label'+(important?' important':'')+(chosen.overLines?' over-lines':''),'pointer-events':'all'});
   const routeNameColor=selectedLabelColors.get(name);
   if(routeNameColor){
    text.style.fill=routeNameColor;
    if(mixedServiceInterchange){
+    text.style.fontWeight='700';
     text.setAttribute('data-interchange-label','mixed');
    }
    text.setAttribute('data-route-label',selectedTrain&&name!==currentStation&&passedStationNames.has(name)?'passed':'forthcoming');
