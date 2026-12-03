@@ -2265,6 +2265,7 @@ body{font-size:14px}
 
 /* AA contrast: outline badges (InterCity, Regio RS) lift their text a little on the dark surface. */
 :root[data-theme="dark"] .service.rr-ic-outline,:root[data-theme="dark"] .train-number.rr-ic-outline{color:color-mix(in srgb,var(--service-color,var(--main)) 85%,#fff)!important}
+:root[data-theme="dark"] .rr-ic-outline.rr-regio-rs-badge{color:#FFF!important}
 
 /* Passenger service accents. Badges, selected routes, stop diagrams and
    operator marks share their accent within each appearance. The light values
