@@ -159,7 +159,7 @@ function rrDetailsHeading(title,mark='rr-ui-more'){   // three dots on every det
  $('detailsHeadingIcon').querySelector('use').setAttribute('href','#'+mark);
 }
 function rrServiceLabel(type,network='',train=null){
- const accent = train ? rrTrainCss(train) : rrCssServiceAccent(type);
+ const accent = train && type !== 'Local' ? rrTrainCss(train) : rrCssServiceAccent(type);
  return `<span class="rr-service-identity" style="--rr-service-identity-color:${accent};--rr-service-aa-color:${accent}"><svg class="rr-service-logo" viewBox="0 0 108 50" aria-hidden="true" focusable="false"><use href="#rr-service-mark"></use></svg><span>${serviceName(type,network)}${network?` <span class="rr-network"${RR_CITY_FR.get(network)&&RR_CITY_FR.get(network)!==network?` data-rr-fr="${RR_CITY_FR.get(network)}"`:''}>${network}</span>`:''}</span></span>`;
 }
 const RR_OPEN_ACCESS = new Map([
