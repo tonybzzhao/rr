@@ -981,12 +981,15 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-firstlast td{padding:8px 0;border-top:1px solid var(--stroke-soft);vertical-align:top;font-weight:var(--fw-bold);color:var(--ink-strong)}
 .rr-firstlast td:first-child .rr-fast-tag{margin-left:6px}
 .rr-firstlast .fl-from{display:block;font-size:var(--fs-small);font-weight:var(--fw-regular);color:var(--muted-slate)}
-/* one unified rail system (user 2026-11-22): under All every track is one neutral line; a network filter shows that network's own
-   track in its colour over the faded base. The typed layers (Mainline / high-speed / Regio / Local and their shared lanes) are not shown. */
+/* The neutral network gains detail as the map zooms. Explicit network filters keep their own colored paths. */
 :root{--rail-neutral:#A9B3BD}
 :root[data-theme="dark"]{--rail-neutral:#5D6875}
-#localTrack,#regioTrack,#hslTrack,#mlTrack,#mlShared,#hslShared,#regioShared,#localShared{display:none!important}
-.rail.unified{stroke:var(--rail-neutral);stroke-width:2.6}
+.rail.unified{stroke:var(--rail-neutral);stroke-width:1.65}
+#overviewMainline{stroke-width:2.15}
+#overviewLocal{stroke-width:1.4}
+#map[data-detail="0"] #overviewExpress,
+#map:is([data-detail="0"],[data-detail="1"]) #overviewRegio,
+#map:is([data-detail="0"],[data-detail="1"],[data-detail="2"]) #overviewLocal{display:none}
 .rail.sys{display:none;stroke-width:2.8}
 .app:not(.journey-mode)[data-sys-focus="mainline"] .rail.sys-mainline{display:inline;stroke:var(--rail)}
 .app:not(.journey-mode)[data-sys-focus="regio"] .rail.sys-regio{display:inline;stroke:var(--rail-regio)}
