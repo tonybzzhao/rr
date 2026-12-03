@@ -2270,39 +2270,59 @@ body{font-size:14px}
 /* AA contrast: outline badges (InterCity, Regio RS) lift their text a little on the dark surface. */
 :root[data-theme="dark"] .service.rr-ic-outline,:root[data-theme="dark"] .train-number.rr-ic-outline{color:color-mix(in srgb,var(--service-color,var(--main)) 85%,#fff)!important}
 
-/* Open-access branding is local to the number badge and operator mark.
-   Route strokes and stopping diagrams use their service colours. */
+/* Dark badge backgrounds keep white numbers legible while the brighter
+   map colours distinguish the selected routes against dark land and water. */
+:root{
+ --rr-oao-route-vlr:#177C74;
+ --rr-oao-route-alg:#8601FF;
+ --rr-oao-route-cet:#EC0000;
+ --rr-oao-route-gce:#175A1A;
+ --rr-oao-route-tls:#AF1634;
+ --rr-oao-badge-vlr:var(--rr-oao-route-vlr);
+ --rr-oao-badge-alg:var(--rr-oao-route-alg);
+ --rr-oao-badge-cet:var(--rr-oao-route-cet);
+ --rr-oao-badge-gce:var(--rr-oao-route-gce);
+ --rr-oao-badge-tls:var(--rr-oao-route-tls);
+}
+:root[data-theme="dark"]{
+ --rr-oao-route-vlr:#4BC7BE;
+ --rr-oao-route-alg:#BD88FF;
+ --rr-oao-route-cet:#FF6468;
+ --rr-oao-route-gce:#7ABB80;
+ --rr-oao-route-tls:#FF9DB0;
+ --rr-oao-badge-vlr:#147E75;
+ --rr-oao-badge-alg:#7C45D1;
+ --rr-oao-badge-cet:#D91929;
+ --rr-oao-badge-gce:#2F773B;
+ --rr-oao-badge-tls:#B52A58;
+}
 [data-rr-operator="VLR"]{
- --rr-oao-light:#177C74;--rr-oao-dark:#4BC7BE;
+ --rr-oao-badge:var(--rr-oao-badge-vlr);
  --rr-oao-logo-light:url("../assets/branding/oao/vlr-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/vlr-dark.svg");
 }
 [data-rr-operator="ALG"]{
- --rr-oao-light:#8601FF;--rr-oao-dark:#BD88FF;
+ --rr-oao-badge:var(--rr-oao-badge-alg);
  --rr-oao-logo-light:url("../assets/branding/oao/alg-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/alg-dark.svg");
 }
 [data-rr-operator="CET"]{
- --rr-oao-light:#EC0000;--rr-oao-dark:#FF6468;
+ --rr-oao-badge:var(--rr-oao-badge-cet);
  --rr-oao-logo-light:url("../assets/branding/oao/cet-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/cet-dark.svg");
 }
 [data-rr-operator="GCE"]{
- --rr-oao-light:#175A1A;--rr-oao-dark:#7ABB80;
+ --rr-oao-badge:var(--rr-oao-badge-gce);
  --rr-oao-logo-light:url("../assets/branding/oao/gce-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/gce-dark.svg");
 }
 [data-rr-operator="TLS"]{
- --rr-oao-light:#AF1634;--rr-oao-dark:#FF7990;
+ --rr-oao-badge:var(--rr-oao-badge-tls);
  --rr-oao-logo-light:url("../assets/branding/oao/tls-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/tls-dark.svg");
 }
 .service.rr-oao-badge,.train-number.rr-oao-badge{
- background:var(--rr-oao-light);color:#FFF!important;border:0;box-shadow:none;
-}
-:root[data-theme="dark"] .service.rr-oao-badge,
-:root[data-theme="dark"] .train-number.rr-oao-badge{
- background:var(--rr-oao-dark);color:#151B22!important;
+ background:var(--rr-oao-badge);color:#FFF!important;border:0;box-shadow:none;
 }
 .rr-oao-logo{
  display:block;inline-size:2em;block-size:.9em;flex:0 0 2em;
