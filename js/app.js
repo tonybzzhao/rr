@@ -1708,8 +1708,7 @@ function rrZoomTier(s) {
 function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
  const groups = GRAPH.railRegionLabelAnchors;
  if (!groups?.length || zoom < RR_MAP_DETAIL_ZOOMS[1]) return;
- const coast = $('landShape');
- const water = $('waterShape');
+ const coast = $('landShape'), water = $('waterShape');
  const boundaryGrid = rrScreenGrid();
  for (const path of GRAPH.railRegionBoundaries) {
   for (let i = 1; i < path.length; i++) {
@@ -1718,78 +1717,93 @@ function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
   }
  }
  const scale = fit * zoom;
- const hitsBoundary = (x1, y1, x2, y2, test) =>
-  boundaryGrid.some(Math.min(x1,x2),Math.min(y1,y2),Math.max(x1,x2),Math.max(y1,y2),test);
- const boxIsClear = (box, ox, oy, allowMinorOverlap) => {
+ const boxIsClear = (box, allowMinorOverlap) => {
   const {x,y,w,h} = box;
-  if (x < 12 || y < 12 || x + w > W - 12 || y + h > H - 12) return false;
-  if (overlays.some(rect => rectOverlap(rect,box,6))) return false;
-  if (placedGrid.some(x-6,y-6,x+w+6,y+h+6,p => !p.dead && (!allowMinorOverlap || p.required) && rectOverlap(p,box,5))) return false;
-  if (dotGrid.some(x-6,y-6,x+w+6,y+h+6,v => !v.hidden && rrMarkGap(box,v.m) < 2)) return false;
-  if ((!allowMinorOverlap || selectedPath.length) && segGrid.some(x,y,x+w,y+h,edge => lineRect(...edge,box))) return false;
-  if (hitsBoundary(x,y,x+w,y+h,edge => lineRect(...edge,box))) return false;
-  const cx = x + w/2, cy = y + h/2, dx = cx-ox, dy = cy-oy;
-  const length = Math.hypot(dx,dy);
-  const sx = ox + dx/length*1.5, sy = oy + dy/length*1.5;
-  // Keep the name linked to this side of the border even at a tight bend.
-  if (hitsBoundary(sx,sy,cx,cy,edge => rrBorderSegmentsCross(sx,sy,cx,cy,...edge))) return false;
-  return [[x,y],[x+w,y],[x,y+h],[x+w,y+h],[cx,cy]].every(([px,py]) => {
-   const world = new DOMPoint((px-offX)/scale,(py-offY)/scale);
-   return coast.isPointInFill(world) && !water.isPointInFill(world);
-  });
+  const {cx,cy,tx,ty,nx,ny,halfWidth,halfHeight} = box;
+  const local = (px,py) => [(px-cx)*tx+(py-cy)*ty, (px-cx)*nx+(py-cy)*ny];
+  const rect = {x:-halfWidth,y:-halfHeight,w:2*halfWidth,h:2*halfHeight};
+  const crosses = ([a,b,c,d]) => lineRect(...local(a,b),...local(c,d),rect);
+  if (x < 12 || y < 12 || x+w > W-12 || y+h > H-12) return false;
+  if (overlays.some(p => rrRegionLabelOverlap(box,p,5))) return false;
+  if (placedGrid.some(x-5,y-5,x+w+5,y+h+5,p =>
+   !p.dead && (!allowMinorOverlap || p.required) && rrRegionLabelOverlap(box,p,4))) return false;
+  if (dotGrid.some(x-5,y-5,x+w+5,y+h+5,v => {
+   if (v.hidden) return false;
+   const {x1,y1,x2,y2,r} = v.m;
+   const [a,b] = local(x1,y1), [c,d] = local(x2,y2);
+   return rrMarkGap(rect,{x1:a,y1:b,x2:c,y2:d,r}) < 2;
+  })) return false;
+  if ((!allowMinorOverlap || selectedPath.length) && segGrid.some(x,y,x+w,y+h,crosses)) return false;
+  if (boundaryGrid.some(x,y,x+w,y+h,crosses)) return false;
+  const insideLand = (along, across) => {
+   const point = new DOMPoint((cx+along*tx+across*nx-offX)/scale,(cy+along*ty+across*ny-offY)/scale);
+   return coast.isPointInFill(point) && !water.isPointInFill(point);
+  };
+  return insideLand(0,0) && [-halfWidth,halfWidth].every(along =>
+   [-halfHeight,halfHeight].every(across => insideLand(along,across)));
  };
  const result = se('g',{'class':'rail-region-names'}), displaced = new Set(), namedRegions = new Map();
+ const language = document.documentElement.lang;
  for (const [regions, anchors] of groups) {
-  const names = regions.map(name => document.documentElement.lang === 'fr' ? rrFrenchText(name) : name);
-  ctx.font = "600 12px 'RR Glyphs',Frutiger,Arial";
-  const widths = names.map(name => Math.ceil(ctx.measureText(name).width) + 5);
-  const visible = [];
+  const names = regions.map(name => (language === 'fr' ? rrFrenchText(name) : name).toLocaleUpperCase(language));
+  ctx.font = "400 12px 'RR Glyphs',Frutiger,Arial";
+  const halfWidths = names.map(name => Math.ceil(ctx.measureText(name).width+4)/2);
+  const nearby = [];
   for (const [x,y,nx,ny] of anchors) {
    const center = screen(x,y);
-   if (center.x < 32 || center.y < 32 || center.x > W-32 || center.y > H-32) continue;
-   const priority = (center.x - W/2)**2 + (center.y - H/2)**2;
-   visible.push({center,nx,ny,priority});
+   if (center.x < 16 || center.y < 16 || center.x > W-16 || center.y > H-16) continue;
+   nearby.push({center,nx,ny,priority:(center.x-W/2)**2+(center.y-H/2)**2});
   }
-  visible.sort((a,b) => a.priority-b.priority);
-  search: for (const fallback of [false,true]) for (const {center,nx,ny} of visible) {
-   const pair = widths.map((w,i) => {
-    const h = 17, direction = i ? -1 : 1;
-    const distance = (Math.abs(nx)*w + Math.abs(ny)*h)/2 + 11;
-    for (const gap of [0,8,18,30,44,60]) for (const slide of fallback ? [0,10,-10,20,-20] : [0]) {
-     const cx = center.x + direction * (distance+gap) * nx - slide*ny;
-     const cy = center.y + direction * (distance+gap) * ny + slide*nx;
-     if (namedRegions.get(regions[i])?.some(([x,y]) => Math.hypot(cx-x,cy-y)<105)) continue;
-     const box = {x:cx-w/2,y:cy-h/2,w,h};
-     if (boxIsClear(box,center.x,center.y,fallback)) return box;
-    }
-    return null;
-   });
-   if (pair.some(box => !box) || rectOverlap(...pair,5)) continue;
-   const group = se('g',{'data-rail-border':regions.join(' / ')});
-   pair.forEach(({x,y,w,h},i) => {
-    const text = se('text',{class:'rail-region-name',x:x+w/2,y:y+12,'text-anchor':'middle'});
-    text.textContent = names[i];
-    group.append(text);
-    const placed = namedRegions.get(regions[i]) || [];
-    placed.push([x+w/2,y+h/2]);
-    namedRegions.set(regions[i],placed);
-    const box = {x,y,w,h,required:true};
-    if (fallback) placedGrid.some(x-6,y-6,x+w+6,y+h+6,p => {
-     if (!p.dead && !p.required && rectOverlap(p,box,5)) displaced.add(p);
-     return false;
+  nearby.sort((a,b) => a.priority-b.priority);
+  search: for (const fallback of [false,true]) for (const {center,nx,ny} of nearby) {
+   // Use one direction for both names, keeping them upright when the border
+   // is read from left to right. The normal still identifies each territory.
+   const sign = ny >= 0 ? 1 : -1;
+   const tx = ny*sign, ty = -nx*sign;
+   const angle = Math.atan2(ty,tx)*180/Math.PI;
+   const halfHeight = 7.5;
+   for (const gap of [3,5,8,12,16]) {
+    const d = halfHeight+gap;
+    const pair = halfWidths.map((halfWidth,i) => {
+     const side = i ? -1 : 1;
+     const cx = center.x+side*d*nx, cy = center.y+side*d*ny;
+     const halfX = Math.abs(tx)*halfWidth+Math.abs(nx)*halfHeight;
+     const halfY = Math.abs(ty)*halfWidth+Math.abs(ny)*halfHeight;
+     return {cx,cy,tx,ty,nx,ny,halfWidth,halfHeight,x:cx-halfX,y:cy-halfY,w:2*halfX,h:2*halfY,required:true};
     });
-    placedGrid.add(x,y,x+w,y+h,box);
-   });
-   result.append(group);
-   break search;
+    if (pair.some((box,i) => namedRegions.get(regions[i])?.some(([x,y]) => Math.hypot(box.cx-x,box.cy-y)<105))) continue;
+    if (!pair.every(box => boxIsClear(box,fallback))) continue;
+    const group = se('g',{'data-rail-border':regions.join(' / ')});
+    pair.forEach((box,i) => {
+     const {cx,cy,x,y,w,h} = box;
+     const text = se('text',{class:'rail-region-name',transform:`translate(${cx} ${cy}) rotate(${angle})`,
+     'text-anchor':'middle','dominant-baseline':'central'});
+     text.textContent = names[i];
+     group.append(text);
+     const placed = namedRegions.get(regions[i]) || [];
+     placed.push([cx,cy]);
+     namedRegions.set(regions[i],placed);
+     if (fallback) placedGrid.some(x-5,y-5,x+w+5,y+h+5,p => {
+      if (!p.dead && !p.required && rrRegionLabelOverlap(box,p,4)) displaced.add(p);
+      return false;
+     });
+     placedGrid.add(x,y,x+w,y+h,box);
+    });
+    result.append(group);
+    break search;
+   }
   }
  }
  return {result,displaced};
 }
-function rrBorderSegmentsCross(ax,ay,bx,by,cx,cy,dx,dy) {
- const side = (x,y,u,v,p,q) => (u-x)*(q-y)-(v-y)*(p-x);
- return side(ax,ay,bx,by,cx,cy)*side(ax,ay,bx,by,dx,dy)<0 &&
-        side(cx,cy,dx,dy,ax,ay)*side(cx,cy,dx,dy,bx,by)<0;
+function rrRegionLabelOverlap(a,b,pad) {
+ if (!rectOverlap(a,b,pad)) return false;
+ const other = b.cx === undefined
+  ? {cx:b.x+b.w/2,cy:b.y+b.h/2,tx:1,ty:0,nx:0,ny:1,halfWidth:b.w/2,halfHeight:b.h/2}
+  : b;
+ const radius = (r,x,y) => Math.abs(r.tx*x+r.ty*y)*r.halfWidth + Math.abs(r.nx*x+r.ny*y)*r.halfHeight;
+ return [[a.tx,a.ty],[a.nx,a.ny],[other.tx,other.ty],[other.nx,other.ny]].every(([x,y]) =>
+  Math.abs((a.cx-other.cx)*x+(a.cy-other.cy)*y) < radius(a,x,y)+radius(other,x,y)+pad);
 }
 
 function drawMap(){

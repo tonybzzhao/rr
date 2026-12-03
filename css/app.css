@@ -2261,7 +2261,7 @@ body{font-size:14px}
 }
 .rail-region-name{
  fill:var(--muted);
- font:600 12px 'RR Glyphs',Frutiger,Arial,sans-serif;
+ font:400 12px 'RR Glyphs',Frutiger,Arial,sans-serif;
  paint-order:stroke;
  stroke:var(--map-land);
  stroke-width:2.5px;
