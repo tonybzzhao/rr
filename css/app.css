@@ -2297,26 +2297,31 @@ body{font-size:14px}
  --rr-oao-badge-tls:#B52A58;
 }
 [data-rr-operator="VLR"]{
+ --rr-oao-logo-ratio:156 / 60;
  --rr-oao-badge:var(--rr-oao-badge-vlr);
  --rr-oao-logo-light:url("../assets/branding/oao/vlr-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/vlr-dark.svg");
 }
 [data-rr-operator="ALG"]{
+ --rr-oao-logo-ratio:55 / 51;
  --rr-oao-badge:var(--rr-oao-badge-alg);
  --rr-oao-logo-light:url("../assets/branding/oao/alg-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/alg-dark.svg");
 }
 [data-rr-operator="CET"]{
+ --rr-oao-logo-ratio:125 / 50;
  --rr-oao-badge:var(--rr-oao-badge-cet);
  --rr-oao-logo-light:url("../assets/branding/oao/cet-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/cet-dark.svg");
 }
 [data-rr-operator="GCE"]{
+ --rr-oao-logo-ratio:60 / 50;
  --rr-oao-badge:var(--rr-oao-badge-gce);
  --rr-oao-logo-light:url("../assets/branding/oao/gce-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/gce-dark.svg");
 }
 [data-rr-operator="TLS"]{
+ --rr-oao-logo-ratio:115 / 50;
  --rr-oao-badge:var(--rr-oao-badge-tls);
  --rr-oao-logo-light:url("../assets/branding/oao/tls-light.svg");
  --rr-oao-logo-dark:url("../assets/branding/oao/tls-dark.svg");
@@ -2325,7 +2330,7 @@ body{font-size:14px}
  background:var(--rr-oao-badge);color:#FFF!important;border:0;box-shadow:none;
 }
 .rr-oao-logo{
- display:block;inline-size:2em;block-size:.9em;flex:0 0 2em;
+ display:block;block-size:.9em;aspect-ratio:var(--rr-oao-logo-ratio);flex:none;
  background:var(--rr-oao-logo-light) center/contain no-repeat;
 }
 :root[data-theme="dark"] .rr-oao-logo{background-image:var(--rr-oao-logo-dark)}
