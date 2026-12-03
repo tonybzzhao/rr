@@ -2325,7 +2325,7 @@ body{font-size:14px}
  --rr-service-main:#1272DC;
  --rr-service-via:#AD519F;
  --rr-service-night:#6371A3;
- --rr-service-regio:#2B828A; /* Darkened from the brighter Regio teal to retain 4.5:1 contrast with white. */
+ --rr-service-regio:#14838D; /* Match the brighter Regio teal hue at 4.5:1 contrast with white. */
  --rr-service-local:#BE5050;
  --rr-oao-route-vlr:#307F7A;
  --rr-oao-route-alg:#8761B7;
