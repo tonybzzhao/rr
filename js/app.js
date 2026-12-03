@@ -209,7 +209,6 @@ function rrMapColor(t) {
 }
 function rrInk(t) {
  if (rrOutline(t) && !rrOpenAccessCode(t)) return '';
- if (t.type === 'Regio') return ';--rr-badge-ink:light-dark(#FFF,#151B22)';
  const accent = rrVisibleServiceAccent(rrMapColor(t));
  return rrPaintContrast(accent, '#FFFFFF') < 4.5 ? ';--rr-badge-ink:light-dark(#000,#FFF)' : '';
 }
