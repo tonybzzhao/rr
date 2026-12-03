@@ -182,8 +182,7 @@ function rrTrainBadgeAttrs(t, base) {
  const code = rrOpenAccessCode(t);
  const tone = code ? ' rr-oao-badge' : rrOutline(t) ? ' rr-ic-outline' : '';
  const compact = rrTrainLabel(t).length === 1 ? ' service-square' : '';
- const regioStopping = t.type === 'Regio' && t.pattern === 'RS' ? ' rr-regio-rs-badge' : '';
- return `class="${base}${tone}${compact}${regioStopping}"${code ? ` data-rr-operator="${code}"` : ''}`;
+ return `class="${base}${tone}${compact}"${code ? ` data-rr-operator="${code}"` : ''}`;
 }
 function rrOpenAccessIdentity(t) {
  const code = rrOpenAccessCode(t);
