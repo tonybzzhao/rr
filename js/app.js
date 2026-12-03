@@ -207,30 +207,10 @@ function rrTrainCss(t) {
 function rrMapColor(t) {
  return rrOpenAccessCode(t) || rrLineColor(t) || C[t.type] || C.Max;
 }
-function rrOfficialAccent(t) {
- const operator = rrOpenAccessCode(t);
- return operator ? RR_UI_CSS_COLOR('--rr-oao-official-' + operator.toLowerCase()) : rrLineColor(t) || C[t.type] || C.Max;
-}
 function rrInk(t) {
  if (rrOutline(t) && !rrOpenAccessCode(t)) return '';
- return rrPaintContrast(rrOfficialAccent(t), '#FFFFFF') < 4.5 ? ';--rr-badge-ink:light-dark(#000,#FFF)' : '';
-}
-const rrAccentBorders = new Map();
-function rrAccentNeedsBorder(accent) {
- const color = rrVisibleServiceAccent(accent);
- if (!/^#[0-9a-f]{6}$/i.test(color)) return false;
- const land = RR_UI_CSS_COLOR('--map-land'), water = RR_UI_CSS_COLOR('--map');
- const key = [color, land, water].join('|');
- if (!rrAccentBorders.has(key)) {
-  rrAccentBorders.set(key, [land, water].some(background => rrPaintContrast(color, background) < 3));
- }
- return rrAccentBorders.get(key);
-}
-function rrRouteLabelHalo(color) {
- const land = RR_UI_CSS_COLOR('--map-land'), water = RR_UI_CSS_COLOR('--map');
- if (rrPaintContrast(color, land) >= 4.5 && rrPaintContrast(color, water) >= 4.5) return '';
- // Keep the exact route colour in each glyph. The contrasting halo keeps it readable against the map.
- return ['#182027', '#000000', '#FFFFFF'].find(halo => rrPaintContrast(color, halo) >= 4.5);
+ const accent = rrVisibleServiceAccent(rrMapColor(t));
+ return rrPaintContrast(accent, '#FFFFFF') < 4.5 ? ';--rr-badge-ink:light-dark(#000,#FFF)' : '';
 }
 // The one train badge: service colour, outline for InterCity and Regio RS, label (Regio shows the line, e.g. RX 37).
 // Where a train is going, as the board shows it: a ring train by its direction (it never really ends), others by their end.
@@ -1385,9 +1365,6 @@ function rrLaneNormalAt(edge,color){
  const n=rrTrackNormal(edge.a,edge.b),sign=Math.sign(side);
  return {x:n.x*sign,y:n.y*sign};
 }
-function rrRouteContrastEdge(path, color) {
- return rrAccentNeedsBorder(color) ? [se('path',{d:path,class:'route-contrast-edge'})] : [];
-}
 function drawRoute(){
  routeWorld.replaceChildren();rrRouteRenderedScale=fit*zoom;
  rrJourneyEdges=new Map();
@@ -1407,7 +1384,6 @@ function drawRoute(){
    // matching node elsewhere on a route that revisits the same tracks.
    routeWorld.append(
     se('path',{d:makePath(selectedPath),class:'rail-under'}),
-    ...rrRouteContrastEdge(makePath(selectedPath.slice(boundary)),routeColor),
     se('path',{d:makePath(selectedPath.slice(0,boundary+1)),class:'route-line',stroke:RR_UI_CSS_COLOR('--passed')}),
     se('path',{d:makePath(selectedPath.slice(boundary)),class:'route-line',stroke:rrVisibleServiceAccent(routeColor)}),
     ...(routeOutline?[se('path',{d:makePath(selectedPath),class:'route-line-core'})]:[])
@@ -1420,7 +1396,6 @@ function drawRoute(){
   const cores=[];
   for(const {path,color,outline} of segments){if(path.length<2)continue;
    routeWorld.append(se('path',{d:makePath(path),class:'rail-under'}),
-    ...rrRouteContrastEdge(makePath(path),color),
     se('path',{d:makePath(path),class:'route-line',stroke:rrVisibleServiceAccent(color)}));
    if(outline??routeOutline)cores.push(se('path',{d:makePath(path),class:'route-line-core'}));}
   routeWorld.append(...cores);   // after every casing, so branches of one hollow line join without seams
@@ -1432,8 +1407,6 @@ function drawRoute(){
  for(const edge of rrJourneyEdges.values()){
   const a=P[edge.a],b=P[edge.b],d=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
   back.push(se('path',{d,class:'rail-under'}));
-  const pale=edge.colors.find(rrAccentNeedsBorder);
-  if(pale)back.push(...rrRouteContrastEdge(d,pale));
   const n=edge.colors.length;
   if(edge.outline)cores.push(se('path',{d,class:'route-line-core'}));
   if(n===1){coloured.push(se('path',{d,class:'route-line',stroke:rrVisibleServiceAccent(edge.colors[0])}));continue;}
@@ -1853,7 +1826,10 @@ function drawMap(){
   const important=rrTrip?tripKey:RR_MAP_LABELS.has(name);
   const mixedServiceInterchange=!!(selectedJourney&&selectedPath.length&&selectedSet.has(name)&&interchangeMarkers.get(name)?.colors.length>1);
   const minor=(!!byVisible.get(name)?.regio&&!important)||tripHub;
-  const fontSize=minor?12.5:15.625,weight=important||mixedServiceInterchange?700:500,lh=minor?14.5:18.125;
+  const accent=selectedLabelColors.get(name);
+  // Large bold text meets the dark map contrast target while sharing the same white-text badge accent.
+  const large=accent&&[RR_UI_CSS_COLOR('--map-land'),RR_UI_CSS_COLOR('--map')].some(bg=>rrPaintContrast(accent,bg)<4.5);
+  const fontSize=large?19:minor?12.5:15.625,weight=large||important||mixedServiceInterchange?700:500,lh=large?22:minor?14.5:18.125;
   ctx.font=`${weight} ${fontSize}px 'RR Glyphs',Frutiger,Arial`;
   const splits=rrIsAirport(name)?splitName(name).map(ls=>[...ls.slice(0,-1),ls.at(-1)+RR_AIR]):splitName(name);
   const widths=splits.map(lines=>Math.ceil(Math.max(...lines.map(l=>ctx.measureText(l).width)))+2);   // each split measured once
@@ -1906,6 +1882,10 @@ function drawMap(){
      if(dir.endsWith('S')&&(isLeft||isRight)){y=s.sy+k+gap+hw;x=isRight?s.sx+k+gap+hw:s.sx-k-gap-hw-width}
      if(shift&&(dir==='N'||dir==='S')){x=shift>0?s.sx-R:s.sx+R-width;anchor=shift>0?'start':'end'}
      if(shift&&(isLeft||isRight))y=shift>0?s.sy-lh/2:s.sy-height+lh/2;
+     if(tripKey&&(dir==='N'||dir==='S')){
+      const inside=Math.max(12,Math.min(W-12-width,x));
+      if(Math.abs(inside-x)<=fontSize)x=inside;
+     }
      const r={x,y,w:width,h:height};
      // Collisions are tested at the current pixel zoom; no rectangles or label backplates are painted.
      if(x<12||y<12||x+width>W-12||y+height>H-12)continue;
@@ -1930,7 +1910,7 @@ function drawMap(){
   }
   if(!chosen&&best){chosen=best.c;hidden.splice(0,hidden.length,...best.h)}else if(chosen&&!best)hidden.length=0;
   if(!chosen)return mustName?{fail:true}:null;
-  return {name,chosen,hidden:[...new Set(hidden)],key:important||name===currentStation||selectedSet.has(name),important,mixedServiceInterchange,tripHub,fontSize};
+  return {name,chosen,hidden:[...new Set(hidden)],key:important||name===currentStation||selectedSet.has(name),important,mixedServiceInterchange,tripHub,fontSize,weight};
  };
  const commit=e=>{for(const v of e.hidden)v.hidden=true;   // minor halts that give way to a main station's name (they show when zoomed in)
   e.chosen.dead=false;named.add(e.name);placedGrid.add(e.chosen.x,e.chosen.y,e.chosen.x+e.chosen.w,e.chosen.y+e.chosen.h,e.chosen);plan.push(e)};
@@ -1952,22 +1932,14 @@ function drawMap(){
   place([...misses,...priorities.filter(n=>!m.has(n))]);
   if(missCost()>=was.cost){({placedGrid,named,plan,misses}=was);for(const v of visible)v.hidden=false;for(const v of was.hid)v.hidden=true;break}}
  for(const v of visible)if(v.hidden)v.g.remove();
- for(const {name,chosen,important,mixedServiceInterchange,tripHub,fontSize} of plan){
+ for(const {name,chosen,important,mixedServiceInterchange,tripHub,fontSize,weight} of plan){
   const group=se('g',{class:'station-label',role:'button',tabindex:0,'aria-label':`Show departures at ${name}`,'data-station':name});
   const textX=chosen.anchor==='end'?chosen.x+chosen.w:chosen.anchor==='middle'?chosen.x+chosen.w/2:chosen.x;
-  const text=se('text',{x:textX,y:chosen.y+fontSize,'text-anchor':chosen.anchor,style:`font-size:${fontSize}px`,class:'label'+(important?' important':'')+(chosen.overLines?' over-lines':''),'pointer-events':'all'});
+  const text=se('text',{x:textX,y:chosen.y+fontSize,'text-anchor':chosen.anchor,style:`font-size:${fontSize}px;font-weight:${weight}`,class:'label'+(important?' important':'')+(chosen.overLines?' over-lines':''),'pointer-events':'all'});
   const routeNameColor=selectedLabelColors.get(name);
   if(routeNameColor){
    text.style.fill=routeNameColor;
-   if(!mixedServiceInterchange){
-    const halo=rrRouteLabelHalo(routeNameColor);
-    if(halo){
-     text.classList.add('route-label-contrast');
-     text.style.stroke=halo;
-    }
-   }
    if(mixedServiceInterchange){
-    text.style.fontWeight='700';
     text.setAttribute('data-interchange-label','mixed');
    }
    text.setAttribute('data-route-label',selectedTrain&&name!==currentStation&&passedStationNames.has(name)?'passed':'forthcoming');

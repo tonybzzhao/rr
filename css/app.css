@@ -21,7 +21,7 @@
  --main:var(--rr-fill-main);--via:var(--rr-fill-via);
  --night:var(--rr-fill-night);--rr:var(--rr-fill-rr);
  --travel-main:#2373E4;--travel-via:#D41BB6;--travel-night:#6374AA;--travel-regio:#2A8C97;
- --rail:#9DC8EE;--rail-strong:#4F8FD0;--rail-regio:#74C2B5;--rail-regio-strong:#2E8F86;--first-class:#FAC800;--first-class-ink:#24282C;--passed:#B3BCC6;--passed-ink:#8590A0;--rail-faded:#D9E3EC;--rail-regio-faded:#D3E7E3;--hub-faded:#B9C1CA;--rr-tray:#E3E8EE;--on-accent:#FFFFFF;
+ --rail:#9DC8EE;--rail-strong:#4F8FD0;--rail-regio:#74C2B5;--rail-regio-strong:#2E8F86;--first-class:#FAC800;--first-class-ink:#24282C;--passed:#666B71;--passed-ink:#8590A0;--rail-faded:#D9E3EC;--rail-regio-faded:#D3E7E3;--hub-faded:#B9C1CA;--rr-tray:#E3E8EE;--on-accent:#FFFFFF;
  /* Text: primary neutral, strong navy, softer navy, grey and two subdued levels. */
  --ink:#2C3035;--ink-strong:#24282C;--ink-soft:#3E4852;
  --muted:#676D74;--muted-slate:#5A6470;--text-faint:#636C76;--label-faded:#6A737D;
@@ -1401,7 +1401,7 @@ body{font-size:14px}
  --hover:#243241;--hover-blue:#253B51;--selected:#253E59;--pressed:#30516E;
  --main-hover:#276EBB;--main-deep:#9CC8FC;--accent-stroke:#7C9CBE;
  --shadow:#00000066;--focus-ring:#8ABDF74A;
- --passed:#4F5B6A;--rail-local:#7C3F42;--rail-local-strong:#E58585;--rail-local-faded:#3A2A2D;--travel-local:#F49A9A;--passed-ink:#7D8A9B;--rail-faded:#26313D;--rail-regio-faded:#233434;--hub-faded:#465160;--rr-tray:#0E1319;--rail:#56728D;--rail-strong:#8FB3D6;--rail-regio:#4B7F7A;--rail-regio-strong:#7FB5AE;--station-blue:#244E86;
+ --passed:#636D7B;--rail-local:#7C3F42;--rail-local-strong:#E58585;--rail-local-faded:#3A2A2D;--travel-local:#F49A9A;--passed-ink:#7D8A9B;--rail-faded:#26313D;--rail-regio-faded:#233434;--hub-faded:#465160;--rr-tray:#0E1319;--rail:#56728D;--rail-strong:#8FB3D6;--rail-regio:#4B7F7A;--rail-regio-strong:#7FB5AE;--station-blue:#244E86;
  --status-on-time:#91D9A3;--status-expected:#FFCC8C;--status-cancelled:#FF9E95;
  --status-on-time-bg:#193B2C;--status-expected-bg:#43311D;--status-cancelled-bg:#432723;--status-info:#9CC2EA;--status-info-bg:#1E2F42;
 }
@@ -2267,57 +2267,58 @@ body{font-size:14px}
 :root[data-theme="dark"] .service.rr-ic-outline,:root[data-theme="dark"] .train-number.rr-ic-outline{color:color-mix(in srgb,var(--service-color,var(--main)) 85%,#fff)!important}
 
 /* Passenger service accents. Badges, selected routes, stop diagrams and
-   operator marks share their accent within each appearance. */
+   operator marks share their accent within each appearance. The light values
+   keep the brand hue and are shaded only as needed for regular-sized map text. */
 :root{
  --rr-service-main:var(--rr-base-main);
- --rr-service-via:var(--rr-base-via);
+ --rr-service-via:#A04B93;
  --rr-service-night:var(--rr-base-night);
  --rr-service-regio:var(--rr-base-regio);
- --rr-service-local:var(--rr-base-local);
+ --rr-service-local:#CE2626;
  --rr-oao-official-vlr:#4BC7BE;
  --rr-oao-official-alg:#8601FF;
  --rr-oao-official-cet:#EC0000;
  --rr-oao-official-gce:#175A1A;
  --rr-oao-official-tls:#AF1634;
- --rr-oao-route-vlr:var(--rr-oao-official-vlr);
+ --rr-oao-route-vlr:#2C7670;
  --rr-oao-route-alg:var(--rr-oao-official-alg);
- --rr-oao-route-cet:var(--rr-oao-official-cet);
+ --rr-oao-route-cet:#D80000;
  --rr-oao-route-gce:var(--rr-oao-official-gce);
  --rr-oao-route-tls:var(--rr-oao-official-tls);
  --rr-local-line-005ea8:#005EA8;
  --rr-local-line-00695c:#00695C;
  --rr-local-line-00783c:#00783C;
- --rr-local-line-0079b8:#0079B8;
- --rr-local-line-00803a:#00803A;
- --rr-local-line-00808c:#00808C;
+ --rr-local-line-0079b8:#0070AB;
+ --rr-local-line-00803a:#007B38;
+ --rr-local-line-00808c:#007682;
  --rr-local-line-093d86:#093D86;
  --rr-local-line-1565c0:#1565C0;
- --rr-local-line-2e7d32:#2E7D32;
+ --rr-local-line-2e7d32:#2D7931;
  --rr-local-line-3d5a80:#3D5A80;
  --rr-local-line-4b3f9e:#4B3F9E;
  --rr-local-line-4e342e:#4E342E;
- --rr-local-line-558b2f:#558B2F;
- --rr-local-line-56a823:#56A823;
+ --rr-local-line-558b2f:#487628;
+ --rr-local-line-56a823:#3E7819;
  --rr-local-line-5a6b7b:#5A6B7B;
- --rr-local-line-5e7f00:#5E7F00;
+ --rr-local-line-5e7f00:#567400;
  --rr-local-line-6d4c41:#6D4C41;
  --rr-local-line-7a1e3a:#7A1E3A;
  --rr-local-line-7e3f98:#7E3F98;
  --rr-local-line-8a4b22:#8A4B22;
- --rr-local-line-8e5bd0:#8E5BD0;
- --rr-local-line-9a6a00:#9A6A00;
+ --rr-local-line-8e5bd0:#8253BE;
+ --rr-local-line-9a6a00:#8F6200;
  --rr-local-line-a61f5c:#A61F5C;
  --rr-local-line-ad1457:#AD1457;
  --rr-local-line-ae3535:#AE3535;
- --rr-local-line-b5651d:#B5651D;
+ --rr-local-line-b5651d:#9F591A;
  --rr-local-line-c2006b:#C2006B;
- --rr-local-line-c25500:#C25500;
+ --rr-local-line-c25500:#B14D00;
  --rr-local-line-d3141e:#D3141E;
- --rr-local-line-d6336c:#D6336C;
- --rr-local-line-da81ea:#DA81EA;
- --rr-local-line-f39400:#F39400;
- --rr-local-line-ff3400:#FF3400;
- --rr-local-line-ffd902:#FFD902;
+ --rr-local-line-d6336c:#C32F63;
+ --rr-local-line-da81ea:#8F5599;
+ --rr-local-line-f39400:#995D00;
+ --rr-local-line-ff3400:#CD2A00;
+ --rr-local-line-ffd902:#7C6A01;
 }
 :root[data-theme="dark"]{
  --rr-service-main:#1272DC;
@@ -2369,7 +2370,7 @@ body{font-size:14px}
 :root[data-theme="dark"] .app{color-scheme:dark}
 [data-rr-operator="VLR"]{
  --rr-oao-logo-ratio:156 / 60;
- --rr-oao-logo-light:url("../assets/branding/oao/vlr-light.svg");
+ --rr-oao-logo-light:url("../assets/branding/oao/vlr-light.svg?v=2a61c26a");
  --rr-oao-logo-dark:url("../assets/branding/oao/vlr-dark.svg");
 }
 [data-rr-operator="ALG"]{
@@ -2379,7 +2380,7 @@ body{font-size:14px}
 }
 [data-rr-operator="CET"]{
  --rr-oao-logo-ratio:125 / 50;
- --rr-oao-logo-light:url("../assets/branding/oao/cet-light.svg");
+ --rr-oao-logo-light:url("../assets/branding/oao/cet-light.svg?v=80e0b0ca");
  --rr-oao-logo-dark:url("../assets/branding/oao/cet-dark.svg");
 }
 [data-rr-operator="GCE"]{
@@ -2410,5 +2411,4 @@ body{font-size:14px}
 .station-mainline-services .rr-oao-logo{max-inline-size:100%}
 
 
-.route-contrast-edge{fill:none;stroke:var(--rail-highlight-outline,#515D69);stroke-width:7.5;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.label.route-label-contrast{paint-order:stroke fill;stroke-width:1.35px;stroke-linejoin:round}
+.label[data-route-label]{stroke:none}
