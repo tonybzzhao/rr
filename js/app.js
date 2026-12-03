@@ -1705,9 +1705,13 @@ function rrZoomTier(s) {
  if (s.sys.includes('R')) return 3;
  return 4;
 }
+const RR_RAIL_REGION_NAME_MIN_PX_PER_KM = 2;
+function rrCanShowRailRegionNames() {
+ return fit * zoom * RR_UNITS_PER_KM >= RR_RAIL_REGION_NAME_MIN_PX_PER_KM;
+}
 function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
  const groups = GRAPH.railRegionLabelAnchors;
- if (!groups?.length || zoom < RR_MAP_DETAIL_ZOOMS[1]) return;
+ if (!groups?.length || !rrCanShowRailRegionNames()) return;
  const coast = $('landShape'), water = $('waterShape');
  const boundaryGrid = rrScreenGrid();
  for (const path of GRAPH.railRegionBoundaries) {
@@ -3308,7 +3312,7 @@ function rrSetLanguage(code,persist=false){
  document.documentElement.lang=chosen;
  document.documentElement.dataset.language=chosen;
   rrApplyLocale(chosen);
- if (W && H && zoom >= RR_MAP_DETAIL_ZOOMS[1]) drawMap();
+ if (W && H && rrCanShowRailRegionNames()) drawMap();
  for(const v of pickerViews.values())v.sync();   // the station boxes show the whole-city choice in the chosen language
  rrLanguageToggle.setAttribute('aria-label','Language: '+rrSupportedLanguages[chosen].label);
  rrLanguageMenu.querySelectorAll('[data-language-choice]').forEach(option=>{
