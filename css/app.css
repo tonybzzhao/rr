@@ -2404,6 +2404,10 @@ body{font-size:14px}
  background:var(--rr-oao-logo-light) center/contain no-repeat;
 }
 :root[data-theme="dark"] .rr-oao-logo{background-image:var(--rr-oao-logo-dark)}
+.station-mainline-services .rr-service-identity{
+ display:grid;grid-template-columns:1.45em minmax(0,1fr);text-align:start;width:100%;
+}
+.station-mainline-services .rr-oao-logo{max-inline-size:100%}
 
 
 .route-contrast-edge{fill:none;stroke:var(--rail-highlight-outline,#515D69);stroke-width:7.5;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}

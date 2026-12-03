@@ -831,22 +831,38 @@ function trainFacilities(train){
  if(items.includes('Accessible')&&items.includes('Toilet')&&!items.includes('Accessible Toilet'))items.push('Accessible Toilet');
  return items;
 }
-// Services calling at a station: one row per service (Regio per network). Regio rows open to list their lines; Mainline numbers are not routes, so they are not listed.
+// Services calling at a station: one row per RR service or independent operator.
 function rrStationServices(name){
- const m=new Map(),order=['Max','VIA','InterCity','Nightline','Regio'];
- for(const t of TRAINS){const i=t.route.findIndex(r=>r[0]===name);if(i<0)continue;
-  const k=t.type+'|'+(t.network||'');if(!m.has(k))m.set(k,{type:t.type,network:t.network||'',badges:new Map()});
-  const e=m.get(k),l=rrTrainLabel(t);if((t.type==='Regio'||t.type==='Local')&&!e.badges.has(l))e.badges.set(l,t)}
- return [...m.values()].sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type));
+ const services=new Map(),operators=new Map();
+ const order=['Max','VIA','InterCity','Nightline','Regio'];
+ for(const train of TRAINS){
+  if(!train.route.some(([station])=>station===name))continue;
+  const operator=rrOpenAccessCode(train);
+  if(operator){
+   operators.set(operator,train);
+   continue;
+  }
+  const {type,network=''}=train,key=type+'|'+network;
+  if(!services.has(key))services.set(key,{type,network,badges:new Map()});
+  if(type==='Regio'||type==='Local'){
+   const badges=services.get(key).badges,label=rrTrainLabel(train);
+   if(!badges.has(label))badges.set(label,train);
+  }
+ }
+ const rr=[...services.values()].sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type));
+ const independent=[...operators].sort(([a],[b])=>RR_OPEN_ACCESS.get(a).localeCompare(RR_OPEN_ACCESS.get(b)))
+  .map(([,train])=>({type:'OpenAccess',train}));
+ return [...rr,...independent];
 }
 // Station services grouped by kind of transport, as the timetable filter (user 2026-11-20: "categorize services ... in the future
 // i add local transport like underground": a new kind is one more entry here). Every network with lines opens as a drop-down
 // of its line badges; a Local network's name opens its network page (the rest of the row opens the drop-down; user 2026-11-20:
 // a separate Network details link was redundant).
-const RR_SERVICE_GROUPS=[['Mainline',['Max','VIA','InterCity','Nightline']],['Regio',['Regio']],['Local',['Local']]];
+const RR_SERVICE_GROUPS=[['Mainline',['Max','VIA','InterCity','Nightline','OpenAccess']],['Regio',['Regio']],['Local',['Local']]];
 function rrServiceRow(s){
- const name=`<span class="station-svc-name">${rrServiceLabel(s.type,s.network)}</span>`;
- if(!s.badges.size)return `<div class="station-svc"><div class="station-svc-row">${name}</div></div>`;
+ const identity=s.train?rrOpenAccessIdentity(s.train):rrServiceLabel(s.type,s.network);
+ const name=`<span class="station-svc-name">${identity}</span>`;
+ if(!s.badges?.size)return `<div class="station-svc"><div class="station-svc-row">${name}</div></div>`;
  const lines=[...s.badges.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true})).map(([,t])=>`<button type="button" class="route-link" data-route-type="${t.type}" data-route-net="${t.network}" data-route-line="${t.line}" title="Route details">${rrBadge(t)}</button>`).join('');
  const head=s.type==='Local'&&s.network?`<button type="button" class="station-svc-name station-svc-link rr-system-link" data-system="${s.network}" data-type="${s.type}" title="Network details">${rrServiceLabel(s.type,s.network)}</button>`:name;
  return `<details class="station-svc"><summary>${head}<span class="jt-chevron" aria-hidden="true"></span></summary><div class="station-svc-lines">${lines}</div></details>`}
@@ -883,7 +899,7 @@ function rrStationHoursLine(name){const h=rrStationHours(name);if(!h)return '';
 function rrServicesCard(svc,station){
  const groups=RR_SERVICE_GROUPS.map(([g,types])=>[g,svc.filter(x=>types.includes(x.type))]);
  for(const x of svc)if(!RR_SERVICE_GROUPS.some(([,types])=>types.includes(x.type))){let g=groups.find(([k])=>k===x.type);if(!g)groups.push(g=[x.type,[]]);g[1].push(x)}   // a kind not listed yet still shows, under its own name
- return `<section class="rr-card"><h3 class="rr-card-title">Services</h3>${groups.filter(([,l])=>l.length).map(([g,l])=>`<h4 class="rr-card-sub station-svc-group">${g}</h4><div class="station-services">${l.map(rrServiceRow).join('')}</div>`).join('')}</section>${rrOnwardCard(station)}`}
+ return `<section class="rr-card"><h3 class="rr-card-title">Services</h3>${groups.filter(([,l])=>l.length).map(([g,l])=>`<h4 class="rr-card-sub station-svc-group">${g}</h4><div class="station-services${g==='Mainline'?' station-mainline-services':''}">${l.map(rrServiceRow).join('')}</div>`).join('')}</section>${rrOnwardCard(station)}`}
 // Onward travel (user 2026-11-23: its own section, not "Local transport", which clashes with RR Local): metro, buses, coaches,
 // taxis, ferries, airport, cruise terminal - not RR services, so a card of its own after Services (FR "Correspondances")
 function rrOnwardCard(station){const c=S.get(station)?.conn;if(!c?.length)return '';
