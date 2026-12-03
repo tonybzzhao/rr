@@ -8,6 +8,7 @@ const GRAPH={"pts":[[1374.01,1510.76],[1374.32,1509.95],[1374.6,1509.65],[1374.8
 function rrRingWay(mp){const pts=GRAPH.paths?.[mp]?rrMapPath(mp).map(i=>GRAPH.pts[i]):[];if(pts.length<3)return null;
  const c=[pts.reduce((a,p)=>a+p[0],0)/pts.length,pts.reduce((a,p)=>a+p[1],0)/pts.length];let s_=0;
  for(let i=1;i<pts.length;i++)s_+=(pts[i-1][0]-c[0])*(pts[i][1]-c[1])-(pts[i-1][1]-c[1])*(pts[i][0]-c[0]);return s_>0?'cw':'ccw'}
+const rrPublishedTrainCount = TRAINS.length;
 if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const isRing=p.ring===1||p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net==='Havenbolme'&&/^S1[12]$/.test(p.line));   // ring = 1: the builder's closed loop, any label or tier (2026-11-29)
  const ring=isRing?rrRingWay(p.mp):null;
@@ -320,43 +321,6 @@ const adj=Array.from({length:P.length},()=>[]);
 for(const [a,b,t] of E){const w=Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]);adj[a].push([b,w,t]);adj[b].push([a,w,t])}
 function nearestPoint(x,y){let best=0,dmin=Infinity;for(let i=0;i<P.length;i++){const d=(P[i][0]-x)**2+(P[i][1]-y)**2;if(d<dmin){dmin=d;best=i}}return best}
 STATIONS.forEach(s=>{s.point=Number.isInteger(s.pt)?s.pt:nearestPoint(s.attach[0],s.attach[1])});   // pt: the vertex on the station's own line
-// Shared track is drawn as parallel lines, one per system: kind 1 Mainline+Regio, 2 Regio+Local, 3 Mainline+Regio+Local, 4 Mainline+Local
-// (Local here is S-Bahn Havenbolme, which runs on Mainline and regional track).
-const RR_SHARE_LANES={1:{ml:-1,regio:1},2:{regio:-1,local:1},3:{ml:-2,regio:0,local:2},4:{ml:-1,local:1}};
-// Chains of shared edges get per-vertex normals once;
-// the offset is re-applied in screen pixels at every zoom so the pair stays the same width on screen.
-const RR_SHARED_CHAINS={};
-function rrSharedChains(kind){
- if(RR_SHARED_CHAINS[kind])return RR_SHARED_CHAINS[kind];
- const adj=new Map(),add=(a,b)=>{if(!adj.has(a))adj.set(a,[]);adj.get(a).push(b)};
- for(const [a,b,,sh] of E)if(sh===kind){add(a,b);add(b,a)}
- const seen=new Set(),key=(a,b)=>a<b?a+'_'+b:b+'_'+a,chains=[];
- const walk=(s,n)=>{const c=[s,n];seen.add(key(s,n));let prev=s,cur=n;while(adj.get(cur).length===2){const nx=adj.get(cur).find(x=>x!==prev);if(nx===undefined||seen.has(key(cur,nx)))break;seen.add(key(cur,nx));c.push(nx);prev=cur;cur=nx}return c};
- for(const pass of [0,1])for(const [v,ns] of adj)if(pass||ns.length!==2)for(const n of ns)if(!seen.has(key(v,n)))chains.push(walk(v,n));
- return RR_SHARED_CHAINS[kind]=chains.map(c=>{
-  const a=P[c[0]],b=P[c.at(-1)];if(b[0]-a[0]<0||(b[0]===a[0]&&b[1]<a[1]))c.reverse();   // Regio keeps to one side of each chain
-  const pts=c.map(i=>P[i]);
-  // Side-by-side lanes: a mitred offset at each corner (capped, so a lane never folds over itself on a tight bend) that
-  // tapers to zero over the first and last TAPER units, so every lane meets its station or junction instead of stopping short.
-  const seg=pts.slice(1).map((p,i)=>{const dx=p[0]-pts[i][0],dy=p[1]-pts[i][1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l,l]});
-  const cum=[0];for(const s_ of seg)cum.push(cum.at(-1)+s_[2]);const len=cum.at(-1)||1,TAPER=Math.min(8,len/3);
-  const ns=pts.map((p,i)=>{const a_=seg[Math.max(0,i-1)],b_=seg[Math.min(seg.length-1,i)];let nx=a_[0]+b_[0],ny=a_[1]+b_[1];const l=Math.hypot(nx,ny);
-   if(l<1e-6){nx=b_[0];ny=b_[1]}else{nx/=l;ny/=l}
-   const cos=Math.max(0.6,nx*b_[0]+ny*b_[1]),k=1/cos;               // mitre, limited to ~1.7x on sharp corners
-   const t=Math.min(1,cum[i]/TAPER,(len-cum[i])/TAPER);
-   return[nx*k*t,ny*k*t]});
-  return {pts,ns,ids:c};
- });
-}
-function rrSharedPath(o,kind=1){return rrSharedChains(kind).map(({pts,ns})=>'M'+pts.map((p,i)=>(p[0]+ns[i][0]*o).toFixed(2)+' '+(p[1]+ns[i][1]*o).toFixed(2)).join('L')).join('')}
-// the Mainline lane split by track class: high-speed-capable (class 1) drawn thicker than Mainline-only (user 2026-11-22)
-const RR_EDGE_CLS=new Map(E.map(([a,b,t])=>[a<b?a+'_'+b:b+'_'+a,t]));
-function rrSharedPathCls(o,kind,hs){let d='';for(const {pts,ns,ids} of rrSharedChains(kind)){let run=false;for(let i=0;i<pts.length;i++){
-  const t=i<pts.length-1?RR_EDGE_CLS.get(ids[i]<ids[i+1]?ids[i]+'_'+ids[i+1]:ids[i+1]+'_'+ids[i]):null,on=t!=null&&(t===1||t===4)===hs,xy=(pts[i][0]+ns[i][0]*o).toFixed(2)+' '+(pts[i][1]+ns[i][1]*o).toFixed(2);
-  if(on&&!run){d+='M'+xy;run=true}else if(run){d+='L'+xy;if(!on)run=false}}}return d}
-function rrDrawShared(sc){if(sc===rrDrawShared.sc)return;rrDrawShared.sc=sc;const o=1.6/sc,d={ml:'',hsl:'',regio:'',local:''};
- for(const [k,lanes] of Object.entries(RR_SHARE_LANES))for(const [sys,m] of Object.entries(lanes)){if(sys==='ml'){d.ml+=rrSharedPathCls(m*o,+k,false);d.hsl+=rrSharedPathCls(m*o,+k,true)}else d[sys]+=rrSharedPath(m*o,+k)}
- $('mlShared').setAttribute('d',d.ml);$('hslShared').setAttribute('d',d.hsl);$('regioShared').setAttribute('d',d.regio);$('localShared').setAttribute('d',d.local)}
 // Major rivers and lakes (format: tools/HYDROLOGY_FORMAT.md; the web map draws only major water, details stay in GIS). A layer
 // the export leaves out draws nothing. Lakes are water; rivers water-coloured lines under all track.
 const rrRingsD=rs=>(rs||[]).map(r=>'M'+r.map(p=>p[0]+' '+p[1]).join('L')+'Z').join('');
@@ -368,14 +332,50 @@ function rrDrawRivers(){const g=$('riverShape');if(!g)return;const by=new Map();
  (GRAPH.rivers||[]).forEach((r,i)=>{const w=Math.round((+(GRAPH.river_w||[])[i]||RR_RIVER_KM)*100)/100;by.set(w,(by.get(w)||'')+'M'+r.map(p=>p[0]+' '+p[1]).join('L'))});
  g.replaceChildren(...[...by].map(([w,d])=>se('path',{d,class:'river','data-km':w})));rrRiverWidths(fit*zoom)}
 function rrRiverWidths(sc){for(const p of document.querySelectorAll('#riverShape .river'))p.style.strokeWidth=Math.max(1.6,+p.dataset.km*RR_UNITS_PER_KM*sc).toFixed(2)+'px'}
-function pathsByType(){const h=[],m=[];$('landShape').setAttribute('d',rrRingsD(GRAPH.land));$('waterShape')?.setAttribute('d',rrRingsD(GRAPH.water)+rrRingsD(GRAPH.lakes));rrDrawRivers();const g=[],sh=[],lc=[];for(const [a,b,t,shared] of E){const d=`M${P[a][0]} ${P[a][1]}L${P[b][0]} ${P[b][1]}`;if(shared)continue;(t===3?lc:t===2?g:t?h:m).push(d)}$('localTrack').setAttribute('d',lc.join(' '));$('regioTrack').setAttribute('d',g.join(' '));$('hslTrack').setAttribute('d',h.join(' '));$('mlTrack').setAttribute('d',m.join(' '));
- // one unified system (user 2026-11-22: "stop distinguishing line types and treat all lines as a unified system with neutral line
- // color by default when filter All. show correct network in color when filter that network"): every track once in a neutral
- // colour, and per network its own track, centred, shown only with that filter
- const all=[],sys={M:[],H:[],R:[],L:[]},seen=new Set();   // H: Mainline track high-speed trains can use too (drawn thicker with the Mainline filter)
- for(const [a,b,t,sh] of E){const k=a<b?a+'_'+b:b+'_'+a;if(seen.has(k))continue;seen.add(k);const d=`M${P[a][0]} ${P[a][1]}L${P[b][0]} ${P[b][1]}`;all.push(d);
-  if(t===1||t===4)sys.H.push(d);else if(t===0||sh===1||sh===3||sh===4)sys.M.push(d);/* class 4: high-speed track on its own alignment, drawn like class 1 */if(t===2||sh===1||sh===2||sh===3)sys.R.push(d);if(t===3||sh===2||sh===3||sh===4)sys.L.push(d)}
- $('allTrack').setAttribute('d',all.join(' '));$('sysMainline').setAttribute('d',sys.M.join(' '));$('sysMainlineHs').setAttribute('d',sys.H.join(' '));$('sysRegio').setAttribute('d',sys.R.join(' '));$('sysLocal').setAttribute('d',sys.L.join(' '))}
+const RR_MAP_DETAIL_ZOOMS = [1.7, 3, 5.2, 8.5];
+const rrExpressStations = new Set();
+function rrMapDetail() {
+ let detail = 0;
+ while (detail < RR_MAP_DETAIL_ZOOMS.length && zoom >= RR_MAP_DETAIL_ZOOMS[detail]) detail++;
+ return detail;
+}
+function pathsByType() {
+ $('landShape').setAttribute('d', rrRingsD(GRAPH.land));
+ $('waterShape')?.setAttribute('d', rrRingsD(GRAPH.water) + rrRingsD(GRAPH.lakes));
+ rrDrawRivers();
+ const expressEdges = new Set();
+ const expressPatterns = typeof RR_PATTERNS === 'undefined' ? [] : RR_PATTERNS.filter(p => p.type === 'Regio' && p.pat === 'RX');
+ for (const pattern of expressPatterns) {
+  for (const name of pattern.stops) rrExpressStations.add(name);
+  const points = rrMapPath(pattern.mp);
+  for (let i = 1; i < points.length; i++) expressEdges.add(rrTrackKey(points[i - 1], points[i]));
+ }
+ // Each GIS edge belongs to one default layer. The explicit service filters have their own overlays.
+ const details = [[], [], [], []];
+ const systems = {M: [], H: [], R: [], L: []};
+ const seen = new Set();
+ for (const [a, b, type, shared] of E) {
+  const key = rrTrackKey(a, b);
+  if (seen.has(key)) continue;
+  seen.add(key);
+  const segment = `M${P[a][0]} ${P[a][1]}L${P[b][0]} ${P[b][1]}`;
+  const highSpeed = type === 1 || type === 4;
+  const mainline = highSpeed || type === 0 || shared === 1 || shared === 3 || shared === 4;
+  const regional = type === 2 || shared === 1 || shared === 2 || shared === 3;
+  const local = type === 3 || shared === 2 || shared === 3 || shared === 4;
+  const detail = mainline ? 0 : expressEdges.has(key) ? 1 : regional ? 2 : 3;
+  details[detail].push(segment);
+  if (mainline) systems[highSpeed ? 'H' : 'M'].push(segment);
+  if (regional) systems.R.push(segment);
+  if (local) systems.L.push(segment);
+ }
+ ['overviewMainline', 'overviewExpress', 'overviewRegio', 'overviewLocal'].forEach((id, level) => {
+  $(id).setAttribute('d', details[level].join(' '));
+ });
+ for (const [code, id] of Object.entries({M: 'sysMainline', H: 'sysMainlineHs', R: 'sysRegio', L: 'sysLocal'})) {
+  $(id).setAttribute('d', systems[code].join(' '));
+ }
+}
 
 const routeCache=new Map(),routeStopPathEnds=new Map();
 // The train's real route on the map: the drawn links it runs on, exported by the builder ([link, from, to] pieces).
@@ -637,20 +637,51 @@ const STATION_HOURS={
 const STATION_HELP=['RR Services','City check-in','Police','First aid','Mobility assistance','First Class lounge','Lost property'];
 // City check-in (user 2026-11-22): a major station with a direct train to a major airport (one served by Mainline or Airport
 // Express trains) within 90 minutes lets you check in your bags for your flight; open like RR Services there.
-let rrCheckInMemo=null;
-function rrMajorAirports(){const a=new Set();for(const t of TRAINS)if(RR_MAINLINE_TYPES.has(t.type)||t.pattern==='AX')for(const [n] of t.route)if(rrIsAirport(n))a.add(n);return a}
-// an airport serves its own city (user 2026-11-22: "only airport/s serving that city!"): the airport station's city, else the city in
-// its full name ("Havenbolme Findel Airport" -> Havenbolme), else the city of the nearest major station by direct train; cities of one
-// urban area (city_terminals.json: Farinport-Hiltsbury-Amptonside, Somerfield-Grafton) share their airports
-const RR_METROS=[['Farinport','Hiltsbury','Amptonside'],['Somerfield','Grafton']];
-const rrMetro=c=>RR_METROS.find(m=>m.includes(c))||[c];
-let RR_CITY_NAMES=null;
-function rrAirportCity(st){const x=S.get(st);if(x?.city)return x.city;RR_CITY_NAMES??=new Set(STATIONS.map(y=>y.city).filter(Boolean));
- const full=(x?.conn||[]).find(c=>c[0]==='airport')?.[1]||st,own=st.replace(/\s*Airport$/,''),base=full.replace(/\s*Airport$/,'');
- const pre=(base.endsWith(' '+own)?base.slice(0,-own.length-1):base).trim();
- if(RR_CITY_NAMES.has(pre))return pre;let best=null,bm=1e9;
- for(const t of TRAINS){const i=t.route.findIndex(r=>r[0]===st);if(i<0)continue;for(let k=0;k<t.route.length;k++){const n=t.route[k][0];if(k===i||!MAJOR_STATIONS.has(n)||!S.get(n)?.city)continue;const m=Math.abs(timeOrdinal(t.route[k][1])-timeOrdinal(t.route[i][1]));if(m<bm){bm=m;best=S.get(n).city}}}
- return best}
+let rrCheckInMemo = null;
+const RR_METROS = [['Farinport', 'Hiltsbury', 'Amptonside'], ['Somerfield', 'Grafton']];
+const rrMetro = city => RR_METROS.find(metro => metro.includes(city)) || [city];
+
+function rrCheckInTimetables() {
+ // Departures in one pattern have identical station order and elapsed times.
+ const scheduled = TRAINS.slice(0, rrPublishedTrainCount).map(train => ({
+  type: train.type,
+  pat: train.pattern,
+  stops: train.route.map(([name]) => name),
+  times: train.route.map(([, time]) => timeOrdinal(time))
+ }));
+ if (typeof RR_PATTERNS !== 'undefined') {
+  for (const pattern of RR_PATTERNS) {
+   if (pattern.starts.length) scheduled.push({type: pattern.type, pat: pattern.pat, stops: pattern.stops, times: pattern.off});
+  }
+ }
+ return scheduled;
+}
+
+function rrAirportCity(station, scheduled, cities) {
+ const info = S.get(station);
+ if (info?.city) return info.city;
+ const fullName = (info?.conn || []).find(link => link[0] === 'airport')?.[1] || station;
+ const shortName = station.replace(/\s*Airport$/, '');
+ const airportName = fullName.replace(/\s*Airport$/, '');
+ const place = (airportName.endsWith(' ' + shortName) ? airportName.slice(0, -shortName.length - 1) : airportName).trim();
+ if (cities.has(place)) return place;
+ let closestCity = null;
+ let closestMinutes = Infinity;
+ for (const {stops, times} of scheduled) {
+  const airportIndex = stops.indexOf(station);
+  if (airportIndex < 0) continue;
+  for (const [index, name] of stops.entries()) {
+   const city = S.get(name)?.city;
+   if (index === airportIndex || !city || !MAJOR_STATIONS.has(name)) continue;
+   const minutes = Math.abs(times[index] - times[airportIndex]);
+   if (minutes < closestMinutes) {
+    closestMinutes = minutes;
+    closestCity = city;
+   }
+  }
+ }
+ return closestCity;
+}
 function rrAirportName(st){const c=(S.get(st)?.conn||[]).find(c=>c[0]==='airport');return c?[c[1],c[3]||c[1]]:[st,st]}
 /* First Class lounge (user 2026-11-22 "selectively add first class lounge, use first icon"): every national station, and the major
    stations that are Max hubs (at least RR_LOUNGE_MAX_CALLS Max calls a day); major-station hours there. */
@@ -658,13 +689,41 @@ const RR_LOUNGE_MAX_CALLS=50,RR_LOUNGE_MAJOR_HOURS={wk:RR_H(6,21),sat:RR_H(7,21)
 function rrFirstLounge(name){const t=rrStationTier(name);if(t==='national')return true;if(t!=='major')return false;
  if(!rrMaxCalls){rrMaxCalls=new Map();for(const tr of TRAINS)if(tr.type==='Max')for(const [n] of tr.route)rrMaxCalls.set(n,(rrMaxCalls.get(n)||0)+1)}
  return (rrMaxCalls.get(name)||0)>=RR_LOUNGE_MAX_CALLS}
-function rrCityCheckIn(name){
- if(!rrCheckInMemo){rrCheckInMemo=new Map();const air=rrMajorAirports();
-  for(const n of MAJOR_STATIONS){if(rrIsAirport(n))continue;const hit=new Set();
-   for(const t of TRAINS){const i=t.route.findIndex(r=>r[0]===n);if(i<0)continue;
-    for(let k=i+1;k<t.route.length;k++){const a=t.route[k][0];if(air.has(a)&&timeOrdinal(t.route[k][1])-timeOrdinal(t.route[i][1])<=90&&rrMetro(S.get(n)?.city).includes(rrAirportCity(a)))hit.add(a)}}
-   if(hit.size)rrCheckInMemo.set(n,[...hit].sort())}}
- return rrCheckInMemo.get(name)||null}
+function rrCityCheckIn(name) {
+ if (!MAJOR_STATIONS.has(name) || rrIsAirport(name)) return null;
+ if (!rrCheckInMemo) {
+  const scheduled = rrCheckInTimetables();
+  const airports = new Set();
+  for (const route of scheduled) {
+   if (RR_MAINLINE_TYPES.has(route.type) || route.pat === 'AX') {
+    for (const station of route.stops) if (rrIsAirport(station)) airports.add(station);
+   }
+  }
+  const cities = new Set(STATIONS.map(station => station.city).filter(Boolean));
+  const airportCities = new Map([...airports].map(station => [station, rrAirportCity(station, scheduled, cities)]));
+  const stationAirports = new Map();
+  for (const {stops, times} of scheduled) {
+   const airportsOnRoute = [];
+   for (const [index, station] of stops.entries()) {
+    if (airports.has(station)) airportsOnRoute.push({station, index, city: airportCities.get(station)});
+   }
+   if (!airportsOnRoute.length) continue;
+   const visited = new Set();
+   for (const [index, station] of stops.entries()) {
+    if (!MAJOR_STATIONS.has(station) || rrIsAirport(station) || visited.has(station)) continue;
+    visited.add(station);
+    const destinationCities = rrMetro(S.get(station)?.city);
+    for (const airport of airportsOnRoute) {
+     if (airport.index <= index || times[airport.index] - times[index] > 90 || !destinationCities.includes(airport.city)) continue;
+     if (!stationAirports.has(station)) stationAirports.set(station, new Set());
+     stationAirports.get(station).add(airport.station);
+    }
+   }
+  }
+  rrCheckInMemo = new Map([...stationAirports].map(([station, served]) => [station, [...served].sort()]));
+ }
+ return rrCheckInMemo.get(name) || null;
+}
 /* City check-in on trains and journeys (user 2026-11-22 "shorter, use City check-in available"): shown at a station with City
    check-in when this train reaches (by stop `last`, within 90 min) one of the airports checked in there; details stay in the facility tab. */
 const RR_CHECKIN_LIMIT=['From 24 hours to 90 minutes before your flight','De 24 h à 90 min avant votre vol'];
@@ -1406,7 +1465,7 @@ let rrDrawnAt={x:0,y:0,sc:1},rrRedrawTimer=0,rrRedrawFrame=0;
 // The deepest zoom (user 2026-11-20: "maximum extent of zoom in should show all station label"): a scale, not a factor - 60 px
 // to the km on any screen (halts 1.2 km apart ~70 px apart, on a phone too); there every station in view is named.
 function rrMaxZoom(){return Math.max(28,60/RR_UNITS_PER_KM/(fit||1))}
-function rrPlaceWorld(){clampPan();const sc=fit*zoom;rrDrawShared(sc);rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
+function rrPlaceWorld(){clampPan();const sc=fit*zoom,detail=String(rrMapDetail());if(map.dataset.detail!==detail)map.dataset.detail=detail;rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
  const k=sc/rrDrawnAt.sc,t=Math.abs(k-1)<1e-9&&offX===rrDrawnAt.x&&offY===rrDrawnAt.y?'':`translate(${offX} ${offY}) scale(${k}) translate(${-rrDrawnAt.x} ${-rrDrawnAt.y})`;
  layer.setAttribute('transform',t);labels.setAttribute('transform',t);tooltip.style.display='none';$('zoomOut').disabled=zoom<=1.000001}
 function rrRedraw(){clearTimeout(rrRedrawTimer);cancelAnimationFrame(rrRedrawFrame);rrRedrawTimer=rrRedrawFrame=0;const sc=fit*zoom;if(selectedJourney&&selectedLegPaths.length>1&&Math.abs((rrRouteRenderedScale??0)-sc)>1e-6)drawRoute();drawMap()}
@@ -1627,8 +1686,14 @@ function rrPickStationOnMap(name){
  if(app.classList.contains('phone-map')&&matchMedia('(max-width:750px)').matches)rrSetPhoneView(false);
 }
 const RR_MAP_LABELS = new Set(LABELS);
-const RR_TIER_ZOOM=[0,2.5,5,9];   // zoom at which each tier appears: major, Mainline, interchange, other
-function rrZoomTier(s){const y=s.sys||'';return RR_MAP_LABELS.has(s.name)?0:y.includes('M')?1:y.length>1?2:3}
+const rrTrunkStations = new Set(TRAINS.filter(t => t.type === 'Max' || t.type === 'VIA').flatMap(t => t.route.map(([name]) => name)));
+function rrZoomTier(s) {
+ if (RR_MAP_LABELS.has(s.name)) return 0;
+ if (rrTrunkStations.has(s.name)) return 1;
+ if (s.sys.includes('M') || rrExpressStations.has(s.name) || s.sys.includes('R') && s.sys.length > 1) return 2;
+ if (s.sys.includes('R')) return 3;
+ return 4;
+}
 function drawMap(){
  if(!W||!H)return;
  rrDrawnTheme=document.documentElement.dataset.theme;
@@ -1637,7 +1702,7 @@ function drawMap(){
  const focusedStation=document.activeElement?.classList?.contains('mapnode')?document.activeElement.getAttribute('aria-label'):rrPendingMapFocus;
  rrPendingMapFocus=null;
  layer.replaceChildren();labels.replaceChildren();tooltip.style.display='none';
- const sc=fit*zoom,visible=[];
+ const sc=fit*zoom,visible=[],mapDetail=rrMapDetail();
  const rrTrip=rrTripFocus();app.classList.toggle('trip-focus',!!rrTrip);
  const selectedSet=new Set(selectedNames);
  const progressIndex=selectedTrain?rrTrainProgressIndex(selectedTrain):0;
@@ -1648,24 +1713,24 @@ function drawMap(){
  const interchangeMarkers=journeyInterchangeMarkers(selectedJourney);
  if(!window.RR_DOT_ORDER){const rank=s=>RR_MAP_LABELS.has(s.name)?0:s.sys.length>1?1:!s.regio?2:3;window.RR_DOT_ORDER=[...STATIONS].sort((a,b)=>rank(a)-rank(b))}
  const localMarks=app.classList.contains('local-colours')?rrLocalStationMarks():null,localNet=rrLocalSystemShown();
- const rrDotGrid=new Map(),RR_DOT_GAP=10;
+ const rrDotGrid=new Map(),RR_DOT_GAP=mapDetail<2?12:10;
  const rrDotFree=(x,y)=>{const gx=Math.floor(x/RR_DOT_GAP),gy=Math.floor(y/RR_DOT_GAP);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [px,py] of rrDotGrid.get((gx+i)+','+(gy+j))||[])if(Math.hypot(px-x,py-y)<RR_DOT_GAP)return false;return true};
  const rrDotTake=(x,y)=>{const k=Math.floor(x/RR_DOT_GAP)+','+Math.floor(y/RR_DOT_GAP);if(!rrDotGrid.has(k))rrDotGrid.set(k,[]);rrDotGrid.get(k).push([x,y])};
  for(const s of RR_DOT_ORDER){
-  // stations appear in tiers as you zoom in, like a road map (user 2026-11-22: "zoomed out map with a lot of station markers is very
-  // ugly. think of a beautiful way to manage zooming. remain selected station highlight"): major stations always; Mainline stations,
-  // then interchanges, then every other stop as the map grows. The selected / current station and a trip's stops always show.
-  if(!selectedSet.has(s.name)&&s.name!==currentStation&&zoom<RR_TIER_ZOOM[rrZoomTier(s)])continue;
+  // Explicitly selected stops stay visible independently of the background detail level.
+  const pin=selectedSet.has(s.name)||s.name===currentStation||s.name===focusedStation;
+  const lm=localMarks?.get(s.point);
+  if(!pin&&mapDetail<rrZoomTier(s)&&!(localNet&&lm?.net===localNet))continue;
   const tripRole=rrTrip?(rrTrip.calls.has(s.name)||s.name===currentStation?'call':rrTrip.through.has(s.name)?'through':RR_MAP_LABELS.has(s.name)?'hub':null):null;
   if(rrTrip&&(!tripRole||tripRole==='through'))continue;   // a selected trip hides unrelated stations and those it only passes through                       // a selected trip hides stations it has nothing to do with
   const [px_,py_]=P[s.point]||[s.x,s.y],{x,y}=screen(px_,py_);   // the exact point the line passes through (s.x, s.y are rounded: markers sat up to 3 px beside their line)
   if(x< -18||y< -18||x>W+18||y>H+18)continue;
-  const focus=viewMode==='journeys'?'all':localNet?'local':serviceFilter,pinned=selectedSet.has(s.name)||s.name===currentStation;
+  const focus=viewMode==='journeys'?'all':localNet?'local':serviceFilter,pinned=pin;
   if(!pinned&&focus!=='all'&&!s.sys.includes({mainline:'M',regio:'R',local:'L'}[focus])&&!RR_MAP_LABELS.has(s.name))continue;   // the filter shows its own system's stations
   const keep=pinned||RR_MAP_LABELS.has(s.name)||(s.sys.length>1&&zoom>=6);   // geographic map: interchanges in a dense city give way too until zoomed in (they still come first)
   if(!keep&&!rrDotFree(x,y))continue;                // too close to a dot already drawn at this zoom
   rrDotTake(x,y);
-  const lm=localMarks?.get(s.point),mark=lm&&(!localNet||lm.net===localNet)?lm:null;
+  const mark=lm&&(!localNet||lm.net===localNet)?lm:null;
   const vis={...s,sx:x,sy:y,hw:mark?(mark.n-1)*RR_LOCAL_GAP/2:0};visible.push(vis);
   const selected=selectedSet.has(s.name),current=s.name===currentStation,important=RR_MAP_LABELS.has(s.name);
   const radius=selected?5.8:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});
@@ -1736,7 +1801,7 @@ function drawMap(){
   rrTrip.key.forEach((_,n)=>add(n));rrTrip.changes.forEach(add);rrTrip.calls.forEach(add);
   for(const n of LABELS)add(n);
   for(let i=priorities.length-1;i>=0;i--)if(rrTrip.through.has(priorities[i]))priorities.splice(i,1);
- }else if(zoom>=1.30)for(const s of visible)if(!priorities.includes(s.name))priorities.push(s.name);
+ }else if(mapDetail>=1)for(const s of visible)if(!priorities.includes(s.name))priorities.push(s.name);
  // Avoid putting enlarged labels beneath the map legend or zoom controls.
  const mapBounds=container.getBoundingClientRect();
  const overlayRects=[...container.querySelectorAll('.map-legend,.zoom-control')]
