@@ -1740,7 +1740,7 @@ function drawMap(){
   if(!keep&&!rrDotFree(x,y))continue;                // too close to a dot already drawn at this zoom
   rrDotTake(x,y);
   const mark=lm&&(!localNet||lm.net===localNet)?lm:null;
-  const vis={...s,sx:x,sy:y,hw:mark?(mark.n-1)*RR_LOCAL_GAP/2:0};visible.push(vis);
+  const vis={...s,sx:x,sy:y,hw:mark?mark.span/2:0};visible.push(vis);
   const selected=selectedSet.has(s.name),current=s.name===currentStation,important=RR_MAP_LABELS.has(s.name);
   const radius=selected?5.8:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});
   const colors=selectedJourney?legStationColors.get(s.name)||[]:[];
@@ -1762,7 +1762,7 @@ function drawMap(){
    }else if(!activeColors.length&&mark&&!(mark.n<=1&&mark.cols.size===1&&s.sys==='L')){
     // where the other stations are capsules across a bundle of lines, the station you are at is one too: a filled capsule in the
     // current-station colour with the same halo as the dot (user 2026-11-22)
-    const t=important?9:7.5,len=(mark.n-1)*RR_LOCAL_GAP+t,h=t*2/3,tr=`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`;
+    const t=important?9:7.5,len=mark.span+t,h=t*2/3,tr=`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`;
     g.append(se('rect',{x:-(t+h)/2,y:-(len+h)/2,width:t+h,height:len+h,rx:(t+h)/2,transform:tr,fill:markerColors[0],'fill-opacity':0.29,'pointer-events':'none',class:'local-mark-halo'}));
     g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:tr,fill:markerColors[0],'pointer-events':'none',class:'local-mark current'}));
    }else{
@@ -1778,7 +1778,7 @@ function drawMap(){
   }else if(mark&&mark.n<=1&&mark.cols.size===1&&s.sys==='L'){
    g.append(se('circle',{cx:x,cy:y,r:important?4.6:3.4,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent([...mark.cols][0]),'stroke-width':important?2.2:1.8,'pointer-events':'none'}));
   }else if(mark){
-   const t=important?9:7.5,len=(mark.n-1)*RR_LOCAL_GAP+t;   // across every line of the bundle
+   const t=important?9:7.5,len=mark.span+t;   // across every line of the bundle
    g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`,fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':important?2:1.5,'pointer-events':'none',class:'local-mark'}));
   }else{
    // under All the lines are one neutral system, so a one-network station's ring is the neutral line colour too; interchanges keep
@@ -1827,7 +1827,7 @@ function drawMap(){
  if(localMarks&&!rrTrip)for(const [n,m] of rrLocalNetworkEdges()){if(localNet&&n!==localNet)continue;   // the outer lines of each coloured bundle
   for(const [k,cols] of m){if(cols.length<2)continue;const [a,b]=k.split('_').map(Number),x1=P[a][0]*sc+offX,y1=P[a][1]*sc+offY,x2=P[b][0]*sc+offX,y2=P[b][1]*sc+offY;
    if(Math.max(x1,x2)<-20||Math.min(x1,x2)>W+20||Math.max(y1,y2)<-20||Math.min(y1,y2)>H+20)continue;
-   const L=Math.hypot(x2-x1,y2-y1)||1,o=(cols.length-1)/2*RR_LOCAL_GAP+1.5,nx=-(y2-y1)/L*o,ny=(x2-x1)/L*o;
+   const L=Math.hypot(x2-x1,y2-y1)||1,o=(cols.length-1)/2*rrLocalLaneGap(n)+1.5,nx=-(y2-y1)/L*o,ny=(x2-x1)/L*o;
    segments.push([x1+nx,y1+ny,x2+nx,y2+ny],[x1-nx,y1-ny,x2-nx,y2-ny])}}
  const segGrid=rrScreenGrid(),dotGrid=rrScreenGrid();let placedGrid,named,plan,misses;
  for(const g of segments)segGrid.add(g[0],g[1],g[2],g[3],g);
@@ -1991,17 +1991,27 @@ function rrLocalNetworkEdges(){   // network -> Map('a_b' (a<b) -> line colours 
   if(!rrLocalEdges.has(t.network))rrLocalEdges.set(t.network,new Map());const m=rrLocalEdges.get(t.network),r=getTrainPath(t);
   for(let i=1;i<r.length;i++){const a=Math.min(r[i-1],r[i]),b=Math.max(r[i-1],r[i]);if(a===b)continue;const k=a+'_'+b;if(!m.has(k))m.set(k,[]);if(!m.get(k).includes(col))m.get(k).push(col)}}
  return rrLocalEdges}
+// Limit the width of the largest bundle in each city without combining its route colours.
+const rrLocalBundleGaps=new Map();
+function rrLocalLaneGap(net){
+ if(!rrLocalBundleGaps.has(net)){
+  let widest=1;
+  for(const colours of rrLocalNetworkEdges().get(net)?.values()||[])widest=Math.max(widest,colours.length);
+  rrLocalBundleGaps.set(net,Math.min(3.4,30/Math.max(1,widest-1)));
+ }
+ return rrLocalBundleGaps.get(net);
+}
 // Station marks on the coloured Local map, as on RER maps: a station on one line is a ring in that line's colour; where lines
 // run side by side (or meet Mainline / Regio) the station is a white capsule across all of them.
 let rrLocalStations=null;
-function rrLocalStationMarks(){   // station point -> {net, cols (lines stopping), n (widest bundle through it), ang (its direction)}
+function rrLocalStationMarks(){   // station point -> {net, cols (lines stopping), n, span, ang (the widest bundle and its direction)}
  if(rrLocalStations)return rrLocalStations;rrLocalStations=new Map();const stop=new Map();
  for(const t of TRAINS)if(t.type==='Local'){const c=rrMapColor(t);for(const [n] of t.route){const p=S.get(n)?.point;if(p==null)continue;if(!stop.has(p))stop.set(p,{net:t.network,cols:new Set()});stop.get(p).cols.add(c)}}
- for(const [,m] of rrLocalNetworkEdges())for(const [k,cols] of m){const [a,b]=k.split('_').map(Number);
-  for(const p of [a,b]){const st=stop.get(p);if(!st)continue;const cur=rrLocalStations.get(p)||{net:st.net,cols:st.cols,n:0,ang:0};
-   if(cols.length>cur.n){cur.n=cols.length;cur.ang=Math.atan2(P[b][1]-P[a][1],P[b][0]-P[a][0])}rrLocalStations.set(p,cur)}}
+ for(const [net,m] of rrLocalNetworkEdges())for(const [k,cols] of m){
+  const span=(cols.length-1)*rrLocalLaneGap(net);const [a,b]=k.split('_').map(Number);
+  for(const p of [a,b]){const st=stop.get(p);if(!st)continue;const cur=rrLocalStations.get(p)||{net:st.net,cols:st.cols,n:0,span:0,ang:0};
+   if(cur.n===0||span>cur.span){cur.n=cols.length;cur.span=span;cur.ang=Math.atan2(P[b][1]-P[a][1],P[b][0]-P[a][0])}rrLocalStations.set(p,cur)}}
  return rrLocalStations}
-const RR_LOCAL_GAP=3.4;   // px between parallel Local lines
 function rrLocalSystemShown(){return rrLocalSystem}
 function rrLocalSystemPoints(){const net=rrLocalSystemShown(),m=net&&rrLocalNetworkEdges().get(net);return m?[...new Set([...m.keys()].flatMap(k=>k.split('_').map(Number)))]:[]}
 // Network focus: other stations and labels fade, the base track fades, a Regio network's lines are drawn in colour on top
@@ -2036,7 +2046,8 @@ function drawLocalColours(){
  // each line one continuous stroke (user 2026-11-20: "local colored line breaking"): a piece's lane offset used to be drawn as
  // its own short stroke, so pieces pulled apart at every bend. Now each colour's pieces are chained and the offset lines meet
  // at a mitre point (or halfway, where the lane changes or the bend is too sharp).
- const gap=RR_LOCAL_GAP/sc,byCol=new Map(),f=v=>v.toFixed(2);
+ const byCol=new Map(),f=v=>v.toFixed(2);
+ const widths=new Map();
  const lanes=new Map(),rrLocalEdgeCount=new Map();   // colour -> Map(edge key -> offset along the edge's lane frame normal); lines per piece
  // One lane frame per piece of track, the same way along the whole bundle (user 2026-11-20 "what is this?": the frame came
  // from the order of the end points' numbers, so neighbouring pieces could face opposite ways and the lanes swapped sides -
@@ -2049,37 +2060,23 @@ function drawLocalColours(){
    for(const [end,dir] of [[v,1],[u,-1]])for(const k2 of nbr.get(end)||[]){if(FR.has(k2))continue;const [c,d]=k2.split('_').map(Number),w=c===end?d:c;
     const dw=[(P[w][0]-P[end][0])*dir,(P[w][1]-P[end][1])*dir],fwd=du[0]*dw[0]+du[1]*dw[1]>=0;   // continue the way we came
     FR.set(k2,(dir===1)===fwd?[end,w]:[w,end]);queue.push(k2)}}}
- // Lane order carried along the bundle (user 2026-11-25 screenshot: lines twisted over each other at a junction): each piece
- // used its own colour order, so neighbouring pieces swapped lanes. Now a piece keeps the order of the piece it continues from
- // for the colours they share; a colour joining there takes the side it arrives from (the lane frame's normal side), so lines
- // stay parallel through the bundle and only peel off where they really part.
- const laneOrder=(m)=>{const ord=new Map(),nb=new Map();
-  for(const k of m.keys()){const [a,b]=k.split('_').map(Number);for(const u of [a,b]){if(!nb.has(u))nb.set(u,[]);nb.get(u).push(k)}}
-  const nrm=k=>{const [u,v]=FR.get(k)||k.split('_').map(Number),dx=P[v][0]-P[u][0],dy=P[v][1]-P[u][1],L=Math.hypot(dx,dy)||1;return [-dy/L,dx/L]};
-  const side=(k,node,c)=>{const n=nrm(k);let best=0;for(const k2 of nb.get(node)||[]){if(k2===k||!m.get(k2).includes(c))continue;const [a,b]=k2.split('_').map(Number),w=a===node?b:a;
-    const s=n[0]*(P[w][0]-P[node][0])+n[1]*(P[w][1]-P[node][1]);if(Math.abs(s)>Math.abs(best))best=s}return best};
-  // Order on every piece by where each pair of lines parts (the usual metro-map rule): walk along the two lines together,
-  // ahead along the lane frame and back against it, to the node where they first split; the one turning towards the frame's
-  // normal side takes the higher lane. The same rule on every piece gives one consistent order, so lines never cross inside
-  // a bundle, only where they part.
-  const nextOn=(node,from,c)=>(nb.get(node)||[]).filter(k2=>k2!==from&&m.get(k2).includes(c));
-  const turn=(pv,node,k2)=>{const [a,b]=k2.split('_').map(Number),w=a===node?b:a,i=[P[node][0]-P[pv][0],P[node][1]-P[pv][1]],o=[P[w][0]-P[node][0],P[w][1]-P[node][1]];return Math.atan2(i[0]*o[1]-i[1]*o[0],i[0]*o[0]+i[1]*o[1])};
-  // returns [side, distance to the split]; side 0 where one line ends before they part
-  const parts=(k,toward,c1,c2)=>{let [u,v]=FR.get(k)||k.split('_').map(Number);let pv=toward?u:v,node=toward?v:u,cur=k,dist=0;
-   for(let s=0;s<400;s++){const e1=nextOn(node,cur,c1),e2=nextOn(node,cur,c2),both=e1.filter(e=>e2.includes(e));
-    if(both.length){cur=both[0];const [a,b]=cur.split('_').map(Number);pv=node;node=a===node?b:a;dist+=Math.hypot(P[node][0]-P[pv][0],P[node][1]-P[pv][1]);continue}
-    if(!e1.length||!e2.length)return [0,dist];
-    const d=turn(pv,node,e1[0])-turn(pv,node,e2[0]);return [toward?d:-d,dist]}
-   return [0,dist]};
-  // Two lines that part on opposite sides at the two ends of a shared run must swap lanes somewhere (user 2026-11-25
-  // Birchridge screenshot: they swapped inside a short junction piece, a knot). Each piece follows the NEARER split, so the
-  // one swap falls midway along the shared run, where the track is long, never squeezed into the junction itself.
-  const pick=(k,c1,c2)=>{const [fa,da]=parts(k,true,c1,c2),[fb,db]=parts(k,false,c1,c2);return fa&&fb?(da<=db?fa:fb):fa||fb};
-  for(const [k,cols] of m)ord.set(k,[...cols].sort((c1,c2)=>{const f=pick(k,c1,c2);return f?Math.sign(f):(c1<c2?-1:1)}));
-  return ord};
- for(const [n,m] of rrLocalNetworkEdges()){if(net&&n!==net)continue;if(onlyKey&&!only.has(n))continue;const ord=laneOrder(m);
-  for(const [k] of m){const cols=ord.get(k)||m.get(k);rrLocalEdgeCount.set(k,cols.length);cols.forEach((c,i)=>{if(!lanes.has(c))lanes.set(c,new Map());lanes.get(c).set(k,(i-(cols.length-1)/2)*gap)})}}
+ // The line order comes from the published line list and stays fixed on consecutive pieces.
+ // A branch can change sides at a junction, but shared lanes never exchange places mid-corridor.
+ for(const [n,m] of rrLocalNetworkEdges()){
+  if(net&&n!==net)continue;
+  if(onlyKey&&!only.has(n))continue;
+  const spacing=rrLocalLaneGap(n),gap=spacing/sc,width=spacing<3.4?spacing*.82:3;
+  for(const [k,colours] of m){
+   rrLocalEdgeCount.set(k,colours.length);
+   colours.forEach((c,i)=>{
+    if(!lanes.has(c))lanes.set(c,new Map());
+    widths.set(c,Math.min(widths.get(c)??3,width));
+    lanes.get(c).set(k,(i-(colours.length-1)/2)*gap);
+   });
+  }
+ }
  for(const [c,em] of lanes){
+  const gap=Math.min(3.4,widths.get(c)/.82)/sc;
   const adj=new Map();for(const k of em.keys()){const [a,b]=k.split('_').map(Number);for(const [u,v] of [[a,b],[b,a]]){if(!adj.has(u))adj.set(u,[]);adj.get(u).push(v)}}
   const used=new Set(),chains=[],key=(a,b)=>a<b?a+'_'+b:b+'_'+a;
   const walk=(s0,s1)=>{const ch=[s0,s1];used.add(key(s0,s1));let p=s0,q=s1;
@@ -2120,7 +2117,11 @@ function drawLocalColours(){
     const t1=fw(cap([(p2[0]-p0[0])/6,(p2[1]-p0[1])/6])),t2=fw(cap([(p3[0]-p1[0])/6,(p3[1]-p1[1])/6]));
     d+='C'+f(p1[0]+t1[0])+' '+f(p1[1]+t1[1])+' '+f(p2[0]-t2[0])+' '+f(p2[1]-t2[1])+' '+f(p2[0])+' '+f(p2[1])}}
   byCol.set(c,d)}
- for(const [c,d] of byCol)g.append(se('path',{d,class:'local-colour',stroke:c}));
+ for(const [c,d] of byCol){
+  const path=se('path',{d,class:'local-colour',stroke:c});
+  path.style.strokeWidth=String(widths.get(c));
+  g.append(path);
+ }
 }
 // Choosing a station brings it into view, close enough to see its neighbours (about 50 km across the map's shorter side);
 // a map already zoomed in further stays at its zoom.
