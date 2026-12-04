@@ -227,16 +227,29 @@
      if(crowd&&zoom<rrMaxZoom()-1e-6)bad('stop named where highlighted dots crowd',rrTrainLabel(t)+': '+n);
      const b=g.getBBox();const dx=Math.max(b.x-p[0],0,p[0]-(b.x+b.width)),dy=Math.max(b.y-p[1],0,p[1]-(b.y+b.height));if(Math.hypot(dx,dy)>24)bad('stop name far from its dot',rrTrainLabel(t)+': '+n+' '+Math.round(Math.hypot(dx,dy))+' px')}}}
   zoom=v0.zoom;panX=v0.panX;panY=v0.panY;updateWorld();if(st0)setCurrentStation(st0);out.counts['trip stop names checked']=nl}
- // Mainline train numbers, DB style (user 2026-11-20; 4 digits allowed since 2026-11-24): 3 or 4 digits; one line (type + the same two termini) per block of numbers; odd one
- // way, even the other; counting up through the day
- {const L=new Map();let nn=0;for(const t of TRAINS){if(t.type==='Regio'||t.type==='Local')continue;nn++;const m=String(t.id).match(/^(MAX|IC|VIA|NL) (\d{3,4})$/);if(!m){bad('Mainline train number not 3 or 4 digits with its type prefix',t.id);continue}
-   const k=t.type+'|'+[t.origin,t.dest].sort().join('~');if(!L.has(k))L.set(k,[]);L.get(k).push(t)}
-  const blocks=[];for(const [k,ts] of L){const ns=ts.map(t=>+t.id.split(' ')[1]);blocks.push([k.split('|')[0],Math.min(...ns),Math.max(...ns),k]);
-   const par=new Map();for(const t of ts){const p=+t.id.split(' ')[1]%2,d=t.origin+'>'+t.dest;if(!par.has(d))par.set(d,new Set());par.get(d).add(p)}
-   for(const [d,ps] of par)if(ps.size>1)bad('one direction of a line has odd and even numbers',k+' '+d);
-   if(new Set([...par.values()].map(ps=>[...ps][0])).size<par.size)bad('both directions of a line share odd / even',k);
-   for(const p of [0,1]){const seq=ts.filter(t=>+t.id.split(' ')[1]%2===p).sort((a,b)=>+a.id.split(' ')[1]-+b.id.split(' ')[1]);for(let i=1;i<seq.length;i++)if(timeOrdinal(seq[i].route[0][1])<timeOrdinal(seq[i-1].route[0][1])){bad('line numbers do not count up through the day',k);break}}}
-  for(const a of blocks)for(const b of blocks)if(a!==b&&a[0]===b[0]&&a[1]<=b[2]&&b[1]<=a[2])bad('two lines share a number block',a[3]+' / '+b[3]);
+ // RR national train numbers use service bands and sort by departure in each direction.
+ {const bands={Max:['MAX',1,3999],InterCity:['IC',4001,6999],VIA:['VIA',7001,7999],Nightline:['NL',8001,8999]};
+  const seen=new Set(),links=new Set(),directions=new Map();let nn=0;
+  for(const t of TRAINS){
+   const band=bands[t.type];if(!band||t.operatorCode)continue;nn++;
+   const [prefix,first,last]=band,m=/^([A-Z]+) ([1-9][0-9]{0,3})$/.exec(t.id);
+   if(!m||m[1]!==prefix||+m[2]<first||+m[2]>last){bad('Mainline number outside the service band',t.id);continue}
+   const n=+m[2];
+   if(seen.has(n))bad('National Mainline number reused',t.id);
+   seen.add(n);
+   if(!/^w-[a-f0-9]{18}$/.test(t.workingKey)||links.has(t.workingKey))bad('Missing or duplicate stable train link',t.id);
+   links.add(t.workingKey);
+   const k=t.type+'|'+t.origin+'>'+t.dest;
+   if(!directions.has(k))directions.set(k,[]);
+   directions.get(k).push({n,dep:timeOrdinal(t.route[0][1])});
+  }
+  for(const [k,items] of directions){
+   items.sort((a,b)=>a.n-b.n);
+   for(let i=1;i<items.length;i++){
+    if(items[i].n%2!==items[0].n%2)bad('One direction uses both odd and even train numbers',k);
+    if(items[i].dep<items[i-1].dep)bad('Train numbers do not count up from the first departure',k);
+   }
+  }
   out.counts['Mainline train numbers checked']=nn}
  // left panel (user 2026-11-20): Stations / Journeys on top; with a station chosen its name, Station information, Departures / Arrivals and
  // the filters show and the search box does not; with none, the search box (with its search icon) shows - also after a journey search

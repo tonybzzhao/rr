@@ -309,10 +309,15 @@ let rrLocalSystem=null;   // the Local network whose page was opened; stays on t
 let currentStation=null, selectedTrain=null, selectedRouteLine=null, rrRouteMinor=new Set(), selectedPath=[], selectedNames=[], routeColor=C.Max, manualTrace=false;   // selectedRouteLine: route details shows a whole line
 let zoom=1, panX=0, panY=0, fit=1, offX=0, offY=0, W=0, H=0, rrDrawnTheme=null;   // rrDrawnTheme: the data-theme the map was last drawn in
 let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-for(const [x,y] of P){
- minX=Math.min(minX,x);maxX=Math.max(maxX,x);
- minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+// Fit the mapped country, including islands without railway stations.
+function includeMapBounds(points){
+ for(const [x,y] of points){
+  minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+  minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+ }
 }
+includeMapBounds(P);
+for(const coast of GRAPH.land||[])includeMapBounds(coast);
 const graphWidth=maxX-minX,graphHeight=maxY-minY;
 const svgNS='http://www.w3.org/2000/svg';
 function se(name,attrs={}){const n=document.createElementNS(svgNS,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
@@ -1484,7 +1489,7 @@ function resize(){const w=container.clientWidth,h=container.clientHeight;if(w&&h
  W=w;H=h;if(!W||!H)return;map.setAttribute('viewBox',`0 0 ${W} ${H}`);fit=Math.max(0.001,Math.min((W-90)/graphWidth,(H-90)/graphHeight));
  if(old){zoom=Math.max(1,Math.min(rrMaxZoom(),old.sc/fit));const sc=fit*zoom;panX=W/2-old.cx*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-old.cy*sc-((H-graphHeight*sc)/2-minY*sc)}
  updateWorld()}
-// The initial fit is the minimum scale. Keep the railway in view at every zoom level.
+// At minimum scale, keep the entire country in view.
 // When the network fits within the viewport, centre that axis instead of letting it drift.
 function clampPan(){
  const sc=fit*zoom, margin=Math.max(32,Math.min(W,H)*0.45);
@@ -3507,12 +3512,24 @@ rrSetLanguage(rrInitialLanguage);
    #journey/<from>/<to>/<dep|arr>-<hhmm>[/<journey>]. Opening such a link
    restores that view. */
 let rrApplyingHash=false;
+const rrMainlineByLink = new Map(TRAINS.filter(train=>train.workingKey).map(train=>[train.workingKey,train.id]));
+const rrLegacyMainlineLinks = new Map(TRAINS.filter(train=>train.legacyNumber).map(train=>[train.legacyNumber,train.workingKey]));
+function rrTrainLink(train){return train.workingKey||train.id}
+function rrLinkedTrainId(id){
+ const former=rrLegacyMainlineLinks.get(id);
+ return rrMainlineByLink.get(former??id)??(former||id?.startsWith('w-')?null:id);
+}
+function rrJourneyLink(journey){
+ const parts=journey.key.split('|');
+ journey.legs.forEach((leg,index)=>{parts[index]=rrTrainLink(leg.train)});
+ return parts.join('|');
+}
 function rrStateHash(){
  const e=encodeURIComponent;
  if(viewMode==='journeys'&&appliedJourneyQuery){
   const w=rrJourneyWhen(),t=rrMinutesToInput(w.time).replace(':','');
   let h=`#journey/${e(appliedJourneyQuery.from)}/${e(appliedJourneyQuery.to)}/${w.mode==='arrive'?'arr':'dep'}-${t}`;
-  if(selectedJourney)h+='/'+e(selectedJourney.key);
+  if(selectedJourney)h+='/'+e(rrJourneyLink(selectedJourney));
   return h;
  }
  const sysEl=app.classList.contains('detail-open')&&detail.querySelector('.system-hero'),sys=sysEl&&sysEl.dataset.system;
@@ -3521,7 +3538,7 @@ function rrStateHash(){
  if(route){const [ty,nt,ln]=route.split('|');return `#route/${e(ty)}/${e(nt)}/${e(ln)}${currentStation?'/'+e(currentStation):''}`}
  const info=app.classList.contains('detail-open')&&detail.querySelector('.station-hero')?.dataset.station;
  if(info)return `#station/${e(info)}`;
- if(selectedTrain)return `#train/${e(selectedTrain.id)}/${e(currentStation)}`;
+ if(selectedTrain)return `#train/${e(rrTrainLink(selectedTrain))}/${e(currentStation)}`;
  if(!currentStation)return '';   // home has a clean address: the logo link
  return `#${viewMode==='arrivals'?'arrivals':'departures'}/${e(currentStation)}`;
 }
@@ -3606,7 +3623,7 @@ function rrApplyHash(){
     const cathiaLine=formerNetwork==='Central'&&rrFormerCathiaLine(formerRegio[2],b);
     if(cathiaLine)fillRouteInfo('Regio','Cathia',cathiaLine,b);
     else if(regionalLine)fillRouteInfo('Regio',formerNetwork,regionalLine,b);
-    else rrOpenTrainAt(id,b);
+    else {const linked=rrLinkedTrainId(id);if(linked)rrOpenTrainAt(linked,b);else if(S.has(b))setCurrentStation(b)}
    }
   }
   else if(kind==='journey'&&(S.has(a)||RR_CITIES.has(a))&&(S.has(b)||RR_CITIES.has(b))&&a!==b){
@@ -3614,7 +3631,10 @@ function rrApplyHash(){
    const m=String(c||'').match(/^(dep|arr)-(\d{2})(\d{2})$/);
    if(m&&+m[2]<24&&+m[3]<60){$('journeyWhenMode').value=m[1]==='arr'?'arrive':'depart';rrSyncWhenTabs();$('journeyWhenTime').value=rrMinutesToInput(+m[2]*60+(+m[3]))}
    searchJourneys();
-   if(d){const j=journeyResults.find(x=>x.key===d);if(j)chooseJourney(j)}
+   if(d){
+    const key=d.split('|').map(part=>rrLinkedTrainId(part)??part).join('|');
+    const j=journeyResults.find(x=>x.key===key);if(j)chooseJourney(j)
+   }
   }
  }finally{rrApplyingHash=false}
  rrSyncHash();
