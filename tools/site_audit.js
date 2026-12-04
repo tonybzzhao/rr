@@ -227,28 +227,20 @@
      if(crowd&&zoom<rrMaxZoom()-1e-6)bad('stop named where highlighted dots crowd',rrTrainLabel(t)+': '+n);
      const b=g.getBBox();const dx=Math.max(b.x-p[0],0,p[0]-(b.x+b.width)),dy=Math.max(b.y-p[1],0,p[1]-(b.y+b.height));if(Math.hypot(dx,dy)>24)bad('stop name far from its dot',rrTrainLabel(t)+': '+n+' '+Math.round(Math.hypot(dx,dy))+' px')}}}
   zoom=v0.zoom;panX=v0.panX;panY=v0.panY;updateWorld();if(st0)setCurrentStation(st0);out.counts['trip stop names checked']=nl}
- // RR national train numbers use service bands and sort by departure in each direction.
- {const bands={Max:['MAX',1,3999],InterCity:['IC',4001,6999],VIA:['VIA',7001,7999],Nightline:['NL',8001,8999]};
+ // Each prefix can use 1–9999. QGIS checks the shared corridor blocks and timetable order.
+ {const prefixes={Max:'MAX',InterCity:'IC',VIA:'VIA',Nightline:'NL'};
   const seen=new Set(),links=new Set(),directions=new Map();let nn=0;
   for(const t of TRAINS){
-   const band=bands[t.type];if(!band||t.operatorCode)continue;nn++;
-   const [prefix,first,last]=band,m=/^([A-Z]+) ([1-9][0-9]{0,3})$/.exec(t.id);
-   if(!m||m[1]!==prefix||+m[2]<first||+m[2]>last){bad('Mainline number outside the service band',t.id);continue}
-   const n=+m[2];
-   if(seen.has(n))bad('National Mainline number reused',t.id);
-   seen.add(n);
+   const prefix=prefixes[t.type];if(!prefix||t.operatorCode)continue;nn++;
+   const m=/^([A-Z]+) ([1-9][0-9]{0,3})$/.exec(t.id);
+   if(!m||m[1]!==prefix){bad('Invalid Mainline prefix or number',t.id);continue}
+   if(seen.has(t.id))bad('Mainline number reused within a prefix',t.id);
+   seen.add(t.id);
    if(!/^w-[a-f0-9]{18}$/.test(t.workingKey)||links.has(t.workingKey))bad('Missing or duplicate stable train link',t.id);
    links.add(t.workingKey);
-   const k=t.type+'|'+t.origin+'>'+t.dest;
-   if(!directions.has(k))directions.set(k,[]);
-   directions.get(k).push({n,dep:timeOrdinal(t.route[0][1])});
-  }
-  for(const [k,items] of directions){
-   items.sort((a,b)=>a.n-b.n);
-   for(let i=1;i<items.length;i++){
-    if(items[i].n%2!==items[0].n%2)bad('One direction uses both odd and even train numbers',k);
-    if(items[i].dep<items[i-1].dep)bad('Train numbers do not count up from the first departure',k);
-   }
+   const k=t.type+'|'+t.origin+'>'+t.dest,parity=+m[2]%2;
+   if(directions.has(k)&&directions.get(k)!==parity)bad('One direction uses both odd and even train numbers',k);
+   directions.set(k,parity);
   }
   out.counts['Mainline train numbers checked']=nn}
  // left panel (user 2026-11-20): Stations / Journeys on top; with a station chosen its name, Station information, Departures / Arrivals and
