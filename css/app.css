@@ -852,7 +852,13 @@ body{font-size:14px}
 .journey-applied-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .journey-option-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 9px;border:0;border-radius:7px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit;font-size:12px;cursor:pointer}
 .journey-option-chip [aria-hidden]{font-size:15px;line-height:1;color:var(--muted-slate)}
-.journey-no-results .journey-option-chip{margin-top:8px}
+.journey-empty-action{
+ display:inline-flex;align-items:center;gap:3px;min-height:44px;max-width:100%;
+ margin-top:2px;padding:4px 0;border:0;background:transparent;color:var(--ink-strong);
+ font:inherit;font-weight:500;text-align:start;cursor:pointer;
+}
+.journey-empty-action:hover span,.journey-empty-action:focus-visible span{text-decoration:underline;text-underline-offset:3px}
+.journey-empty-action:focus-visible{outline:2px solid var(--ui);outline-offset:3px;border-radius:4px}
 .leg-ends{font-size:13px;color:var(--muted-slate);line-height:1.4;margin:4px 0 8px}
 .journey-leg+.journey-transfer{margin-top:12px}
 .journey-transfer .transfer-detail{display:block;margin-top:4px;color:var(--muted-slate)}
