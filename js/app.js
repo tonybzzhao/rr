@@ -3113,8 +3113,13 @@ $('journeyEdit')?.addEventListener('click',()=>{journeyEditing=true;$('sidebarCo
  {/* focus now, not on the next frame: a frame can be late or never come in a background tab */const panel=$('journeyPanel');if(rrCoarsePointer()){panel.tabIndex=-1;panel.focus({preventScroll:true})}else panel.querySelector('input,select,button')?.focus()}});
 /* change marks on a result's timeline (user 2026-11-22): illustrative, evenly spaced, one change-trains icon per change up to three;
    four or more show one icon with the count so the line never crowds */
-function rrJourneyChangeMarks(n){const ic=(at,k='')=>`<span class="journey-change${k?' journey-change-many':''}" style="left:${at}%" aria-hidden="true"><svg focusable="false"><use href="#rr-ui-change-trains"></use></svg>${k}</span>`;
- return !n?'':n>3?ic(50,'×'+n):Array.from({length:n},(_,i)=>ic(((i+1)/(n+1)*100).toFixed(1))).join('')}
+function rrJourneyChangeMarks(journey){
+ const n=journey.change;
+ if(!n)return '';
+ const timed=new Set(journey.stopovers.filter(stop=>stop.minutes).map(stop=>stop.index));
+ const mark=(at,stopover,count='')=>`<span class="journey-change${count?' journey-change-many':''}" style="left:${at}%" aria-hidden="true"><svg focusable="false"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg>${count}</span>`;
+ return n>3?mark(50,timed.size===n,'×'+n):Array.from({length:n},(_,i)=>mark(((i+1)/(n+1)*100).toFixed(1),timed.has(i))).join('');
+}
 const rrStopoverFields=$('journeyViaFields');
 let rrStopoverId=0;
 function rrAppendStopover({station='',minutes=0}={}){
@@ -3204,7 +3209,10 @@ const rrJourneyTrainLabels=new Map(rrJourneyTrainItems.map(item=>[item.dataset.t
 function rrSyncJourneyOptions(){
  const options=rrReadJourneyOptions(),count=$('journeyOptionsCount');
  const changes=options.maxChanges,position=rrJourneyChangeLimits.indexOf(changes);
- $('journeyChangeValue').textContent=changes===Infinity?'Any':changes||'Direct only';
+ const value=$('journeyChangeValue');
+ if(changes===0)value.dataset.rrFr='Direct';
+ else delete value.dataset.rrFr;
+ value.textContent=changes===Infinity?'Any':changes||'Direct only';
  rrChangeStepButtons.forEach(button=>{
   const next=position+Number(button.dataset.changeStep);
   button.setAttribute('aria-disabled',String(rrJourneyChangeLimits[next]===undefined));
@@ -3312,19 +3320,50 @@ function rrJourneyDepartureDate(j){
  return appliedJourneyQuery.when.mode==='arrive'&&day<0
   ?'<span class="journey-departure-date">'+rrFmtDate(rrJourneyRelativeDate(day),false)+'</span>':'';
 }
-function rrJourneyTransferSummary(journey){
- const places=[];
+function rrJourneyConnectionList(journey){
+ const list=document.createElement('ol');
+ list.className='journey-via';list.setAttribute('role','list');list.hidden=true;
+ const add=(label,station,minutes)=>{
+  const item=document.createElement('li'),place=document.createElement('span');
+  place.textContent=label+' '+station;
+  if(label==='Walk to')place.dataset.rrFr='Marcher jusqu’à '+station;
+  item.append(place);
+  if(minutes!==undefined){
+   const time=document.createElement('span');
+   time.className='journey-transfer-duration';time.textContent=minutes+' min';
+   item.append(time);
+  }
+  list.append(item);
+ };
  for(let i=0;i<=journey.legs.length;i++){
   const walk=journey.walks?.find(part=>part.before===i);
-  const station=walk?.to??(i>0&&i<journey.legs.length?journey.legs[i-1].to:null);
-  if(station&&places.at(-1)!==station)places.push(station);
+  const stop=journey.stopovers.find(stop=>stop.index===i-1&&stop.minutes);
+  if(stop)add('Stopover at',stop.station,stop.minutes);
+  else if(walk)add('Walk to',walk.to,walk.minutes);
+  else if(i>0&&i<journey.legs.length){
+   const previous=journey.legs[i-1];
+   add('Change at',previous.to,journey.legs[i].dep-previous.arr);
+  }
+  for(const via of journey.stopovers){
+   if(via.index===i&&!via.minutes)add('Via',via.station);
+  }
  }
- if(!places.length)return null;
- const row=document.createElement('div');
- row.className='journey-via';
- row.textContent=places.join(' · ');
- row.title=row.textContent;
- return row;
+ return list.childElementCount?list:null;
+}
+function rrJourneyConnectionToggle(card,list,id){
+ const current=card.querySelector('.change'),button=document.createElement('button');
+ list.id=id;
+ button.type='button';button.className='change journey-change-toggle';
+ button.innerHTML='<span class="jt-chevron" aria-hidden="true"></span>';
+ button.prepend(...current.childNodes);
+ button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',id);
+ button.addEventListener('click',()=>{
+  const open=list.hidden;
+  list.hidden=!open;
+  button.setAttribute('aria-expanded',String(open));
+ });
+ current.replaceWith(button);
+ card.append(list);
 }
 function rrRenderJourneyPair(from,to,stopovers=[]){
  const start=$('journeyFromName'),finish=$('journeyToName');
@@ -3396,7 +3435,7 @@ function renderJourneyResults(){
  const fromCity=RR_CITIES.has(from),toCity=RR_CITIES.has(to);   // a whole-city search: each result names its departure and arrival stations under the times (user 2026-11-22, option B)
  const shown=list.slice(0,journeyShown);
  let previousDay=null;
- for(const j of shown){
+ for(const [index,j] of shown.entries()){
   const day=rrJourneyBase(j);
   if(!arriveBy&&day!==previousDay&&(previousDay!==null||day!==0||rrJourneyDayOffset(rrJourneyDate(query.when.date))>0)){
    board.append(rrJourneyDayDivider(day));
@@ -3407,9 +3446,9 @@ function renderJourneyResults(){
   const badges=j.legs.map(l=>rrBadge(l.train,l.from)).join('');
   const jb=rrJourneyBase(j),[depMarkup,arrMarkup]=rrJourneyTimeEnds(j,jb),[origin,destination]=rrJourneyEndpoints(j);
   // the open button covers the card (::after); the train badges are buttons of their own above it (a button holds no button)
-  el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span><span class="journey-line">${rrJourneyChangeMarks(j.change)}</span><span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="duration">${fmtDuration(j.arr-j.dep)}</span><span class="change">${rrJourneySummary(j)}</span></div>`;
-  const transfers=rrJourneyTransferSummary(j);
-  if(transfers)el.append(transfers);
+  el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span><span class="journey-line">${rrJourneyChangeMarks(j)}</span><span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="duration">${fmtDuration(j.arr-j.dep)}</span><span class="change">${rrJourneySummary(j)}</span></div>`;
+  const transfers=rrJourneyConnectionList(j);
+  if(transfers)rrJourneyConnectionToggle(el,transfers,'journey-connections-'+index);
   el.querySelector('.journey-row-open').addEventListener('click',()=>selectedJourney?.key===j.key?clear():chooseJourney(j));rrWireTrainLinks(el,j);board.append(el);
  }
  if(journeyShown<list.length){const more=document.createElement('button');more.type='button';more.className='journey-more';more.textContent=arriveBy?'Show earlier journeys':'Show more journeys';more.addEventListener('click',()=>{journeyShown+=12;renderJourneyResults()});board.append(more)}
@@ -3507,7 +3546,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
    const next=j.legs[index+1],station=leg.to;
    const stopover=j.stopovers.some(stop=>stop.index===index&&stop.minutes);
    const label=stopover?'Stopover':'Change',fullLabel=stopover?'Stopover at':'Change at';
-   rows+=`<li class="jt-row jt-transfer"><div class="jt-time"></div><div class="jt-spine jt-in-dot jt-out-dot" aria-hidden="true"></div><div class="jt-transfer-box"><strong><svg class="rr-action-icon jt-change-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-change-trains"></use></svg><span aria-hidden="true">${label}</span><span class="rr-sr-only">${fullLabel} ${station}</span></strong><span class="transfer-detail">${fmtDuration(next.dep-leg.arr)}</span></div></li>`;
+   rows+=`<li class="jt-row jt-transfer"><div class="jt-time"></div><div class="jt-spine jt-in-dot jt-out-dot" aria-hidden="true"></div><div class="jt-transfer-box"><strong><svg class="rr-action-icon jt-change-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg><span aria-hidden="true">${label}</span><span class="rr-sr-only">${fullLabel} ${station}</span></strong><span class="transfer-detail">${fmtDuration(next.dep-leg.arr)}</span></div></li>`;
   }
  });
  const lastWalk=j.walks?.find(w=>w.before===j.legs.length);
@@ -3846,10 +3885,10 @@ const rrFrenchExact=Object.freeze({
  'No journeys match your search.':'Aucun trajet ne correspond à votre recherche.',
  'Travel options':'Options de voyage','Changes':'Correspondances','Minimum change time':'Temps de correspondance minimum',
  'Maximum changes':'Maximum de correspondances','Fewer changes':'Moins de correspondances','More changes':'Plus de correspondances',
- 'Station minimum':'Minimum de la gare','Train types':'Types de trains','All trains':'Tous les trains',
+ 'Station minimum':'Selon la gare','Train types':'Types de trains','All trains':'Tous les trains',
  'Station minimum still applies':'Le minimum de la gare s’applique toujours',
  'Up to 2 changes':'Jusqu’à 2 correspondances','Up to 1 change':'Jusqu’à 1 correspondance',
- 'Mainline only':'Magistrale uniquement','Regio & Local only':'Régio et Banlieue uniquement',
+ 'Mainline only':'Magistrale uniquement','Regio & Local only':'Régional et Banlieue uniquement',
  'Any':'Sans limite','Remove change limit':'Supprimer la limite de correspondances',
  'Allow 1 change':'Autoriser 1 correspondance','Allow 2 changes':'Autoriser 2 correspondances',
  'Show all train types':'Afficher tous les types de trains','Use station minimum':'Utiliser le minimum de la gare',
