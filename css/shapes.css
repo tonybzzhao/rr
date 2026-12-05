@@ -14,7 +14,8 @@
 :root{
  --rr-gutter:16px;--rr-gap:10px;
  --rr-radius-card:14px;--rr-radius-control:10px;--rr-radius-badge:6px;
- --rr-card-pad:16px;--rr-disclosure-inset:10px;--rr-card-selection:#F8F6F2
+ --rr-card-pad:16px;--rr-disclosure-inset:10px;
+ --rr-card-selection:color-mix(in srgb,var(--surface) 60%,var(--rr-canvas))
 }
 :root[data-theme="dark"]{--rr-card-selection:var(--selected)}
 
@@ -43,7 +44,10 @@ body,.app{background:var(--rr-canvas)}
  /* Phone header: the buttons sit 15px from the top, the tabs 15px below them. */
  .side-content{padding-top:2px!important}}
 @media(min-width:751px){
- .side-content{padding-right:0!important}
+ /* Keep the scrollbar in the sidebar gutter and align the heading on
+    browsers that reserve space for a scrollbar. */
+ .side-content{--rr-board-scroll-gutter:12px;padding-right:var(--rr-board-scroll-gutter)!important}
+ .boardhead{overflow:hidden;scrollbar-width:thin;scrollbar-gutter:stable}
  .details-body,#detailsBody{padding-left:0!important}
  .details .details-head{margin-left:0!important}
  /* Header band: the buttons sit 17px below the window's top edge, and the
@@ -51,7 +55,10 @@ body,.app{background:var(--rr-canvas)}
     where the footer starts, and the copyright line is centred in it. */
  .side-content{padding-top:0!important}
  .map-container{margin-top:0!important;margin-bottom:0!important}
- .board{margin-bottom:0!important}
+ .board{
+  margin-bottom:0!important;margin-right:calc(-1 * var(--rr-board-scroll-gutter))!important;
+  padding-right:var(--rr-board-scroll-gutter)!important;scrollbar-gutter:stable
+ }
  .details-body,#detailsBody{margin-bottom:0!important}
  .details .details-head{margin-top:0!important}
 }
