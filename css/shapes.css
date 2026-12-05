@@ -285,7 +285,7 @@ body,.app{background:var(--rr-canvas)}
 }
 .journey-planner-slot .map-tools:has(#journeyViaFields:not([hidden])),
 .app.detail-open .journey-planner-slot .map-tools:has(#journeyViaFields:not([hidden])){
- grid-template-areas:"flabel from swap" "tlabel to swap" "via via via"!important;
+ grid-template-areas:"flabel from swap" "tlabel to swap" "via via via" ". add ."!important;
 }
 .journey-planner-slot .map-tools>label[for="fromInput"]{grid-area:flabel}
 .journey-planner-slot .map-tools>label[for="toInput"]{grid-area:tlabel}
