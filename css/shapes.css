@@ -14,8 +14,9 @@
 :root{
  --rr-gutter:16px;--rr-gap:10px;
  --rr-radius-card:14px;--rr-radius-control:10px;--rr-radius-badge:6px;
- --rr-card-pad:16px;--rr-disclosure-inset:10px
+ --rr-card-pad:16px;--rr-disclosure-inset:10px;--rr-card-selection:#F8F6F2
 }
+:root[data-theme="dark"]{--rr-card-selection:var(--selected)}
 
 /* Canvas and panels: no hairlines anywhere. */
 body,.app{background:var(--rr-canvas)}
@@ -78,7 +79,8 @@ body,.app{background:var(--rr-canvas)}
 /* Each train or journey is its own card. */
 .trainrow,.journey-row{border:0!important;border-radius:var(--rr-radius-card)!important;background:var(--surface)!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow);padding-left:var(--rr-card-pad)!important;padding-right:var(--rr-card-pad)!important}
 .journey-row{background:var(--journey-card-fill)!important}
-.trainrow.selected{background:var(--selected)!important}
+.trainrow.selected{background:var(--rr-card-selection)!important}
+.journey-row.selected{--journey-card-fill:var(--rr-card-selection)}
 .trainrow.selected,.journey-row.selected{box-shadow:inset 0 0 0 2px var(--ui)!important}
 .trainrow::before,.journey-row::before{display:none!important}
 .rr-day-divider{border:0!important;background:transparent!important;padding:6px var(--rr-card-pad) 8px!important}
