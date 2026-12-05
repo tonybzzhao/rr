@@ -423,6 +423,13 @@ body,.app{background:var(--rr-canvas)}
 .jt-plat{white-space:nowrap;justify-self:end;text-align:right}
 .pl-short{display:none}
 #detailsBody{container-type:inline-size}
+/* Stack facts when the detail panel is too narrow to give both columns room. */
+@container (max-width:13rem){
+ .info-grid{grid-template-columns:minmax(0,1fr)}
+ .info-grid .fact-row{row-gap:2px}
+ .info-grid .keylabel{min-inline-size:0}
+}
+
 @container (max-width:330px){.jt-plat .pl-long{display:none}.jt-plat .pl-short{display:inline}}
 
 /* Calling points: passed and upcoming stops share one ringed marker (passed = --passed); the current stop is a solid disc in the service colour. */

@@ -530,17 +530,19 @@ button{transition:background-color .12s ease,border-color .12s ease}
 /* v30 — legible railway information and consistent responsive layout. */
 body{font-size:14px}
 .info-grid{
- display:flex;flex-direction:column;gap:0;min-width:0;margin:0 0 4px;padding:0 0 12px;
- border-bottom:1px solid var(--hair);font-size:14px;
+ --fact-label-min:86px;--fact-column-gap:15px;
+ display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:0 var(--fact-column-gap);
+ min-width:0;margin:0 0 4px;padding:0 0 12px;border-bottom:1px solid var(--hair);font-size:14px;
 }
 .info-grid .fact-row{
- display:grid;grid-template-columns:86px minmax(0,1fr);gap:15px;
+ display:grid;grid-column:1/-1;grid-template-columns:subgrid;
  align-items:baseline;padding:10px 0;min-width:0;line-height:1.4;
  border-bottom:1px solid var(--stroke-soft);
 }
 .info-grid .fact-row:last-child{border-bottom:0}
-.info-grid dt,.info-grid dd{margin:0;min-width:0;white-space:normal;overflow-wrap:break-word}
-.info-grid .keylabel{font-size:14px;font-weight:500;color:var(--muted-slate);line-height:1.4}
+.info-grid dt,.info-grid dd{margin:0;min-width:0;white-space:normal}
+.info-grid dd{overflow-wrap:break-word}
+.info-grid .keylabel{min-inline-size:var(--fact-label-min);font-size:14px;font-weight:500;color:var(--muted-slate);line-height:1.4}
 .info-grid .infoval{font-size:14px;font-weight:700;color:var(--ink-strong);line-height:1.4}
 .info-grid .status-tag{font-size:13px;line-height:1.4;font-weight:700;white-space:normal}
 .facilities-heading,.stops-heading{font-size:16px;line-height:1.35;font-weight:700;margin-top:22px;margin-bottom:14px}
@@ -568,7 +570,8 @@ body{font-size:14px}
 .picker-input,.picker-option{font-size:13px}
 .map-tools>button,.station-info-button{font-size:13px}
 @media(min-width:751px) and (max-width:1260px){
- .info-grid .fact-row{grid-template-columns:76px minmax(0,1fr);gap:11px;padding:9px 0}
+ .info-grid{--fact-label-min:76px;--fact-column-gap:11px}
+ .info-grid .fact-row{padding:9px 0}
  .info-grid .keylabel{font-size:13px}
  .info-grid .infoval{font-size:14px}
  .facilities .facility{width:calc((100% - 27px)/4)}
@@ -585,7 +588,7 @@ body{font-size:14px}
  .boardhead{font-size:11px}
 }
 @media(max-width:750px){
- .info-grid .fact-row{grid-template-columns:86px minmax(0,1fr);gap:13px}
+ .info-grid{--fact-column-gap:13px}
  .facilities .facility{width:calc((100% - 36px)/5)}
  .stop{grid-template-columns:22px 76px minmax(0,1fr);column-gap:9px}
  .stop-name.stop-station{font-size:14px}
@@ -594,7 +597,7 @@ body{font-size:14px}
 }
 @media(max-width:370px){
  .facilities .facility{width:calc((100% - 27px)/4)}
- .info-grid .fact-row{grid-template-columns:82px minmax(0,1fr);gap:12px}
+ .info-grid{--fact-label-min:82px;--fact-column-gap:12px}
 }
 /* Keep a labelled station field and its input together at tablet widths. */
 @media(min-width:751px) and (max-width:1260px){
@@ -1836,10 +1839,6 @@ body{font-size:14px}
 .app .details-head .details-actions #focusRoute{flex:0 0 auto;white-space:nowrap}
 /* Text can grow vertically within body rows instead of being hidden behind
    neighbouring columns, icons, controls or the viewport edge. */
-.details-body .info-grid{
- grid-template-columns:minmax(76px,89px) minmax(0,1fr)
-}
-.details-body .info-grid .keylabel,
 .details-body .info-grid .infoval,
 .details-body .journey-leg-heading,
 .details-body .journey-transfer,
