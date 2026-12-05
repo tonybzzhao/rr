@@ -14,7 +14,7 @@
 :root{
  --rr-gutter:16px;--rr-gap:10px;
  --rr-radius-card:14px;--rr-radius-control:10px;--rr-radius-badge:6px;
- --rr-card-pad:16px
+ --rr-card-pad:16px;--rr-disclosure-inset:10px
 }
 
 /* Canvas and panels: no hairlines anywhere. */
@@ -520,7 +520,7 @@ body,.app{background:var(--rr-canvas)}
 /* Station services: each service is a disclosure row (like Train formation); open it to see its trains */
 .station-svc{border-top:1px solid var(--stroke-soft)}
 .station-svc:first-child{border-top:0}
-.station-svc>summary,.station-svc-row{display:grid;grid-template-columns:minmax(0,1fr) 12px;align-items:center;column-gap:10px;min-height:44px;list-style:none}
+.station-svc>summary,.station-svc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:44px;list-style:none;padding-inline-end:var(--rr-disclosure-inset)}
 .station-svc>summary{cursor:pointer}
 .station-svc>summary::-webkit-details-marker{display:none}
 .station-svc>summary .jt-chevron{color:var(--ink-soft);justify-self:end}
