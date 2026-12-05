@@ -827,13 +827,13 @@ body{font-size:14px}
 .journey-departure-date{display:block;color:var(--ink-soft);font-size:11px;font-weight:500}
 .journey-via-error{margin-block:8px 0;color:var(--ink-soft);font-size:12px;overflow-wrap:anywhere}
 .journey-options{margin-top:14px;border-top:1px solid var(--stroke-soft)}
-.journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;list-style:none;color:var(--ink-strong);font-size:13px;font-weight:600;cursor:pointer}
+.journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding-inline:4px var(--rr-disclosure-inset);list-style:none;color:var(--ink-strong);font-size:13px;font-weight:600;cursor:pointer}
 .journey-options summary::-webkit-details-marker{display:none}
 .journey-options .journey-options-icon{fill:none}
-.journey-options summary .jt-chevron{margin-inline-start:auto;margin-inline-end:5px}
+.journey-options summary .jt-chevron{margin-inline-start:auto}
 .journey-options summary:hover{color:var(--ui-deep)}
 .journey-option-chip:hover{background:var(--control-hover)}
-.journey-options summary:focus-visible,.journey-train-toggle:focus-visible,.journey-changes-stepper button:focus-visible,.journey-option-field .journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
+.journey-changes-stepper button:focus-visible,.journey-option-field .journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
 #journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--rr-canvas);color:var(--ink-strong);font-size:11px}
 #journeyOptionsCount[hidden],.journey-applied-options[hidden]{display:none}
 .journey-option-fields{display:grid;gap:8px;padding:2px 0 4px}
@@ -847,7 +847,7 @@ body{font-size:14px}
 .journey-changes-stepper .journey-step-icon{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .journey-changes-stepper output{min-width:0;padding-block:3px;overflow-wrap:anywhere;font-weight:600;line-height:1.2}
 .journey-train-picker{position:relative;min-width:0}
-.journey-train-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 15px 5px 10px;text-align:start;cursor:pointer}
+.journey-train-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px var(--rr-disclosure-inset) 5px 10px;text-align:start;cursor:pointer}
 .journey-train-toggle>span:first-child{min-width:0;overflow-wrap:anywhere}
 .journey-train-toggle .jt-chevron{flex:none}
 .journey-train-picker .journey-train-menu{top:calc(100% + 5px);width:max-content;min-width:100%;max-width:min(20rem,calc(100vw - 2 * var(--rr-gap)));border-radius:9px}
@@ -2208,6 +2208,10 @@ body{font-size:14px}
 .jt-sep{color:var(--text-faint)}
 .jt-calls-toggle{display:inline-flex;align-items:center;gap:5px;font:inherit;color:var(--ui-deep);background:none;border:0;padding:2px 0;cursor:pointer;font-weight:500}
 .jt-calls-toggle:hover{text-decoration:underline;text-underline-offset:3px}
+/* Focus follows the row's box, clear of its chevron and neighbouring dividers. */
+:is(.journey-options>summary,.station-svc>summary,.journey-train-toggle):focus-visible{
+ outline:2px solid var(--focus-ring);outline-offset:-2px;border-radius:var(--rr-radius-control)
+}
 .jt-chevron{display:block;width:18px;height:18px;flex:none;fill:currentColor;transform:rotate(90deg)}
 :is(.journey-train-toggle,.journey-change-toggle,.jt-calls-toggle)[aria-expanded="true"] .jt-chevron,
 :is(.journey-options,.station-svc)[open]>summary .jt-chevron{transform:rotate(-90deg)}
