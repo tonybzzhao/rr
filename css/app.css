@@ -2269,7 +2269,8 @@ body{font-size:14px}
 /* Phone list / map switch. */
 .rr-phone-toggle{display:none}
 @media(max-width:750px){
- .rr-phone-toggle{display:inline-flex;align-items:center;gap:8px;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:55;height:44px;padding:0 20px;border:0;border-radius:22px;background:var(--ui);color:var(--on-accent);font:inherit;font-size:14px;font-weight:700;box-shadow:0 4px 16px var(--shadow);cursor:pointer}
+ .app{--rr-phone-toggle-bottom:calc(18px + env(safe-area-inset-bottom));--rr-phone-toggle-height:44px}
+ .rr-phone-toggle{display:inline-flex;align-items:center;gap:8px;position:fixed;left:50%;bottom:var(--rr-phone-toggle-bottom);transform:translateX(-50%);z-index:55;height:var(--rr-phone-toggle-height);padding:0 20px;border:0;border-radius:22px;background:var(--ui);color:var(--on-accent);font:inherit;font-size:14px;font-weight:700;box-shadow:0 4px 16px var(--shadow);cursor:pointer}
  .rr-phone-toggle .rr-action-icon{width:20px;height:20px;color:var(--ui-on);fill:currentColor}
  .rr-phone-toggle:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
  .app.detail-open .rr-phone-toggle{display:none}
@@ -2283,6 +2284,9 @@ body{font-size:14px}
  .app.phone-map .map-legend{top:12px;bottom:auto}
  .app.phone-map .map-area{display:flex!important;height:calc(100dvh - 63px)!important;min-height:0!important}
  .app.phone-map .map-container{min-height:0!important;max-height:none!important;height:auto!important;flex:1 1 auto!important}
+ .app.phone-map .zoom-control{
+  bottom:calc(var(--rr-phone-toggle-bottom) + var(--rr-phone-toggle-height) + 8px - var(--rr-gutter))!important
+ }
  .app.phone-map .mobile-site-footer,.app.phone-map ~ .mobile-site-footer{display:none}
 }
 
