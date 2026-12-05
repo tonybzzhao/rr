@@ -787,7 +787,7 @@ body{font-size:14px}
 .journey-options{margin-top:14px}
 .journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;list-style:none;border-radius:9px;background:var(--rr-canvas);color:var(--ink-strong);font-size:13px;font-weight:700;cursor:pointer}
 .journey-options summary::-webkit-details-marker{display:none}
-.journey-options-icon{width:19px;height:19px;flex:none}
+.journey-options .journey-options-icon{fill:none}
 .journey-options summary .jt-chevron{margin-inline-start:auto;margin-inline-end:3px}
 .journey-options[open] summary .jt-chevron{transform:translateY(1px) rotate(-135deg)}
 .journey-options summary:hover,.journey-option-chip:hover{background:var(--hover-blue)}
