@@ -15,7 +15,8 @@
  --rr-gutter:16px;--rr-gap:10px;
  --rr-radius-card:14px;--rr-radius-control:10px;--rr-radius-badge:6px;
  --rr-card-pad:16px;--rr-disclosure-inset:10px;
- --rr-card-selection:color-mix(in srgb,var(--surface) 60%,var(--rr-canvas))
+ --rr-card-selection:color-mix(in srgb,var(--surface) 60%,var(--rr-canvas));
+ --rr-card-hover:color-mix(in srgb,var(--surface),var(--rr-card-selection))
 }
 :root[data-theme="dark"]{--rr-card-selection:var(--selected)}
 
@@ -88,11 +89,13 @@ body,.app{background:var(--rr-canvas)}
 .rr-startup button{margin-top:10px;min-height:36px;padding:0 12px;border:0;border-radius:var(--rr-radius-control);background:var(--ui);color:var(--ui-on);font-weight:600}
 
 /* Each train or journey is its own card. */
-.trainrow,.journey-row{border:0!important;border-radius:var(--rr-radius-card)!important;background:var(--surface)!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow);padding-left:var(--rr-card-pad)!important;padding-right:var(--rr-card-pad)!important}
-.journey-row{background:var(--journey-card-fill)!important}
-.trainrow.selected{background:var(--rr-card-selection)!important}
-.journey-row.selected{--journey-card-fill:var(--rr-card-selection)}
-.trainrow.selected,.journey-row.selected{box-shadow:inset 0 0 0 2px var(--ui)!important}
+.trainrow,.journey-row{border:0!important;border-radius:var(--rr-radius-card)!important;background:var(--rr-card-fill,var(--surface))!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow);padding-left:var(--rr-card-pad)!important;padding-right:var(--rr-card-pad)!important}
+@media(hover:hover){
+ .trainrow:hover,.journey-row:hover{--rr-card-fill:var(--rr-card-hover)}
+}
+.trainrow.selected,.journey-row.selected{
+ --rr-card-fill:var(--rr-card-selection);box-shadow:inset 0 0 0 2px var(--ui)!important
+}
 .trainrow::before,.journey-row::before{display:none!important}
 .rr-day-divider{border:0!important;background:transparent!important;padding:6px var(--rr-card-pad) 8px!important}
 .journey-more,.journey-earlier{border-radius:var(--rr-radius-control)!important}
@@ -1215,7 +1218,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* changes on a journey result's timeline (user 2026-11-22 "show change in your dot line symbol", "just illustrative"): the change-trains
    icon, evenly spaced along the line, in the text grey on the card background */
 .journey-change{position:absolute;top:50%;display:flex;align-items:center;justify-content:center;gap:2px;min-width:19px;height:18px;
- transform:translate(-50%,-50%);padding:0 2px;color:var(--ink-soft);background:var(--journey-card-fill);font-size:11px;font-weight:600;line-height:1}
+ transform:translate(-50%,-50%);padding:0 2px;color:var(--ink-soft);background:var(--rr-card-fill);font-size:11px;font-weight:600;line-height:1}
 .journey-change svg{display:block;width:17px;height:17px;flex:none}
 .journey-change-compact{display:none}
 @container (max-width:77px){
