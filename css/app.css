@@ -805,7 +805,9 @@ body{font-size:14px}
 #journeyViaAdd:hover span,#journeyViaAdd:focus-visible span{text-decoration:underline;text-underline-offset:3px}
 #journeyViaAdd .journey-stopover-plus{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .journey-via-error{margin-inline-start:calc(var(--journey-station-label) + var(--journey-station-gap))}
-.journey-via-stopover{display:flex;align-items:center;min-height:28px;margin-inline-end:8px;padding-inline-start:7px;border-inline-start:1px solid var(--stroke-soft);color:var(--muted-slate);font-size:12px}
+.journey-via-stopover{position:relative;display:flex;align-items:center;min-height:28px;margin-inline:6px 5px;padding-inline:4px;border-radius:7px;color:var(--muted-slate);font-size:12px;cursor:text}
+.journey-via-stopover::before{content:"";position:absolute;inset-block:2px;inset-inline-start:-6px;border-inline-start:1px solid var(--stroke-soft);pointer-events:none}
+.journey-via-stopover:focus-within{box-shadow:0 0 0 2px var(--ui)}
 .journey-via-stopover .rr-action-icon{width:15px;height:15px;flex:0 0 15px}
 .journey-via-stopover .journey-min-field{width:auto;min-height:28px;padding-inline:3px 0;background:transparent}
 .journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end}
@@ -820,7 +822,7 @@ body{font-size:14px}
 .journey-options[open] summary .jt-chevron{transform:translateY(1px) rotate(-135deg)}
 .journey-options summary:hover{color:var(--ui-deep)}
 .journey-option-chip:hover{background:var(--hover-blue)}
-.journey-options summary:focus-visible,.journey-train-toggle:focus-visible,.journey-changes-stepper button:focus-visible,.journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
+.journey-options summary:focus-visible,.journey-train-toggle:focus-visible,.journey-changes-stepper button:focus-visible,.journey-option-field .journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
 #journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--rr-canvas);color:var(--ink-strong);font-size:11px}
 #journeyOptionsCount[hidden],.journey-applied-options[hidden]{display:none}
 .journey-option-fields{display:grid;gap:8px;padding:2px 0 4px}
