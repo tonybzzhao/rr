@@ -4407,6 +4407,7 @@ function rrApplyHash(){
 window.addEventListener('hashchange',rrApplyHash);
 rrApplyHash();
 rrSyncHash();
+app.dataset.rrReady='true';
 
 /* All six preference/swap SVG files now contain real vector outlines.
    Inline SVG symbols render across devices without any system-font probe. */
