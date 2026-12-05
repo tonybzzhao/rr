@@ -15,6 +15,7 @@
  --rr-gutter:16px;--rr-gap:10px;
  --rr-radius-card:14px;--rr-radius-control:10px;--rr-radius-badge:6px;
  --rr-card-pad:16px;--rr-disclosure-inset:10px;
+ --rr-station-reset-size:32px;
  --rr-card-selection:color-mix(in srgb,var(--surface) 60%,var(--rr-canvas));
  --rr-card-hover:color-mix(in srgb,var(--surface),var(--rr-card-selection))
 }
@@ -879,7 +880,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .jt-plat .scheduled-time{font-size:var(--fs-caption)!important}
 /* Departures / arrivals: back to choosing a station, with the Journeys planner's reset icon */
 #stationPanel{position:relative}
-.station-reset{position:absolute;top:-4px;right:-4px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;
+.station-reset{position:absolute;top:-4px;right:-4px;width:var(--rr-station-reset-size);height:var(--rr-station-reset-size);display:inline-flex;align-items:center;justify-content:center;
  border:0;border-radius:var(--rr-radius-control,8px);background:none;color:var(--ink-soft);cursor:pointer;padding:0}
 .station-reset .rr-action-icon{width:20px;height:20px;fill:currentColor}
 .station-reset:hover{background:var(--hover)}
@@ -1015,7 +1016,10 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-fast-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;margin-left:6px;border-radius:4px;vertical-align:middle;font-size:var(--fs-caption);font-weight:var(--fw-bold);line-height:1;color:var(--ui);background:color-mix(in srgb,var(--ui) 12%,transparent);white-space:nowrap}
 .row-via .rr-fast-tag{margin-left:0;margin-right:6px}
 .row-via:has(.rr-fast-tag){display:flex;align-items:center;flex-wrap:wrap;row-gap:2px}
-/* Journeys: a heading like the home's "Choose a station" above From / To (user 2026-11-21) */
+/* Align the two form headings with the single-line station name in its reset row. */
+.app.no-station #stationPanel>#stationHeading,#journeyHeading{
+ position:relative;top:5px;top:max(0px,calc((var(--rr-station-reset-size) - 1lh) / 2))
+}
 #journeyHeading{margin:0 0 12px!important}
 /* station Connections (user 2026-11-21): pictogram, name, detail on one row, like the service rows above */
 .station-conn-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:44px}
