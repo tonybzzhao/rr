@@ -2571,7 +2571,7 @@ function rrJourneyOptions(value={}){
  if(typeof value==='boolean')value={trainType:value?'high-speed':'all'};
  const {maxChanges=2,minChange=0,trainType='all',planned=false,via='',stopover=0,window=null}=value;
  return {
-  maxChanges:[0,1,2].includes(maxChanges)?maxChanges:2,
+  maxChanges:[0,1,2,Infinity].includes(maxChanges)?maxChanges:2,
   minChange:Number.isInteger(minChange)?Math.max(0,Math.min(720,minChange)):0,
   trainType:['all','mainline','high-speed','regional'].includes(trainType)?trainType:'all',
   planned,via,stopover:via&&Number.isInteger(stopover)?Math.max(0,Math.min(720,stopover)):0,window
@@ -2587,7 +2587,7 @@ function rrJourneyTrainAllowed(train,options,planned=options.planned){
 function rrJourneyResults(candidates){
  // Keep alternatives with fewer changes even when a faster route exists.
  // Starting with the latest departures makes the dominance test a single pass.
- const earliest=[Infinity,Infinity,Infinity];
+ const earliest=Array(1+candidates.reduce((max,j)=>Math.max(max,j.change),0)).fill(Infinity);
  let previous=null;
  return candidates.sort((a,b)=>b.dep-a.dep||a.arr-b.arr||a.change-b.change||a.key.localeCompare(b.key))
   .filter(j=>{
@@ -2607,14 +2607,14 @@ function findJourneys(from,to,value=false){
   const window=rrShiftJourneyWindow(options.window,walkTime,0);
   for(const j of findRailJourneys(entry.to,to,{...options,window},false)){
    const depart=j.dep-walkTime;
-   plus.push({...j,key:`walk|${from}|${j.key}`,dep:depart,walks:[rrFootPart(entry,0,depart)]});
+   plus.push({...j,key:`walk|${from}|${j.key}`,dep:depart,walks:[rrFootPart(entry,0,depart),...(j.walks||[])]});
   }
  }
  if(exit&&exit.to!==from){
   const walkLink={...exit,from:exit.to,to:exit.from};
   const window=rrShiftJourneyWindow(options.window,0,-exit.minutes);
   for(const j of findRailJourneys(from,exit.to,{...options,window},false)){
-   plus.push({...j,key:`${j.key}|${to}|walk`,arr:j.arr+exit.minutes,walks:[rrFootPart(walkLink,j.legs.length,j.arr)]});
+   plus.push({...j,key:`${j.key}|${to}|walk`,arr:j.arr+exit.minutes,walks:[...(j.walks||[]),rrFootPart(walkLink,j.legs.length,j.arr)]});
   }
  }
  return plus.length?rrJourneyResults([...rail,...plus]):rail;
@@ -2672,6 +2672,10 @@ for(const {station,a,b,minutes} of GRAPH.platformInterchanges||[]){
  rrPlatformInterchanges.set([station,a,b].join('|'),minutes);
  rrPlatformInterchanges.set([station,b,a].join('|'),minutes);
 }
+const rrVariableChangeStations=new Set([
+ ...(GRAPH.timedRegioConnections||[]).map(change=>change.station),
+ ...(GRAPH.platformInterchanges||[]).map(change=>change.station)
+]);
 function rrRailChangeMinutes(station,arriving,departing){
  const from=(arriving.basePlatforms||arriving.platforms)?.[station];
  const to=(departing.basePlatforms||departing.platforms)?.[station];
@@ -2694,9 +2698,12 @@ function rrJourneyDeparturesIndex(legs){
  for(const list of index.values())list.sort((a,b)=>a.dep-b.dep||a.arr-b.arr);
  return index;
 }
+function rrJourneyChangeDeadline(at,station,options){
+ const stopover=station===options.via?options.stopover:0;
+ return at+Math.max(145,options.minChange+60,stopover+145);
+}
 function* rrJourneyConnections(previous,index,options,allowWalking,excluded){
- const stopover=previous.to===options.via?options.stopover:0;
- const end=previous.arr+Math.max(145,options.minChange+60,stopover+145);
+ const end=rrJourneyChangeDeadline(previous.arr,previous.to,options);
  for(const [station,walk] of rrJourneyTransferTargets(previous.to,allowWalking)){
   const list=index.get(station);
   if(!list)continue;
@@ -2721,6 +2728,132 @@ function rrBestOnward(previous,index,options,allowWalking,excluded,accept=()=>tr
   if(!best||candidate.leg.arr<best.leg.arr||candidate.leg.arr===best.leg.arr&&!candidate.walk&&best.walk)best=candidate;
  }
  return best;
+}
+function rrJourneyRunKey(first,next){
+ return next.train.id+(next.shift!==first.shift?'@'+(next.shift-first.shift)/1440:'');
+}
+// Work backwards through actual calls. Each reachable boarding is added to
+// its station's index only after all of its downstream connections are known.
+function rrEarlierJourney(choice,best){
+ return choice&&(!best||choice.arr<best.arr||choice.arr===best.arr&&choice.change<best.change);
+}
+// Best two prefixes with different train IDs are enough to exclude the
+// arriving train while finding the earliest onward arrival in one lookup.
+function rrOpenBoardingOptions(event,earlier,state){
+ const [best,second]=earlier?.prefix[state]||[];
+ const label=event.board[state],id=event.run.train.id;
+ if(!label)return [best,second];
+ if(rrEarlierJourney(label,best?.board[state])){
+  return [event,best?.run.train.id===id?second:best];
+ }
+ if(best?.run.train.id!==id&&rrEarlierJourney(label,second?.board[state]))return [best,event];
+ return [best,second];
+}
+function rrOpenConnections(list,at,minimum,train,station,state,variable){
+ if(!list)return null;
+ let low=0,high=list.length;
+ while(low<high){
+  const middle=(low+high)>>>1;
+  if(list[middle].at>=at+minimum)low=middle+1;
+  else high=middle;
+ }
+ if(!variable)return list[low-1]?.prefix[state].find(call=>call&&call.run.train.id!==train.id);
+ let best=null;
+ for(let i=low-1;i>=0;i--){
+  const call=list[i],next=call.run.train,label=call.board[state];
+  if(next.id!==train.id&&rrEarlierJourney(label,best?.board[state])&&call.at-at>=rrRailChangeMinutes(station,train,next))best=call;
+ }
+ return best;
+}
+function rrOpenChangeJourneys(runs,origins,destinations,options,fromWindow,toWindow,allowWalking){
+ const {window,via,stopover}=options;
+ const events=[];
+ for(const run of runs){
+  const route=run.train.route;
+  let start=route.findIndex(([name])=>origins.has(name));
+  while(start>=0&&start+1<route.length&&origins.has(route[start+1][0]))start++;
+  let next=null;
+  for(let index=route.length-1;index>=0;index--){
+   const station=route[index][0],at=run.at(run.train,index);
+   if(window&&at>Math.min(window.arrBy,window.depBefore+1440))continue;
+   if(window&&at<window.depFrom)break;
+   const event={run,index,station,at,next,origin:index===start,destination:destinations.has(station)&&toWindow(at)};
+   events.push(event);
+   next=event;
+  }
+ }
+ events.sort((a,b)=>b.at-a.at||b.index-a.index);
+ const reachable=new Map(),results=[];
+ for(const event of events){
+  const {station,at,run,index,next,destination}=event;
+  const calledVia=via===station&&!stopover;
+  const ready=next?.ending?.[0];
+  const pending=next?.ending?.[calledVia?0:1];
+  event.board=[ready,pending];
+  const end=destination?{alight:event,arr:at,change:0}:null;
+  const best=[end||ready,calledVia?end||ready:pending];
+  // An already satisfied destination ends the trip. For a pending via the
+  // passenger can continue through this station to visit the requested stop.
+  if(index>0&&(!destination||via&&!best[1])){
+   const train=run.train;
+   const offer=(board,boardState,state,walk)=>{
+    const choice=board?.board[boardState];
+    if(!choice||destination&&state===0)return;
+    const transfer={alight:event,board,choice,walk,arr:choice.arr,change:choice.change+1};
+    if(rrEarlierJourney(transfer,best[state]))best[state]=transfer;
+   };
+   for(const [target,walk] of rrJourneyTransferTargets(station,allowWalking)){
+    const onward=reachable.get(target);
+    if(!onward)continue;
+    const variable=!walk&&rrVariableChangeStations.has(station);
+    const minimum=Math.max(options.minChange,walk?walk.minutes+walk.platformBuffer:variable?1:12);
+    const readyBoard=rrOpenConnections(onward,at,minimum,train,station,0,variable);
+    offer(readyBoard,0,0,walk);
+    if(!via)continue;
+    if(calledVia)offer(readyBoard,0,1,walk);
+    else{
+     offer(rrOpenConnections(onward,at,minimum,train,station,1,variable),1,1,walk);
+     if(!walk&&station===via){
+      offer(rrOpenConnections(onward,at,Math.max(minimum,stopover),train,station,0,variable),0,1,null);
+     }
+    }
+   }
+  }
+  event.ending=best;
+  if(ready||pending){
+   if(!reachable.has(station))reachable.set(station,[]);
+   const list=reachable.get(station),earlier=list.at(-1);
+   event.prefix=[rrOpenBoardingOptions(event,earlier,0),rrOpenBoardingOptions(event,earlier,1)];
+   list.push(event);
+  }
+  const first=event.board[via?1:0];
+  // The existing capped search supplies the useful direct, one-change and
+  // two-change alternatives. Keep the faster paths with additional changes.
+  if(!event.origin||!first||first.change<3||!fromWindow(at)||first.arr-at>1440)continue;
+  const legs=[],walks=[],visited=new Set();
+  let boarding=event;
+  for(let path=first;path;path=path.choice){
+   const {run:service,index:fromIdx}=boarding;
+   const toIdx=path.alight.index;
+   const leg=journeyLeg(service.train,fromIdx,toIdx,service.at);
+   if(!leg)break;
+   // Ignore a revisit caused by riding away from a transfer station and
+   // returning to it later. Consecutive legs can share their interchange.
+   const stations=service.train.route.slice(fromIdx+(legs.at(-1)?.to===leg.from?1:0),toIdx+1);
+   if(!via&&stations.some(([name])=>visited.has(name)))break;
+   stations.forEach(([name])=>visited.add(name));
+   legs.push(Object.assign(leg,{
+    shift:service.shift,planned:service.planned,viaIdx:service.calls.find(call=>call>=fromIdx&&call<=toIdx)
+   }));
+   if(path.walk)walks.push(rrFootPart(path.walk,legs.length,path.alight.at));
+   boarding=path.board;
+  }
+  if(legs.length!==first.change+1)continue;
+  const ids=legs.map(leg=>rrJourneyRunKey(legs[0],leg));
+  ids.push(...walks.map(w=>'walk:'+w.before+':'+w.from));
+  results.push({key:ids.join('|'),legs,walks,dep:at,arr:first.arr,change:first.change});
+ }
+ return results;
 }
 function findRailJourneys(from,to,value=false,allowWalking=true){
  if(from===to)return [];
@@ -2776,7 +2909,6 @@ function findRailJourneys(from,to,value=false,allowWalking=true){
 
  const onward=rrJourneyDeparturesIndex(arrivals);
  const firstKey=run=>run.train.id+'|'+run.fromIdx+'|'+run.shift;
- const runKey=(first,next)=>next.train.id+(next.shift!==first.shift?'@'+(next.shift-first.shift)/1440:'');
  const earliestDirect=new Map(direct.map(j=>[firstKey(j.legs[0]),j.arr]));
  const bestOne=new Map();
  for(const first of departures){
@@ -2785,7 +2917,7 @@ function findRailJourneys(from,to,value=false,allowWalking=true){
   if(!next||next.leg.arr-first.dep>1300)continue;
   const second=next.leg,key=firstKey(first),previous=bestOne.get(key);
   if(previous&&(previous.arr<second.arr||previous.arr===second.arr&&(!previous.walks?.length||next.walk)))continue;
-  const j={key:[first.train.id,runKey(first,second),...(next.walk?['walk']:[]),first.to].join('|'),
+  const j={key:[first.train.id,rrJourneyRunKey(first,second),...(next.walk?['walk']:[]),first.to].join('|'),
    legs:[first,second],dep:first.dep,arr:second.arr,change:1};
   if(next.walk)j.walks=[rrFootPart(next.walk,1,first.arr)];
   bestOne.set(key,j);
@@ -2827,12 +2959,14 @@ function findRailJourneys(from,to,value=false,allowWalking=true){
    const third=next.leg,walks=[];
    if(hop.walk)walks.push(rrFootPart(hop.walk,1,first.arr));
    if(next.walk)walks.push(rrFootPart(next.walk,2,second.arr));
-   const ids=[first.train.id,runKey(first,second),runKey(first,third)];
+   const ids=[first.train.id,rrJourneyRunKey(first,second),rrJourneyRunKey(first,third)];
    if(walks.length)ids.push(...walks.map(w=>'walk:'+w.before+':'+w.from));
    bestTwo.set(key,{key:ids.join('|'),legs:[first,second,third],dep:first.dep,arr:third.arr,change:2,walks});
   }
  }
- return results([...direct,...bestOne.values(),...bestTwo.values()]);
+ const unrestricted=options.maxChanges===Infinity
+  ?rrOpenChangeJourneys(eligible,origins,destinations,options,fromWindow,toWindow,allowWalking):[];
+ return results([...direct,...bestOne.values(),...bestTwo.values(),...unrestricted]);
 }
 function updateBoardTabs(){
  const journey=viewMode==='journeys',arrival=viewMode==='arrivals';
@@ -2894,16 +3028,18 @@ $('journeyViaAdd').addEventListener('click',()=>{rrSetJourneyVia('',0,true);$('v
 $('journeyViaRemove').addEventListener('click',()=>{rrSetJourneyVia();$('journeyViaAdd').focus()});
 $('via').addEventListener('change',rrClearViaError);
 $('journeyStopover').addEventListener('input',rrClearViaError);
+const rrJourneyChangeLimits=[0,1,2,Infinity];
+function rrJourneyChangeValue(value){return value==='any'?Infinity:Number(value)}
 function rrReadJourneyOptions(){
  const min=$('journeyMinChange');
  return rrJourneyOptions({
-  maxChanges:Number($('journeyMaxChanges').value),
+  maxChanges:rrJourneyChangeValue($('journeyMaxChanges').value),
   minChange:Math.round(Number(min.value)||0),
   trainType:$('journeyTrainType').value
  });
 }
-function rrSetJourneyOptions(options=rrJourneyOptions()){
- $('journeyMaxChanges').value=String(options.maxChanges);
+function rrSetJourneyOptions(options=rrJourneyOptions({maxChanges:Infinity})){
+ $('journeyMaxChanges').value=options.maxChanges===Infinity?'any':String(options.maxChanges);
  $('journeyMinChange').value=options.minChange||'';
  $('journeyTrainType').value=options.trainType;
  rrSyncJourneyOptions();
@@ -2912,6 +3048,7 @@ function rrActiveJourneyOptions(options){
  const active=[];
  if(options.maxChanges===0)active.push(['maxChanges','Direct only']);
  else if(options.maxChanges===1)active.push(['maxChanges','Up to 1 change']);
+ else if(options.maxChanges===2)active.push(['maxChanges','Up to 2 changes']);
  if(options.maxChanges>0&&options.minChange)active.push(['minChange',`At least ${options.minChange} min to change`]);
  const trainType={mainline:'Mainline only','high-speed':'High-speed only',regional:'Regio & Local only'}[options.trainType];
  if(trainType)active.push(['trainType',trainType]);
@@ -2923,11 +3060,11 @@ const rrJourneyTrainMenu=$('journeyTrainMenu'),rrJourneyTrainItems=[...rrJourney
 const rrJourneyTrainLabels=new Map(rrJourneyTrainItems.map(item=>[item.dataset.trainType,item.firstElementChild.textContent]));
 function rrSyncJourneyOptions(){
  const options=rrReadJourneyOptions(),count=$('journeyOptionsCount');
- const changes=options.maxChanges;
- $('journeyChangeValue').textContent=changes?changes:'Direct only';
+ const changes=options.maxChanges,position=rrJourneyChangeLimits.indexOf(changes);
+ $('journeyChangeValue').textContent=changes===Infinity?'Any':changes||'Direct only';
  rrChangeStepButtons.forEach(button=>{
-  const next=changes+Number(button.dataset.changeStep);
-  button.setAttribute('aria-disabled',String(next<0||next>2));
+  const next=position+Number(button.dataset.changeStep);
+  button.setAttribute('aria-disabled',String(rrJourneyChangeLimits[next]===undefined));
  });
  $('journeyTrainValue').textContent=rrJourneyTrainLabels.get(options.trainType);
  rrJourneyTrainItems.forEach(item=>item.setAttribute('aria-checked',String(item.dataset.trainType===options.trainType)));
@@ -2938,7 +3075,8 @@ function rrSyncJourneyOptions(){
 for(const button of rrChangeStepButtons)button.addEventListener('click',()=>{
  if(button.getAttribute('aria-disabled')==='true')return;
  const max=$('journeyMaxChanges');
- max.value=Number(max.value)+Number(button.dataset.changeStep);
+ const next=rrJourneyChangeLimits[rrJourneyChangeLimits.indexOf(rrJourneyChangeValue(max.value))+Number(button.dataset.changeStep)];
+ max.value=next===Infinity?'any':String(next);
  max.dispatchEvent(new Event('input'));
 });
 function rrSetJourneyTrainMenu(open,item=rrJourneyTrainItems.find(item=>item.getAttribute('aria-checked')==='true')){
@@ -3001,7 +3139,7 @@ function rrRenderAppliedOptions(options){
  const row=$('journeyAppliedOptions');
  row.replaceChildren(...(options?rrActiveJourneyOptions(options).map(([key,label])=>
   rrJourneyOptionChip(label,()=>{
-   refreshJourneyFilters({...options,[key]:rrJourneyOptions()[key]});
+   refreshJourneyFilters({...options,[key]:rrJourneyOptions({maxChanges:Infinity})[key]});
    (row.querySelector('button')||$('journeyEdit')).focus({preventScroll:true});
   },true)
  ):[]));
@@ -3082,9 +3220,10 @@ function renderJourneyResults(){
  if(!list.length){
   board.innerHTML='<div class="empty journey-no-results"><div>No journeys found between these stations in the current timetable.</div></div>';
   const options=query.options,alternatives=[];
-  if(options.maxChanges<2)alternatives.push([
-   options.maxChanges===0?'Allow 1 change':'Allow 2 changes',{...options,maxChanges:options.maxChanges+1}
-  ]);
+  const widerLimits=['Allow 1 change','Allow 2 changes','Allow any number of changes'];
+  for(const [index,maxChanges] of rrJourneyChangeLimits.slice(1).entries()){
+   if(maxChanges>options.maxChanges)alternatives.push([widerLimits[index],{...options,maxChanges}]);
+  }
   if(options.trainType!=='all')alternatives.push(['Show all train types',{...options,trainType:'all'}]);
   if(options.maxChanges>0&&options.minChange)alternatives.push(['Use station minimum',{...options,minChange:0}]);
   const available=alternatives.find(([,next])=>rrSearchJourneyResults({...query,options:next}).length);
@@ -3514,7 +3653,7 @@ const rrFrenchExact=Object.freeze({
  'Collapse departures':'Réduire le panneau','Expand departures':'Déployer le panneau',
  'Search station':'Rechercher une gare','Connections':'Correspondances','Onward travel':'Correspondances','Buses':'Bus','Coaches':'Cars','City check-in available':'Enregistrement en ville disponible','Taxis':'Taxis','Bus station':'Gare routière','Change for Mainline and Local':'Correspondances Magistrale et Banlieue','Every leg on a high-speed train':'Tous les trains du trajet à grande vitesse','Departures or arrivals':'Départs ou arrivées','Fast: calls at the main stations only':'Rapide : dessert uniquement les gares principales','Open':'Ouvert','Copyright':'Droits d’auteur','Fast':'Rapide','Browse stations':'Parcourir les gares',
  'Current station':'Gare sélectionnée','From station':'Gare de départ',
- 'To station':'Gare d’arrivée','Via station':'Gare de passage','Add via station':'Ajouter une gare de passage',
+ 'To station':'Gare d’arrivée','Via station':'Gare de passage','Add stopover':'Ajouter un arrêt',
  'Remove via station':'Retirer la gare de passage','Via':'Via','Minimum stopover':'Durée minimale de l’arrêt','Minimum stopover in minutes':'Durée minimale de l’arrêt en minutes',
  'Stopover':'Arrêt prolongé','Stopover at':'Arrêt prolongé à',
  'Choose a via station or remove it.':'Choisissez une gare de passage ou retirez ce champ.',
@@ -3533,6 +3672,7 @@ const rrFrenchExact=Object.freeze({
  'Station minimum still applies':'Le minimum de la gare s’applique toujours',
  'Up to 2 changes':'Jusqu’à 2 correspondances','Up to 1 change':'Jusqu’à 1 correspondance',
  'Mainline only':'Magistrale uniquement','Regio & Local only':'Régio et Banlieue uniquement',
+ 'Any':'Sans limite','Allow any number of changes':'Autoriser toutes les correspondances',
  'Allow 1 change':'Autoriser 1 correspondance','Allow 2 changes':'Autoriser 2 correspondances',
  'Show all train types':'Afficher tous les types de trains','Use station minimum':'Utiliser le minimum de la gare',
  'Back to journey':'Retour au trajet','Back to':'Retour au train','Engineering works':'Travaux',
@@ -3872,7 +4012,7 @@ function rrStateHash(){
   let h=`#journey/${e(appliedJourneyQuery.from)}/${e(appliedJourneyQuery.to)}/${w.mode==='arrive'?'arr':'dep'}-${t}`;
   if(selectedJourney)h+='/'+e(rrJourneyLink(selectedJourney));
   const options=appliedJourneyQuery.options,filters=new URLSearchParams();
-  if(options.maxChanges!==2)filters.set('changes',options.maxChanges);
+  filters.set('changes',options.maxChanges===Infinity?'any':options.maxChanges);
   if(options.minChange)filters.set('minimum',options.minChange);
   if(options.trainType!=='all')filters.set('trains',options.trainType);
   if(w.date!==rrIsoDate(rrDay(0)))filters.set('date',w.date);
@@ -3981,7 +4121,7 @@ function rrApplyHash(){
    if(m&&+m[2]<24&&+m[3]<60){$('journeyWhenMode').value=m[1]==='arr'?'arrive':'depart';rrSyncWhenTabs();$('journeyWhenTime').value=rrMinutesToInput(+m[2]*60+(+m[3]))}
    const prefs=new URLSearchParams(search);
    rrSetJourneyOptions(rrJourneyOptions({
-    maxChanges:Number(prefs.get('changes')??2),minChange:Number(prefs.get('minimum')??0),trainType:prefs.get('trains')??'all'
+    maxChanges:rrJourneyChangeValue(prefs.get('changes')??'2'),minChange:Number(prefs.get('minimum')??0),trainType:prefs.get('trains')??'all'
    }));
    const viaName=prefs.get('via'),via=formerStationNames.get(viaName)??viaName;
    const options=rrJourneyOptions({via,stopover:Number(prefs.get('stopover'))});
