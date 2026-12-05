@@ -83,6 +83,10 @@ body,.app{background:var(--rr-canvas)}
 /* Column titles line up with the text inside the cards below. */
 .boardhead{padding:2px var(--rr-card-pad) 6px!important}
 
+@media(max-width:750px){.rr-startup{order:4}}
+.rr-startup p{margin:0;color:var(--muted-slate)}
+.rr-startup button{margin-top:10px;min-height:36px;padding:0 12px;border:0;border-radius:var(--rr-radius-control);background:var(--ui);color:var(--ui-on);font-weight:600}
+
 /* Each train or journey is its own card. */
 .trainrow,.journey-row{border:0!important;border-radius:var(--rr-radius-card)!important;background:var(--surface)!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow);padding-left:var(--rr-card-pad)!important;padding-right:var(--rr-card-pad)!important}
 .journey-row{background:var(--journey-card-fill)!important}
