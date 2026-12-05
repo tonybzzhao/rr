@@ -185,7 +185,6 @@ body,.app{background:var(--rr-canvas)}
  .fold-button::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--rr-sidebar-icon) center/24px no-repeat;mask:var(--rr-sidebar-icon) center/24px no-repeat}
  .app.folded .fold-button{top:70px;left:28px;right:auto}
 
- .app.folded .side{width:var(--rr-folded-width);z-index:2}
  .app.folded .side-header{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;height:70px!important;padding:0 0 0 28px!important;gap:0!important}
  .app.folded .shortmark{display:none!important}
  .app.folded .longmark{display:block!important;flex:none!important;width:auto!important;max-width:none!important}
