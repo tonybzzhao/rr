@@ -35,7 +35,7 @@
  --shadow:#00000018;--focus-ring:var(--ui);
  /* Status colours are semantic, separate from train categories. */
  --status-on-time:#1E7E34;--status-expected:#B25000;--status-cancelled:#C4281C;
- --status-on-time-bg:#E6F4EA;--status-expected-bg:#FFF4E5;--status-cancelled-bg:#FDECEA;--status-info:#504C45;--status-info-bg:#F2EFE9;
+ --status-on-time-bg:#E6F4EA;--status-expected-bg:#FFF4E5;--status-cancelled-bg:#FDECEA;--status-info:#504C45;--status-info-bg:#F2EFE9;--status-boarding-bg:#D4CEC3;
  --head:70px;
 }
 *{box-sizing:border-box}
@@ -221,6 +221,7 @@ button{transition:background-color .12s ease,border-color .12s ease}
 .status-expected{background:var(--status-expected-bg);color:var(--status-expected)}
 .status-cancelled{background:var(--status-cancelled-bg);color:var(--status-cancelled)}
 .status-neutral{background:var(--hover);color:var(--ink-soft)}
+.status-boarding{background:var(--status-boarding-bg);color:var(--ink-soft)}
 .rowstatus{line-height:1.3;margin-top:6px}
 .station-name-band{display:block;width:fit-content;max-width:100%;padding:11px 15px;font-weight:700;font-size:21px;line-height:1.22;overflow-wrap:anywhere}
 .station-picto-grid{margin-top:24px}
@@ -1487,7 +1488,7 @@ body{font-size:14px}
  --shadow:#00000066;
  --passed:#69655D;--rail-local:#7C3F42;--rail-local-strong:#E58585;--rail-local-faded:#3A2A2D;--travel-local:#F49A9A;--passed-ink:#8F887B;--rail-faded:#393832;--rail-regio-faded:#233434;--hub-faded:#5B584F;--rr-tray:#141310;--rail:#56728D;--rail-strong:#8FB3D6;--rail-regio:#4B7F7A;--rail-regio-strong:#7FB5AE;
  --status-on-time:#91D9A3;--status-expected:#FFCC8C;--status-cancelled:#FF9E95;
- --status-on-time-bg:#193B2C;--status-expected-bg:#43311D;--status-cancelled-bg:#432723;--status-info:#DEDAD0;--status-info-bg:#312E28;
+ --status-on-time-bg:#193B2C;--status-expected-bg:#43311D;--status-cancelled-bg:#432723;--status-info:#DEDAD0;--status-info-bg:#312E28;--status-boarding-bg:#514E47;
 }
 :root[data-theme="dark"] .rr-service-logo{
  color:var(--rr-service-aa-color,var(--rr-service-identity-color));
@@ -2283,10 +2284,10 @@ body{font-size:14px}
  .app.phone-map .map-area{display:flex!important;height:calc(100dvh - 63px)!important;min-height:0!important}
  .app.phone-map .map-container{min-height:0!important;max-height:none!important;height:auto!important;flex:1 1 auto!important}
  .app.phone-map .zoom-control{
-  grid-template-columns:44px;
+  grid-template-columns:40px;
   bottom:var(--rr-gutter)!important
  }
- .app.phone-map .zoom-control button{width:44px;height:44px}
+ .app.phone-map .zoom-control button{width:40px;height:40px}
  .mobile-site-footer{
   padding-bottom:calc(var(--rr-phone-toggle-bottom) + var(--rr-phone-toggle-height) + 12px)
  }
