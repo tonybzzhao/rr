@@ -1166,4 +1166,3 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .journey-change{position:absolute;top:50%;display:flex;align-items:center;gap:2px;height:16px;transform:translate(-50%,-50%);padding:0 2px;color:var(--ink-soft);background:var(--surface);border-radius:8px;font-size:11px;font-weight:600;line-height:1}
 .journey-change svg{width:16px;height:16px;flex:none}
 /* each change on its own line (user 2026-11-22 "if two changes, break to two lines instead of · between changes") */
-.journey-via>span{display:block}
