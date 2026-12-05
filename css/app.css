@@ -784,23 +784,56 @@ body{font-size:14px}
 .journey-row{padding-left:20px;padding-right:20px}
 .journey-more{width:calc(100% - 40px);margin-left:20px;margin-right:20px}
 /* Filled controls match the station and time pickers. */
-.journey-options{margin-top:14px}
-.journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;list-style:none;border-radius:9px;background:var(--rr-canvas);color:var(--ink-strong);font-size:13px;font-weight:700;cursor:pointer}
+.journey-via-controls[hidden],.journey-via-controls [hidden],#journeyViaAdd[hidden],.journey-applied-via[hidden]{display:none!important}
+.journey-via-station{display:grid;grid-template-columns:var(--journey-station-label) minmax(0,1fr) var(--journey-station-action);align-items:center;gap:var(--journey-station-gap)}
+.journey-via-station>label{font-size:12px;color:var(--muted-slate)}
+.journey-via-value{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;border-radius:9px;background:var(--rr-canvas)}
+.journey-via-value>.search-picker .picker-control{border-radius:9px 0 0 9px}
+.journey-via-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;border:0;border-radius:9px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.journey-via-button:hover{background:var(--hover-blue)}
+.journey-via-button:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
+#journeyViaRemove{width:var(--journey-station-action);height:40px;padding:0;background:transparent}
+#journeyViaRemove:hover{background:var(--rr-canvas)}
+#journeyViaAdd{background:transparent;padding:0 8px 0 4px;color:var(--ink-soft);min-height:32px}
+#journeyViaAdd:hover{background:var(--hover-blue);color:var(--ui-deep)}
+.journey-via-button .journey-via-plus{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.journey-via-error{margin-inline-start:calc(var(--journey-station-label) + var(--journey-station-gap))}
+.journey-via-stopover{display:flex;align-items:center;min-height:28px;margin-inline-end:8px;padding-inline-start:7px;border-inline-start:1px solid var(--stroke-soft);color:var(--muted-slate);font-size:12px}
+.journey-via-stopover .rr-action-icon{width:15px;height:15px;flex:0 0 15px}
+.journey-via-stopover .journey-min-field{width:auto;min-height:28px;padding-inline:3px 0;background:transparent}
+.journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end}
+.journey-via-stopover .journey-min-field input:placeholder-shown+span{display:block}
+.journey-departure-date{display:block;color:var(--ink-soft);font-size:11px;font-weight:500}
+.journey-via-error,.journey-applied-via{margin-block:8px 0;color:var(--ink-soft);font-size:12px;overflow-wrap:anywhere}
+.journey-options{margin-top:14px;border-top:1px solid var(--stroke-soft)}
+.journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;list-style:none;color:var(--ink-strong);font-size:13px;font-weight:700;cursor:pointer}
 .journey-options summary::-webkit-details-marker{display:none}
 .journey-options .journey-options-icon{fill:none}
-.journey-options summary .jt-chevron{margin-inline-start:auto;margin-inline-end:3px}
+.journey-options summary .jt-chevron{margin-inline-start:auto;margin-inline-end:5px}
 .journey-options[open] summary .jt-chevron{transform:translateY(1px) rotate(-135deg)}
-.journey-options summary:hover,.journey-option-chip:hover{background:var(--hover-blue)}
-.journey-options summary:focus-visible,.journey-option-fields select:focus-visible,.journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
-#journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--surface);color:var(--ink-strong);font-size:11px}
+.journey-options summary:hover{color:var(--ui-deep)}
+.journey-option-chip:hover{background:var(--hover-blue)}
+.journey-options summary:focus-visible,.journey-train-toggle:focus-visible,.journey-changes-stepper button:focus-visible,.journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
+#journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--rr-canvas);color:var(--ink-strong);font-size:11px}
 #journeyOptionsCount[hidden],.journey-applied-options[hidden]{display:none}
-.journey-option-fields{display:grid;gap:8px;padding:9px 0 0}
-.journey-option-fields label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;min-height:38px;padding-inline-start:12px;font-size:13px;font-weight:500;color:var(--ink-soft)}
-.journey-select-field{position:relative;display:block;min-width:0}
-.journey-select-field::after{content:"";position:absolute;inset-inline-end:15px;top:50%;width:6px;height:6px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translateY(-75%) rotate(45deg);pointer-events:none}
-.journey-option-fields select,.journey-min-field{min-width:0;width:100%;min-height:38px;border:0;border-radius:8px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit;color-scheme:light}
-.journey-option-fields select{appearance:none;padding-block:0;padding-inline:10px 32px;text-overflow:ellipsis;cursor:pointer}
-:root[data-theme="dark"] .journey-option-fields select{color-scheme:dark}
+.journey-option-fields{display:grid;gap:8px;padding:2px 0 4px}
+.journey-option-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;min-height:38px;padding-inline-start:4px;font-size:13px;font-weight:500;color:var(--ink-soft)}
+.journey-min-field,.journey-changes-stepper,.journey-train-toggle{min-width:0;width:100%;min-height:38px;border:0;border-radius:8px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit}
+.journey-changes-stepper{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;text-align:center}
+.journey-changes-stepper button{display:grid;place-items:center;width:36px;height:38px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.journey-changes-stepper button:hover:not([aria-disabled="true"]),.journey-train-toggle:hover{background:var(--hover-blue)}
+.journey-changes-stepper button[aria-disabled="true"]{opacity:.45;cursor:default}
+.journey-changes-stepper .journey-step-icon{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.journey-changes-stepper output{font-weight:700;line-height:1.1}
+.journey-train-picker{position:relative;min-width:0}
+.journey-train-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 15px 5px 10px;text-align:start;cursor:pointer}
+.journey-train-toggle .jt-chevron{flex:none}
+.journey-train-picker .journey-train-menu{top:calc(100% + 5px);width:max-content;min-width:100%;border-radius:9px}
+.journey-train-picker .journey-train-menu.opens-up{top:auto;bottom:calc(100% + 5px)}
+.journey-train-menu .appearance-option{min-height:38px;height:auto;border-radius:6px}
+.journey-train-menu .appearance-option[aria-checked="true"]{background:var(--selected)}
+.journey-train-menu .appearance-option .appearance-check{width:19.125px;height:19.125px;flex:0 0 19.125px}
+.journey-train-menu .appearance-option[aria-checked="true"] .appearance-check{visibility:visible}
 .journey-min-field{display:flex;align-items:center;gap:4px;padding-inline:10px 14px}
 .journey-min-field input{width:100%;min-width:0;height:36px;padding:0;border:0;outline:0!important;background:transparent;color:inherit;font:inherit;appearance:textfield}
 .journey-min-field input::-webkit-inner-spin-button,.journey-min-field input::-webkit-outer-spin-button{appearance:none;margin:0}
@@ -2175,7 +2208,6 @@ body{font-size:14px}
 .rr-when-now:hover{background:var(--hover-blue);border-color:var(--accent-stroke);color:var(--ui-deep)}
 .rr-when-now:active{background:var(--pressed)}
 .rr-when-now:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
-.journey-earlier{margin-bottom:6px!important}
 
 /* Wide screens with the details panel open: keep the search bar on one row
    by letting the station pickers shrink and dropping button labels to icons. */
