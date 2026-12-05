@@ -809,6 +809,8 @@ body{font-size:14px}
 .journey-via-stopover{position:relative;display:flex;align-items:center;min-height:28px;margin-inline:6px 5px;padding-inline:4px;border-radius:7px;color:var(--muted-slate);font-size:12px;cursor:text}
 .journey-via-stopover::before{content:"";position:absolute;inset-block:2px;inset-inline-start:-6px;border-inline-start:1px solid var(--stroke-soft);pointer-events:none}
 .journey-via-stopover:focus-within{box-shadow:0 0 0 2px var(--ui)}
+.journey-via-stopover .journey-stopover-clock{width:15px;height:15px;flex:0 0 15px}
+.journey-via-stopover:has(input:placeholder-shown) .journey-stopover-clock{visibility:hidden}
 .journey-via-stopover .journey-min-field{width:45px;justify-content:center;min-height:28px;padding:0;background:transparent}
 .journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end;font-variant-numeric:tabular-nums}
 .journey-via-stopover .journey-min-field input:placeholder-shown{width:100%}
