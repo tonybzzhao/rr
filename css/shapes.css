@@ -14,7 +14,7 @@
 :root{
  --rr-canvas:#EEF1F5;--rr-gutter:16px;--rr-gap:10px;
  --rr-radius-card:14px;--rr-radius-control:10px;--rr-radius-badge:6px;
- --rr-card-pad:16px;--rr-card-shadow:0 1px 2px #001F5A0F,0 2px 8px #001F5A0A
+ --rr-card-pad:16px;--rr-card-shadow:0 1px 2px #0000000F,0 2px 8px #0000000A
 }
 :root[data-theme="dark"]{--rr-canvas:#151B22;--rr-card-shadow:0 1px 2px #00000040}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rr-canvas:#151B22;--rr-card-shadow:0 1px 2px #00000040}}
@@ -57,7 +57,7 @@ body,.app{background:var(--rr-canvas)}
  .details .details-head{margin-top:0!important}
 }
 
-/* Tabs: a card with the selected tab as a blue highlight inside it. The
+/* Tabs: a card with the selected tab highlighted inside it. The
    highlight is inset 3px on every side and its corners follow the card's
    (11px card = 8px highlight + 3px inset), so the two shapes stay parallel.
    Tab widths are rounded to whole pixels so the highlight's edges never fall
@@ -79,7 +79,9 @@ body,.app{background:var(--rr-canvas)}
 
 /* Each train or journey is its own card. */
 .trainrow,.journey-row{border:0!important;border-radius:var(--rr-radius-card)!important;background:var(--surface)!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow);padding-left:var(--rr-card-pad)!important;padding-right:var(--rr-card-pad)!important}
-.trainrow.selected,.journey-row.selected{background:var(--selected)!important;box-shadow:inset 0 0 0 2px var(--ui)!important}
+.journey-row{background:var(--journey-card-fill)!important}
+.trainrow.selected{background:var(--selected)!important}
+.trainrow.selected,.journey-row.selected{box-shadow:inset 0 0 0 2px var(--ui)!important}
 .trainrow::before,.journey-row::before{display:none!important}
 .rr-day-divider{border:0!important;background:transparent!important;padding:6px var(--rr-card-pad) 8px!important}
 .journey-more,.journey-earlier{border-radius:var(--rr-radius-control)!important}
@@ -163,7 +165,7 @@ body,.app{background:var(--rr-canvas)}
  .side{position:relative}
  .app:not(.folded) .side-header{padding-right:0!important}
  .fold-button{position:absolute!important;top:17px;right:0;width:36px!important;height:36px!important;margin:0!important;border:0!important;border-radius:var(--rr-radius-control)!important;background:var(--surface)!important;box-shadow:var(--rr-card-shadow);color:var(--ink-strong)!important}
- .fold-button:hover{background:var(--hover-blue)!important;color:var(--ui)!important}
+ .fold-button:hover{background:var(--control-hover)!important;color:var(--ui)!important}
  .fold-button svg.chevron{display:none!important}
  .fold-button::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--rr-sidebar-icon) center/24px no-repeat;mask:var(--rr-sidebar-icon) center/24px no-repeat}
  .app.folded .fold-button{top:70px;left:28px;right:auto}
@@ -185,7 +187,7 @@ body,.app{background:var(--rr-canvas)}
 #focusRoute:hover{background:color-mix(in srgb,var(--ink-strong) 8%,var(--rr-canvas))!important}
 #focusRoute svg,#focusRoute .rr-action-icon{color:var(--ink-strong)!important}
 /* Tablet widths: the panel is too narrow for the title and the labelled
-   button, so View route keeps its blue fill and icon and its label is read
+   button, so View route keeps its filled surface and icon and its label is read
    out by screen readers only. */
 @media(min-width:751px) and (max-width:990px){
  #focusRoute{width:36px;height:36px;padding:0!important;gap:0!important}
@@ -203,7 +205,7 @@ body,.app{background:var(--rr-canvas)}
    (white fill on the canvas, 10px corners, soft shadow, neutral text),
    spaced from the cards above and below by the standard 10px gap. */
 .details-body .back-to-train{display:inline-flex!important;align-items:center;gap:8px!important;height:36px;box-sizing:border-box;margin:0 0 var(--rr-gap)!important;padding:0 14px 0 12px!important;border:0!important;border-radius:var(--rr-radius-control)!important;background:var(--surface)!important;box-shadow:var(--rr-card-shadow);color:var(--ink-strong)!important;font-size:13px!important;font-weight:500!important;line-height:1!important}
-.details-body .back-to-train:hover{background:var(--hover-blue)!important;color:var(--ui)!important}
+.details-body .back-to-train:hover{background:var(--control-hover)!important;color:var(--ui)!important}
 .details-body .back-to-train span[aria-hidden]{font-size:16px!important;line-height:1}
 .details-body .back-to-train .service{margin-left:2px;font-size:11px;font-weight:500;line-height:normal;align-self:center!important}   /* the square badge (A, S1) too: centred in the button, not pinned to its top */
 
@@ -1163,6 +1165,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .journey-to-station{text-align:right}
 /* changes on a journey result's timeline (user 2026-11-22 "show change in your dot line symbol", "just illustrative"): the change-trains
    icon, evenly spaced along the line, in the text grey on the card background */
-.journey-change{position:absolute;top:50%;display:flex;align-items:center;gap:2px;height:16px;transform:translate(-50%,-50%);padding:0 2px;color:var(--ink-soft);background:var(--surface);border-radius:8px;font-size:11px;font-weight:600;line-height:1}
-.journey-change svg{width:16px;height:16px;flex:none}
+.journey-change{position:absolute;top:50%;display:flex;align-items:center;justify-content:center;gap:2px;min-width:19px;height:18px;
+ transform:translate(-50%,-50%);padding:0 2px;color:var(--ink-soft);background:var(--journey-card-fill);font-size:11px;font-weight:600;line-height:1}
+.journey-change svg{display:block;width:17px;height:17px;flex:none}
+.journey-change-compact{display:none}
+@container (max-width:77px){
+ .journey-line:has(.journey-change-compact) .journey-change:not(.journey-change-compact){display:none}
+ .journey-change-compact{display:flex}
+}
+@container (max-width:46px){.journey-change-many>span{display:none}}
 /* each change on its own line (user 2026-11-22 "if two changes, break to two lines instead of · between changes") */
