@@ -784,7 +784,8 @@ body{font-size:14px}
 .journey-row{padding-left:20px;padding-right:20px}
 .journey-more{width:calc(100% - 40px);margin-left:20px;margin-right:20px}
 /* Filled controls match the station and time pickers. */
-.journey-via-controls[hidden],.journey-via-controls [hidden],#journeyViaAdd[hidden],.journey-applied-via[hidden]{display:none!important}
+.journey-via-controls[hidden],.journey-via-controls [hidden],.journey-applied-via[hidden]{display:none!important}
+.journey-via-controls{display:grid;gap:6px}
 .journey-via-station{display:grid;grid-template-columns:var(--journey-station-label) minmax(0,1fr) var(--journey-station-action);align-items:center;gap:var(--journey-station-gap)}
 .journey-via-station>label{font-size:13px;font-weight:500;color:var(--muted-slate)}
 .journey-via-value{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;border-radius:9px;background:var(--rr-canvas)}
@@ -792,8 +793,8 @@ body{font-size:14px}
 .journey-via-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;border:0;border-radius:9px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .journey-via-button:hover{background:var(--hover-blue)}
 .journey-via-button:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
-#journeyViaRemove{width:var(--journey-station-action);height:40px;padding:0;background:transparent}
-#journeyViaRemove:hover{background:var(--rr-canvas)}
+.journey-via-controls .journey-via-remove{width:var(--journey-station-action);height:40px;padding:0;background:transparent}
+.journey-via-controls .journey-via-remove:hover{background:var(--rr-canvas)}
 .journey-planner-slot .map-tools #journeyViaAdd{
  display:inline-flex;align-items:center;gap:6px;min-height:36px;width:auto;padding:0 6px 0 1px;
  border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;
@@ -808,10 +809,9 @@ body{font-size:14px}
 .journey-via-stopover{position:relative;display:flex;align-items:center;min-height:28px;margin-inline:6px 5px;padding-inline:4px;border-radius:7px;color:var(--muted-slate);font-size:12px;cursor:text}
 .journey-via-stopover::before{content:"";position:absolute;inset-block:2px;inset-inline-start:-6px;border-inline-start:1px solid var(--stroke-soft);pointer-events:none}
 .journey-via-stopover:focus-within{box-shadow:0 0 0 2px var(--ui)}
-.journey-via-stopover .rr-action-icon{width:15px;height:15px;flex:0 0 15px}
-.journey-via-stopover .journey-min-field{width:auto;min-height:28px;padding-inline:3px 0;background:transparent}
-.journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end}
-.journey-via-stopover .journey-min-field input:placeholder-shown+span{display:block}
+.journey-via-stopover .journey-min-field{width:45px;justify-content:center;min-height:28px;padding:0;background:transparent}
+.journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end;font-variant-numeric:tabular-nums}
+.journey-via-stopover .journey-min-field input:placeholder-shown{width:100%}
 .journey-departure-date{display:block;color:var(--ink-soft);font-size:11px;font-weight:500}
 .journey-via-error,.journey-applied-via{margin-block:8px 0;color:var(--ink-soft);font-size:12px;overflow-wrap:anywhere}
 .journey-options{margin-top:14px;border-top:1px solid var(--stroke-soft)}
@@ -849,6 +849,7 @@ body{font-size:14px}
 .journey-min-field>span{flex:none;color:var(--muted-slate);font-size:12px}
 .journey-min-field input:placeholder-shown+span{display:none}
 .journey-min-field:has(input:disabled){opacity:.55}
+.journey-applied-via>div+div{margin-top:2px}
 .journey-applied-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .journey-option-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 9px;border:0;border-radius:7px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit;font-size:12px;cursor:pointer}
 .journey-option-chip [aria-hidden]{font-size:15px;line-height:1;color:var(--muted-slate)}
