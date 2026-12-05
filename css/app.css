@@ -35,7 +35,7 @@
  --shadow:#00000018;--focus-ring:var(--ui);
  /* Status colours are semantic, separate from train categories. */
  --status-on-time:#1E7E34;--status-expected:#B25000;--status-cancelled:#C4281C;
- --status-on-time-bg:#E6F4EA;--status-expected-bg:#FFF4E5;--status-cancelled-bg:#FDECEA;--status-info:#504C45;--status-info-bg:#F2EFE9;--status-boarding-bg:#D4CEC3;
+ --status-on-time-bg:#E6F4EA;--status-expected-bg:#FFF4E5;--status-cancelled-bg:#FDECEA;--status-info:#504C45;--status-info-bg:#F2EFE9;--status-boarding-bg:#DDD8CE;
  --head:70px;
 }
 *{box-sizing:border-box}
