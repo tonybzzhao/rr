@@ -296,6 +296,7 @@ function rrWireTrainLinks(root,journey){root.querySelectorAll('.rr-train-link').
 function isHighSpeed(train){return train.type==='Max'||train.type==='VIA'}
 const P=GRAPH.pts, E=GRAPH.edges;
 const $=id=>document.getElementById(id);
+const RR_DISCLOSURE_CHEVRON='<svg class="jt-chevron" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#rr-ui-chevron-right"></use></svg>';
 const app=$('app'), map=$('map'), board=$('board'), stationSelect=$('stationSelect');
 const layer=$('stationLayer'), labels=$('labelLayer'), routeWorld=$('routeWorld'), world=$('world');
 const detail=$('detailsBody'), container=$('mapContainer'), tooltip=$('tooltip');
@@ -519,7 +520,7 @@ function drawBoard(){
  if(!currentStation){
   // Home: no station is assumed. The passenger picks one, or starts from a major station.
   $('stationHeading').textContent='Choose a station';
-  board.innerHTML=`<div class="rr-home"><div class="rr-home-title">Major stations</div>${[...LABELS].sort((a,b)=>a.localeCompare(b)).map(n=>`<button type="button" class="rr-home-station" data-station="${n}"><span>${n}</span><span class="jt-chevron" aria-hidden="true"></span></button>`).join('')}</div>`;
+  board.innerHTML=`<div class="rr-home"><div class="rr-home-title">Major stations</div>${[...LABELS].sort((a,b)=>a.localeCompare(b)).map(n=>`<button type="button" class="rr-home-station" data-station="${n}"><span>${n}</span>${RR_DISCLOSURE_CHEVRON}</button>`).join('')}</div>`;
   board.querySelectorAll('.rr-home-station').forEach(b=>b.addEventListener('click',()=>setCurrentStation(b.dataset.station)));
   return;
  }
@@ -885,7 +886,7 @@ function rrServiceRow(s){
  if(!s.badges?.size)return `<div class="station-svc"><div class="station-svc-row">${name}</div></div>`;
  const lines=[...s.badges.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true})).map(([,t])=>`<button type="button" class="route-link" data-route-type="${t.type}" data-route-net="${t.network}" data-route-line="${t.line}" title="Route details">${rrBadge(t)}</button>`).join('');
  const head=s.type==='Local'&&s.network?`<button type="button" class="station-svc-name station-svc-link rr-system-link" data-system="${s.network}" data-type="${s.type}" title="Network details">${rrServiceLabel(s.type,s.network)}</button>`:name;
- return `<details class="station-svc"><summary>${head}<span class="jt-chevron" aria-hidden="true"></span></summary><div class="station-svc-lines">${lines}</div></details>`}
+ return `<details class="station-svc"><summary>${head}${RR_DISCLOSURE_CHEVRON}</summary><div class="station-svc-lines">${lines}</div></details>`}
 // Connections to local transport (GIS station_connections, exported as STATIONS[].conn = [[mode, name, detail]]; user 2026-11-21):
 // pictograms from the user's set; a metro / underground / urban rail system shows the underground pictogram (user 2026-11-22),
 // or its own logo once the user provides one (RR_METRO_LOGOS: system name -> symbol id). An airport shows its official name and IATA code
@@ -1371,7 +1372,7 @@ const rrFoldOpen=new Set();   // trains whose passed stops are unfolded (kept ac
 function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusRoute').hidden=!t;if(!t){detail.innerHTML='<div class="empty">Select a train.</div>';return}const c=C[t.type],here=rrTrainProgressIndex(t),isArrival=viewMode==='arrivals';
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
  const fold=here>=5?here-2:0,ckDay=rrTrainDayBase(t);
- const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><div class="stop-time"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span><span class="jt-chevron" aria-hidden="true"></span></button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${stopTimeMarkup(t,i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</div>`).join('');
+ const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><div class="stop-time"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${stopTimeMarkup(t,i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</div>`).join('');
  detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${t.type==='Regio'||t.type==='Local'?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${stopTimeMarkup(t,here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div></div></div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval">${statusTag(stopStatus(t,here))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${rrCoachFormation(t)}`;
  if(rrTrainReturn?.trainId===t.id){const ret=rrTrainReturn;$('backToJourney').addEventListener('click',()=>rrReturnToJourney(ret))}
  requestAnimationFrame(rrEnsureCoachVisible);
@@ -1481,14 +1482,14 @@ function drawRoute(){
  routeWorld.append(gradients,...back,...coloured,...cores);
 }
 function screen(x,y){const sc=fit*zoom;return{x:x*sc+offX,y:y*sc+offY}}
-function resize(){const w=container.clientWidth,h=container.clientHeight;if(w&&h&&w===W&&h===H)return;   // same size: the map is already drawn for it
+function resize(deferLabels=false){const w=container.clientWidth,h=container.clientHeight;if(w&&h&&w===W&&h===H)return;   // same size: the map is already drawn for it
  /* A new map size (the details panel opening or closing narrows the map, often after a station / route was focused) keeps the
     view: the same world point stays at the centre at the same scale. zoom and pan are relative to fit and the old size, so
     keeping them as they were moved the focused station thousands of px off the map at deep zoom (2026-11-22). */
  const old=W&&H&&zoom>1.000001?{sc:fit*zoom,cx:(W/2-offX)/(fit*zoom),cy:(H/2-offY)/(fit*zoom)}:null;
  W=w;H=h;if(!W||!H)return;map.setAttribute('viewBox',`0 0 ${W} ${H}`);fit=Math.max(0.001,Math.min((W-90)/graphWidth,(H-90)/graphHeight));
  if(old){zoom=Math.max(1,Math.min(rrMaxZoom(),old.sc/fit));const sc=fit*zoom;panX=W/2-old.cx*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-old.cy*sc-((H-graphHeight*sc)/2-minY*sc)}
- updateWorld()}
+ if(deferLabels===true){rrPlaceWorld();rrRedrawSoon(85)}else updateWorld()}
 // At minimum scale, keep the entire country in view.
 // When the network fits within the viewport, centre that axis instead of letting it drift.
 function clampPan(){
@@ -3356,7 +3357,7 @@ function rrJourneyConnectionToggle(card,list,id){
  const current=card.querySelector('.change'),button=document.createElement('button');
  list.id=id;
  button.type='button';button.className='change journey-change-toggle';
- button.innerHTML='<span class="jt-chevron" aria-hidden="true"></span>';
+ button.innerHTML=RR_DISCLOSURE_CHEVRON;
  button.prepend(...current.childNodes);
  button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',id);
  button.addEventListener('click',()=>{
@@ -3533,7 +3534,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   rows+=`<li class="jt-row jt-ride"><div class="jt-time"></div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"></div><div class="jt-card">
    <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span><span class="jt-status">${statusTag(stopStatus(t,leg.fromIdx))}${rrAlertTip(t,'jt-alert-'+index)}</span></h3>
    <div class="jt-towards">${t.ring?`<span>${rrDestText(t)}</span>${rrRingTag(t)}`:`<span class="jt-towards-label">towards</span> <span>${t.dest}</span>${rrFastTag(t)}`}</div>
-   <div class="jt-meta"><span>${fmtDuration(leg.arr-leg.dep)}</span><span class="jt-sep" aria-hidden="true">·</span>${calls.length?`<button type="button" class="jt-calls-toggle" aria-expanded="false" aria-controls="${callsId}"><span>${stopsLabel}</span><span class="jt-chevron" aria-hidden="true"></span></button>`:`<span>${stopsLabel}</span>`}</div>
+   <div class="jt-meta"><span>${fmtDuration(leg.arr-leg.dep)}</span><span class="jt-sep" aria-hidden="true">·</span>${calls.length?`<button type="button" class="jt-calls-toggle" aria-expanded="false" aria-controls="${callsId}"><span>${stopsLabel}</span>${RR_DISCLOSURE_CHEVRON}</button>`:`<span>${stopsLabel}</span>`}</div>
    ${waypoints.map(stop=>`<div class="jt-meta"><span>Via</span> ${stop.station} · ${rrJourneyStopTime(leg,stop.call,rrJourneyDay,t)}</div>`).join('')}
   </div></li>`;
   if(calls.length){
@@ -3664,15 +3665,21 @@ $('swapStations').addEventListener('click',()=>{
 stationSelect.addEventListener('change',e=>setCurrentStation(e.target.value));
 // Departures / arrivals: back to choosing a station (user 2026-11-20: "add a reset button to go back to station selection")
 $('stationReset').addEventListener('click',()=>{setCurrentStation(null);pickerViews.get('stationSelect')?.sync();document.querySelector('.search-picker-main input')?.focus({preventScroll:true})});
+const rrSidebarDesktop=matchMedia('(min-width:751px)');
+const rrSidebarContent=$('sidebarContent');
+function rrSyncSidebarInteraction(){rrSidebarContent.inert=rrSidebarDesktop.matches&&app.classList.contains('folded')}
+rrSidebarDesktop.addEventListener('change',rrSyncSidebarInteraction);
 function rrSetFolded(is,persist=true){
+ if(!rrSidebarDesktop.matches)return;
  app.classList.toggle('folded',is);
+ rrSyncSidebarInteraction();
  const control=$('collapse');
  const action=is?'Expand departures':'Collapse departures';
  control.setAttribute('aria-label',action);
  control.setAttribute('aria-expanded',String(!is));
  control.title=action+' ( [ )';
  if(persist){try{localStorage.setItem('rrSidebarFolded',is?'1':'0')}catch(e){}}
- setTimeout(resize,220);
+
 }
 $('collapse').onclick=()=>rrSetFolded(!app.classList.contains('folded'));
 try{if(localStorage.getItem('rrSidebarFolded')==='1'&&!window.matchMedia('(max-width:750px)').matches)rrSetFolded(true,false)}catch(e){}
@@ -3682,7 +3689,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();rrSetFolded(!app.classList.contains('folded'));
 });
 $('closeDetail').onclick=()=>{if(selectedRouteLine||rrLocalSystem||rrFocusSystem){clear();rrApplySystemFocus()}app.classList.remove('detail-open');requestAnimationFrame(resize);rrSyncHash()};   // a line shown from route details goes with the panel
-const ro=new ResizeObserver(()=>resize());ro.observe(container);
+const ro=new ResizeObserver(()=>resize(true));ro.observe(container);
 
 /* v46: relocate the functional From/To planner under mobile timetable. */
 const rrPlannerMobileQuery=window.matchMedia('(max-width:750px)');

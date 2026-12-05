@@ -9,7 +9,7 @@
 :root{
  /* Operators, travelled paths, railway lines and first class. */
  /* Immutable source colours are used only to identify service types in data. */
- --rr-base-main:#0057B8;--ui:#2C3035;--ui-deep:#22262A;--ui-hover:#454B52;--ui-on:#FFFFFF;--local:#D62828;--rr-base-local:#D62828;--rr-fill-local:#C8202A;--travel-local:#E26A6A;--rail-local:#EFA8A8;--rail-local-strong:#D65A5A;--rail-local-faded:#F3DCDC;--rr-base-regio:#146E78;--rr-base-travel-regio:#5FB1BA;--rr-base-via:#D162C0;--rr-base-night:#394779;
+ --rr-base-main:#0057B8;--ui:#282725;--ui-deep:#1E1D1B;--ui-hover:#44413C;--ui-on:#FFFFFF;--local:#D62828;--rr-base-local:#D62828;--rr-fill-local:#C8202A;--travel-local:#E26A6A;--rail-local:#EFA8A8;--rail-local-strong:#D65A5A;--rail-local-faded:#F3DCDC;--rr-base-regio:#146E78;--rr-base-travel-regio:#5FB1BA;--rr-base-via:#D162C0;--rr-base-night:#394779;
  --rr-base-travel-main:#4D8EE9;--rr-base-travel-via:#F08ADF;--rr-base-travel-night:#7080B1;
  /* Exactly one visible colour per service in each appearance.
     Light VIA and travelled shades are AA-adjusted for text on light surfaces. */
@@ -21,20 +21,21 @@
  --main:var(--rr-fill-main);--via:var(--rr-fill-via);
  --night:var(--rr-fill-night);--rr:var(--rr-fill-rr);
  --travel-main:#2373E4;--travel-via:#D41BB6;--travel-night:#6374AA;--travel-regio:#2A8C97;
- --rail:#9DC8EE;--rail-strong:#4F8FD0;--rail-regio:#74C2B5;--rail-regio-strong:#2E8F86;--first-class:#FAC800;--first-class-ink:#24282C;--passed:#666B71;--passed-ink:#8590A0;--rail-faded:#D9E3EC;--rail-regio-faded:#D3E7E3;--hub-faded:#B9C1CA;--rr-tray:#E3E8EE;--on-accent:#FFFFFF;
+ --rail:#9DC8EE;--rail-strong:#4F8FD0;--rail-regio:#74C2B5;--rail-regio-strong:#2E8F86;--first-class:#FAC800;--first-class-ink:#24282C;--passed:#69665F;--passed-ink:#76726A;--rail-faded:#E1DED7;--rail-regio-faded:#D3E7E3;--hub-faded:#BAB6AE;--rr-tray:#ECE9E3;--on-accent:#FFFFFF;
  /* Text levels and supporting labels. */
- --ink:#2C3035;--ink-strong:#24282C;--ink-soft:#3E4852;
- --muted:#676D74;--muted-slate:#5A6470;--text-faint:#636C76;--label-faded:#6A737D;
+ --ink:#2B2926;--ink-strong:#22201E;--ink-soft:#494540;
+ --muted:#625E57;--muted-slate:#5B5750;--text-faint:#69645C;--label-faded:#6B675F;
  /* Surfaces and strokes. */
- --surface:#FFFFFF;--map:#E3EDF5;--map-land:#FBFBFA;--hair:#DDDDDA;
- --stroke:#C9CBCD;--stroke-strong:#B3B6BA;--stroke-soft:#E7E8EA;
- --hover:#F4F4F5;--control-hover:#EEEEEF;--selected:#EAEAEA;--pressed:#E1E1E2;
+ --rr-canvas:#F4F2EE;--rr-card-shadow:0 1px 2px #00000013,0 2px 8px #00000008;
+ --surface:#FFFFFF;--map:#E3EDF5;--map-land:#FAF9F6;--hair:#DEDBD5;
+ --stroke:#CBC7BF;--stroke-strong:#AEA99F;--stroke-soft:#E9E6E0;
+ --hover:#F5F3EF;--control-hover:#F0EDE7;--selected:#EEEAE3;--pressed:#E8E3D9;
  /* Controls and elevation. */
- --control-stroke:#9A9DA1;
+ --control-stroke:#9A9488;
  --shadow:#00000018;--focus-ring:var(--ui);
  /* Status colours are semantic, separate from train categories. */
  --status-on-time:#1E7E34;--status-expected:#B25000;--status-cancelled:#C4281C;
- --status-on-time-bg:#E6F4EA;--status-expected-bg:#FFF4E5;--status-cancelled-bg:#FDECEA;--status-info:#2F5D8A;--status-info-bg:#EAF1F8;
+ --status-on-time-bg:#E6F4EA;--status-expected-bg:#FFF4E5;--status-cancelled-bg:#FDECEA;--status-info:#504C45;--status-info-bg:#F2EFE9;
  --head:70px;
 }
 *{box-sizing:border-box}
@@ -432,7 +433,6 @@ button{transition:background-color .12s ease,border-color .12s ease}
 }
 .journey-change-toggle:hover{color:var(--ink-strong);text-decoration:underline;text-underline-offset:3px}
 .journey-change-toggle:focus-visible{outline:2px solid var(--ui);outline-offset:1px}
-.journey-change-toggle[aria-expanded="true"] .jt-chevron{transform:rotate(-135deg)}
 .journey-via{
   display:grid;gap:4px;list-style:none;margin:7px 0 0;padding:8px 0 0;border-top:1px solid var(--stroke-soft);
   color:var(--muted-slate);font-size:12px;line-height:1.35;
@@ -831,7 +831,6 @@ body{font-size:14px}
 .journey-options summary::-webkit-details-marker{display:none}
 .journey-options .journey-options-icon{fill:none}
 .journey-options summary .jt-chevron{margin-inline-start:auto;margin-inline-end:5px}
-.journey-options[open] summary .jt-chevron{transform:translateY(1px) rotate(-135deg)}
 .journey-options summary:hover{color:var(--ui-deep)}
 .journey-option-chip:hover{background:var(--control-hover)}
 .journey-options summary:focus-visible,.journey-train-toggle:focus-visible,.journey-changes-stepper button:focus-visible,.journey-option-field .journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
@@ -1478,18 +1477,19 @@ body{font-size:14px}
    Official service, travelled-route and First Class colours remain untouched. */
 :root[data-theme="dark"]{
  /* One-to-one dark equivalents for the six light-mode railway accents. */
- --ui:#ECEEF1;--ui-deep:#F7F8F9;--ui-hover:#D3D7DC;--ui-on:#1C2127;--local:#FF6B6B;--main:#1584FF;--via:#D162C0;--night:#7384BD;--rr:#009A4D;--regio:#3DB0BC;--travel-regio:#8CD3DA;--rr-fill-regio:var(--rr-service-regio);
+ --ui:#ECEAE5;--ui-deep:#F7F5F0;--ui-hover:#D5D2CA;--ui-on:#25231F;--local:#FF6B6B;--main:#1584FF;--via:#D162C0;--night:#7384BD;--rr:#009A4D;--regio:#3DB0BC;--travel-regio:#8CD3DA;--rr-fill-regio:var(--rr-service-regio);
  --travel-main:#77A9ED;--travel-via:#F2A6E6;--travel-night:#929EC3;
- --ink:#EDF1F6;--ink-strong:#F6F8FA;--ink-soft:#D7E1EC;
- --muted:#BCC5D0;--muted-slate:#A9B9C9;--text-faint:#A3B3C4;--label-faded:#8494A6;
- --surface:#1C232C;--map:#111820;--map-land:#1A232D;--hair:#354353;
- --stroke:#575D64;--stroke-strong:#737981;--stroke-soft:#363B41;
- --hover:#292C30;--control-hover:#2E3135;--selected:#353739;--pressed:#42464A;
- --control-stroke:#858B91;
+ --ink:#EEECE6;--ink-strong:#F6F4EE;--ink-soft:#DAD6CC;
+ --muted:#BFB9AD;--muted-slate:#B8B1A4;--text-faint:#ACA596;--label-faded:#A19A8E;
+ --rr-canvas:#181715;--rr-card-shadow:0 1px 2px #00000047;
+ --surface:#22211F;--map:#111820;--map-land:#242522;--hair:#3A3732;
+ --stroke:#575148;--stroke-strong:#81786A;--stroke-soft:#3A3630;
+ --hover:#292723;--control-hover:#2D2A25;--selected:#38342C;--pressed:#423D33;
+ --control-stroke:#857F74;
  --shadow:#00000066;
- --passed:#636D7B;--rail-local:#7C3F42;--rail-local-strong:#E58585;--rail-local-faded:#3A2A2D;--travel-local:#F49A9A;--passed-ink:#7D8A9B;--rail-faded:#26313D;--rail-regio-faded:#233434;--hub-faded:#465160;--rr-tray:#0E1319;--rail:#56728D;--rail-strong:#8FB3D6;--rail-regio:#4B7F7A;--rail-regio-strong:#7FB5AE;
+ --passed:#69655D;--rail-local:#7C3F42;--rail-local-strong:#E58585;--rail-local-faded:#3A2A2D;--travel-local:#F49A9A;--passed-ink:#8F887B;--rail-faded:#393832;--rail-regio-faded:#233434;--hub-faded:#5B584F;--rr-tray:#141310;--rail:#56728D;--rail-strong:#8FB3D6;--rail-regio:#4B7F7A;--rail-regio-strong:#7FB5AE;
  --status-on-time:#91D9A3;--status-expected:#FFCC8C;--status-cancelled:#FF9E95;
- --status-on-time-bg:#193B2C;--status-expected-bg:#43311D;--status-cancelled-bg:#432723;--status-info:#9CC2EA;--status-info-bg:#1E2F42;
+ --status-on-time-bg:#193B2C;--status-expected-bg:#43311D;--status-cancelled-bg:#432723;--status-info:#DEDAD0;--status-info-bg:#312E28;
 }
 :root[data-theme="dark"] .rr-service-logo{
  color:var(--rr-service-aa-color,var(--rr-service-identity-color));
@@ -2208,10 +2208,9 @@ body{font-size:14px}
 .jt-sep{color:var(--text-faint)}
 .jt-calls-toggle{display:inline-flex;align-items:center;gap:5px;font:inherit;color:var(--ui-deep);background:none;border:0;padding:2px 0;cursor:pointer;font-weight:500}
 .jt-calls-toggle:hover{text-decoration:underline;text-underline-offset:3px}
-.jt-chevron{display:inline-block;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s;flex:none}
-.jt-calls-toggle[aria-expanded="true"] .jt-chevron{transform:translateY(1px) rotate(-135deg)}
-:is(.journey-options summary,.journey-train-toggle,.journey-change-toggle,.jt-calls-toggle) .jt-chevron{transition:none}
-.journey-train-toggle[aria-expanded="true"] .jt-chevron{transform:translateY(1px) rotate(-135deg)}
+.jt-chevron{display:block;width:18px;height:18px;flex:none;fill:currentColor;transform:rotate(90deg)}
+:is(.journey-train-toggle,.journey-change-toggle,.jt-calls-toggle)[aria-expanded="true"] .jt-chevron,
+:is(.journey-options,.station-svc)[open]>summary .jt-chevron{transform:rotate(-90deg)}
 .jt-transfer{min-height:58px}
 .jt-transfer-box{grid-column:3 / 5;display:flex;flex-direction:column;gap:3px;margin:8px 0;padding:9px 12px;background:var(--hover);border-left:3px solid var(--stroke-strong);font-size:12px;color:var(--muted-slate)}
 .jt-transfer-box strong{color:var(--ink-strong);font-size:13px}
@@ -2293,9 +2292,6 @@ body{font-size:14px}
 /* Left and right panels share one width at every screen size. */
 @media(min-width:1261px){
  .app{--rr-panel-width:376px}
- .app:not(.folded):not(.detail-open){grid-template-columns:var(--rr-panel-width) minmax(0,1fr)!important}
- .app:not(.folded).detail-open{grid-template-columns:var(--rr-panel-width) minmax(300px,1fr) var(--rr-panel-width)!important}
- .app.folded.detail-open{grid-template-columns:88px minmax(300px,1fr) var(--rr-panel-width)!important}
 }
 @media(min-width:751px) and (max-width:1260px){
  .app{--rr-tablet-side-width:clamp(280px,31vw,340px)!important;--rr-tablet-detail-width:clamp(280px,31vw,340px)!important}

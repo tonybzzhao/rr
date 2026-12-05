@@ -12,12 +12,10 @@
      6px for badges and tags. Nested corners stay concentric
      (outer radius = inner radius + padding). */
 :root{
- --rr-canvas:#EEF1F5;--rr-gutter:16px;--rr-gap:10px;
+ --rr-gutter:16px;--rr-gap:10px;
  --rr-radius-card:14px;--rr-radius-control:10px;--rr-radius-badge:6px;
- --rr-card-pad:16px;--rr-card-shadow:0 1px 2px #0000000F,0 2px 8px #0000000A
+ --rr-card-pad:16px
 }
-:root[data-theme="dark"]{--rr-canvas:#151B22;--rr-card-shadow:0 1px 2px #00000040}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rr-canvas:#151B22;--rr-card-shadow:0 1px 2px #00000040}}
 
 /* Canvas and panels: no hairlines anywhere. */
 body,.app{background:var(--rr-canvas)}
@@ -236,22 +234,61 @@ body,.app{background:var(--rr-canvas)}
 .app:not(.journey-mode)[data-sys-focus="local"] .rail{opacity:.18}
 .rail{transition:opacity .2s ease}
 
-/* Sidebar: a menu (three-line) button left of the logo. Collapsing keeps the header row exactly where it is
-   and lets the map run left until its edge lines up with the button's left edge. */
+/* Keep the brand in place while the departures panel opens or closes.
+   The map follows the animated column. The departures content keeps its
+   full width until hidden, so the station names never reflow mid-transition. */
+@property --rr-sidebar-width{
+ syntax:"<length>";
+ inherits:true;
+ initial-value:0px
+}
 @media(min-width:751px){
+ .app{
+  --rr-open-sidebar:var(--rr-tablet-side-width);
+  --rr-details-width:var(--rr-tablet-detail-width);
+  --rr-map-minimum:160px;
+  --rr-sidebar-width:var(--rr-open-sidebar);
+  --rr-brand-width:min(317px,var(--rr-open-sidebar));
+  --rr-fold-duration:240ms;
+  --rr-fold-ease:cubic-bezier(.25,.7,.25,1);
+  transition:--rr-sidebar-width var(--rr-fold-duration) var(--rr-fold-ease)!important
+ }
+ .app.folded{--rr-sidebar-width:0px}
+ .app:not(.detail-open){grid-template-columns:var(--rr-sidebar-width) minmax(0,1fr)!important}
+ .app.detail-open{grid-template-columns:var(--rr-sidebar-width) minmax(var(--rr-map-minimum),1fr) var(--rr-details-width)!important}
+ .app .side,.app.folded .side{width:auto!important;position:relative;padding-top:var(--head);overflow:visible!important}
+ .app:not(.folded) .side-header,.app.folded .side-header{
+  position:absolute!important;top:0;left:0;width:var(--rr-brand-width);height:var(--head)!important;
+  padding:0 0 0 16px!important;display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:flex-start!important;gap:0!important;background:var(--rr-canvas)!important
+ }
  .app .fold-button{position:static!important;order:-1;flex:none;width:36px!important;height:36px!important;margin:0 12px 0 0!important}
- .app .side-header{gap:0!important}
- .app:not(.folded) .side-header{padding-left:16px!important}   /* button's left edge = the panel cards' left edge */
- .app .side-header .longmark.rr-home-link{margin-right:auto}
  .app .fold-button .rr-menu-icon{display:block!important;width:20px!important;height:20px!important;transform:none!important;fill:none!important;stroke:currentColor!important;stroke-width:2!important;stroke-linecap:round}
  .app .fold-button::before,.app .fold-button::after{display:none!important;content:none!important}
- .app.folded .side{width:0!important;overflow:visible!important;z-index:30!important}
- .app.folded .side-header{position:absolute!important;top:0;left:0;width:317px;height:70px!important;padding:0 0 0 16px!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;background:var(--rr-canvas)!important}
- .app.folded .longmark{display:block!important}
+ .app .side-header .longmark.rr-home-link{display:block!important;margin-right:auto}
  .app.folded .longmark img{clip-path:none!important}
- .app.folded .shortmark{display:none!important}
- .app.folded .map-header{padding-left:calc(317px - 88px + var(--rr-gutter))!important}
- .app.folded .map-container{margin-left:calc(16px - 88px)!important}
+ .app .shortmark{display:none!important}
+ .app .side-content,.app.folded .side-content{
+  display:flex;width:var(--rr-open-sidebar);min-width:var(--rr-open-sidebar);
+  clip-path:inset(0 max(0px,calc(var(--rr-open-sidebar) - var(--rr-sidebar-width))) 0 0);
+  transition:opacity 140ms ease,visibility 0s
+ }
+ .app.folded .side-content{opacity:0;visibility:hidden;transition-delay:0s,var(--rr-fold-duration)}
+ .app.folded .map-container{margin-left:var(--rr-gutter)!important}
+ .app .map-header{transition:padding-left var(--rr-fold-duration) var(--rr-fold-ease)}
+ .app.detail-open .map-header,.app.folded.detail-open .map-header{left:var(--rr-sidebar-width)}
+ .app.folded .map-header{padding-left:calc(var(--rr-brand-width) + var(--rr-gutter))!important}
+}
+@media(min-width:1261px){
+ .app{
+  --rr-open-sidebar:var(--rr-panel-width);
+  --rr-details-width:var(--rr-panel-width);
+  --rr-map-minimum:300px
+ }
+}
+@media(min-width:751px) and (prefers-reduced-motion:reduce){
+ .app{--rr-fold-duration:0s}
+ .app .side-content,.app.folded .side-content{transition:none}
 }
 /* Service filter: each option outlined in its system colour; the selected one fills solid. */
 .service-filter{gap:6px!important;height:auto!important;padding:5px!important}
@@ -487,7 +524,6 @@ body,.app{background:var(--rr-canvas)}
 .station-svc>summary{cursor:pointer}
 .station-svc>summary::-webkit-details-marker{display:none}
 .station-svc>summary .jt-chevron{color:var(--ink-soft);justify-self:end}
-.station-svc[open]>summary .jt-chevron{transform:translateY(1px) rotate(-135deg)}
 .station-svc-name{font-size:13px;font-weight:700;color:var(--ink-strong);min-width:0}
 .station-svc-meta{font-size:12px;color:var(--muted-slate);white-space:nowrap}
 .station-svc-lines{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 14px}
@@ -500,7 +536,7 @@ body,.app{background:var(--rr-canvas)}
 .rr-home-title{font-size:12px;font-weight:500;color:var(--muted-slate);padding:8px 0 6px}
 .rr-home-station{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0;border:0;border-top:1px solid var(--stroke-soft);background:none;font:inherit;font-size:14px;font-weight:500;color:var(--ink-strong);text-align:left;cursor:pointer}
 .rr-home-station:hover{color:var(--ui-deep)}
-.rr-home-station .jt-chevron{transform:rotate(-45deg);color:var(--ink-soft)}
+.rr-home-station .jt-chevron{transform:none;color:var(--ink-soft)}
 
 /* Tabs read one tier larger than controls */
 .board-tab{font-size:14px!important}
@@ -1038,8 +1074,8 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 }
 .rr-firstlast .fl-from{display:block;font-size:var(--fs-small);font-weight:var(--fw-regular);color:var(--muted-slate)}
 /* The neutral network gains detail as the map zooms. Explicit network filters keep their own colored paths. */
-:root{--rail-neutral:#A9B3BD}
-:root[data-theme="dark"]{--rail-neutral:#5D6875}
+:root{--rail-neutral:#918B80}
+:root[data-theme="dark"]{--rail-neutral:#777167}
 .rail.unified{stroke:var(--rail-neutral);stroke-width:1.65}
 #overviewMainline{stroke-width:2.15}
 #overviewLocal{stroke-width:1.4}
