@@ -675,7 +675,7 @@
   if(Math.min(Math.abs(got-want),1440-Math.abs(got-want))>1)bad('"now" is not Radeland time','app '+rrMinutesToInput(got)+', Radeland '+rrMinutesToInput(want));
   const rd=new Date(u.getTime()+rrRadelandOffset()*60000),rk=rd.getUTCFullYear()+'-'+String(rd.getUTCMonth()+1).padStart(2,'0')+'-'+String(rd.getUTCDate()).padStart(2,'0');
   if(rrIsoDate(rrDay(0))!==rk)bad('today is not Radeland\'s date',rrIsoDate(rrDay(0))+' vs '+rk);
-  const src=await (await fetch('js/app.js',{cache:'no-store'})).text(),tzUses=(src.match(/getTimezoneOffset/g)||[]).length;
+  const src=await (await fetch('js/rr-info.js',{cache:'no-store'})).text(),tzUses=(src.match(/getTimezoneOffset/g)||[]).length;
   if(tzUses!==1)bad('visitor time zone used outside the Radeland clock',tzUses+' uses of getTimezoneOffset');
   const plain=h=>h.replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
   for(const t of TRAINS){const base=rrDayIdx(t.route[0][1]);for(const [st,tm] of t.route){ntz++;const m=String(tm).match(/^(\d\d:\d\d)(?:\s*\+(\d+))?$/);if(!m)continue;
@@ -709,7 +709,7 @@
  // French (user 2026-11-22: "Première classe??? audit all french translation"): no English word left on any page in French, and no
  // dictionary word with two meanings (a context-specific string carries data-rr-fr instead). Every page type: boards and filters,
  // arrivals, station information, one train of every type with its formation, Regio / Local route pages, journeys, the menu.
- {const src=await (await fetch('js/app.js',{cache:'no-store'})).text(),i=src.indexOf('const rrFrenchExact=Object.freeze({'),body=src.slice(i,src.indexOf('});',i));
+ {const src=await (await fetch('js/rr-info.js',{cache:'no-store'})).text(),i=src.indexOf('const rrFrenchExact=Object.freeze({'),body=src.slice(i,src.indexOf('});',i));
   const seenK=new Map();for(const m of body.matchAll(/'((?:[^'\\]|\\.)+)':'((?:[^'\\]|\\.)*)'/g)){if(seenK.has(m[1])&&seenK.get(m[1])!==m[2])bad('French dictionary word with two meanings',m[1]+': '+seenK.get(m[1])+' / '+m[2]);seenK.set(m[1],m[2])}
   const loc0=rrActiveLocale,st0=currentStation,vm0=viewMode,f0=serviceFilter,frame=()=>new Promise(r=>setTimeout(r,40));
   const names=new Set();for(const x of STATIONS){names.add(x.name);for(const c of x.conn||[]){if(c[1])names.add(c[1]);if(c[3])names.add(c[3])}}

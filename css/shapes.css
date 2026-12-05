@@ -967,7 +967,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 #stationBoardTitle{display:none}
 .app:not(.no-station) #stationPanel .search-picker-main{display:none}
 .app.no-station .station-tabs{display:none!important}
-.app.no-station #stationPanel>#stationHeading{margin-bottom:12px!important}   /* home: the "Choose a station" heading above the search box (user 2026-11-21) */
+.app.no-station #stationPanel>#stationHeading{margin-bottom:18px!important}   /* home: the "Choose a station" heading above the search box (user 2026-11-21) */
 .search-picker-main .picker-control{position:relative}
 .picker-search-icon{position:absolute;left:12px;top:50%;width:18px;height:18px;margin-top:-9px;fill:var(--muted-slate);pointer-events:none;z-index:1}
 .search-picker-main .picker-input{padding-left:38px!important}
@@ -1020,7 +1020,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .app.no-station #stationPanel>#stationHeading,#journeyHeading{
  position:relative;top:5px;top:max(0px,calc((var(--rr-station-reset-size) - 1lh) / 2))
 }
-#journeyHeading{margin:0 0 12px!important}
+#journeyHeading{margin:0 0 18px!important}
 /* station Connections (user 2026-11-21): pictogram, name, detail on one row, like the service rows above */
 .station-conn-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:44px}
 .station-conn-icon{width:24px;height:24px;display:inline-flex;color:var(--ink-strong)}
