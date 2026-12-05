@@ -443,7 +443,6 @@ body,.app{background:var(--rr-canvas)}
 .app.journey-mode .jp-collapsed #journeyPanel,.app.journey-mode .jp-collapsed .side-controls{display:none!important}   /* only while Journeys is open: back on Stations the station block shows */
 .journey-head-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 /* the sidebar's secondary button (Reset, Swap, Now): canvas-grey fill, no border, 10px radius, icon + label */
-.jp-collapsed .journey-results-head{cursor:pointer;transition:box-shadow .15s}
 .journey-pair{
   --journey-stop-gap:8px;
   --journey-label-height:20px;
@@ -818,8 +817,8 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .route-legend span,.route-legend-map,.station-svc-foot,.station-picto-grid .facility span,.journey-count span,
 .service-chip,.depart-label,.destination-label,.rr-card-sub,.jt-service .rr-service-identity>span,
 .details-actions .station-info-button span,.eyebrow,.rr-station-fac-text,.stop-fold-btn,.stop-fold-btn span,.jt-calls-toggle,.jt-calls-toggle span,.jt-plat,.jt-plat .pl-short,.jt-plat .pl-long,
-.journey-via,.journey-summary-time small,.jt-meta span{font-size:var(--fs-small)!important}
-.journey-via,.journey-summary-time small,.jt-meta span{font-weight:var(--fw-regular)!important}
+.journey-via,.journey-summary-time small,.jt-meta>span:not(.time-value,.time-delayed,.time-cancelled){font-size:var(--fs-small)!important}
+.journey-via,.journey-summary-time small,.jt-meta>span:not(.time-value,.time-delayed,.time-cancelled){font-weight:var(--fw-regular)!important}
 .route-legend span,.route-legend-map,.station-svc-foot,.station-picto-grid .facility span,.journey-count span:not(.jr-time){font-weight:var(--fw-regular)!important}
 .status-tag,.status-tag.status-tag{font-size:var(--fs-small)!important;font-weight:var(--fw-regular)!important}
 .route-dep-dest,.route-stn,.journey-row-meta .change,.journey-row-meta .duration,.journey-summary-sub,.board .journey-more,.keylabel,.stop-name,
@@ -1234,3 +1233,22 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 }
 @container (max-width:46px){.journey-change-many>span{display:none}}
 /* each change on its own line (user 2026-11-22 "if two changes, break to two lines instead of · between changes") */
+
+.jt-meta .time-value{align-items:baseline}
+.jt-meta .time-value .day-offset{font-size:.72em;margin:0 0 0 3px}
+
+/* Radeland time shares the preference controls' height and neutral palette. */
+.rr-site-settings,.app.detail-open>.rr-site-settings{width:max-content;background:transparent!important}
+.rr-header-clock:not([hidden]){
+ display:inline-flex;align-items:center;justify-content:center;flex:none;
+ height:36px;padding:0 10px;border-radius:var(--rr-radius-control);
+ background:color-mix(in srgb,var(--surface) 55%,var(--rr-canvas));
+ color:var(--ink-strong);font-size:23px;font-weight:400;font-variant-numeric:tabular-nums;line-height:1
+}
+.rr-header-clock-face{display:inline-flex;align-items:baseline;gap:4px}
+.rr-header-seconds{color:var(--ink-soft);font-size:.72em}
+.rr-header-seconds::before{content:attr(data-seconds)}
+@media(max-width:750px){
+ .app .side-header{padding-right:calc(166px + var(--rr-gutter))}
+ .rr-header-clock:not([hidden]){height:32px;font-size:20px;padding:0 8px}
+}

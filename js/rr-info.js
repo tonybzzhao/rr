@@ -3171,7 +3171,6 @@ function rrJourneyWindow(list,when=appliedJourneyQuery?.when??rrJourneyWhen()){
  return [...list].sort(when.mode==='arrive'?(a,b)=>b.arr-a.arr||b.dep-a.dep||a.change-b.change:
   (a,b)=>a.dep-b.dep||a.change-b.change||a.arr-b.arr);
 }
-document.querySelector('.journey-results-head')?.addEventListener('click',e=>{if($('sidebarContent').classList.contains('jp-collapsed')&&!e.target.closest('button'))$('journeyEdit').click()});
 $('journeyWhenTime')?.addEventListener('click',e=>{try{e.currentTarget.showPicker?.()}catch(_){}});
 // a touch screen gets no focused field after Edit (no keyboard or selection handles until a field is tapped); the audit sets rrForceCoarsePointer
 const rrCoarsePointer=()=>window.rrForceCoarsePointer??matchMedia('(pointer: coarse)').matches;
@@ -3918,6 +3917,7 @@ const rrFrenchExact=Object.freeze({
  'Time':'Heure','Train':'Train','Destination':'Destination','To / Via':'Vers / Via','From / Via':'De / Via','Outer circle':'Circulaire extérieure','Continues round the outer circle':'Continue sur la boucle extérieure','Continues round the inner circle':'Continue sur la boucle intérieure','Inner circle':'Circulaire intérieure','Outer circle: clockwise':'Circulaire extérieure : sens horaire','Inner circle: anticlockwise':'Circulaire intérieure : sens antihoraire',
  'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts précédents','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
  'Departure':'Départ','Arrival':'Arrivée','Calling at':'Gares desservies',
+ 'Radeland time':'Heure du Radeland',
  'On time':'À l’heure','Boarding':'À quai','Cancelled':'Supprimé',
  'Direct':'Direct','Departs':'Départ','Arrives':'Arrivée',
  'Show more journeys':'Afficher plus de trajets',
@@ -4468,6 +4468,29 @@ function rrApplyHash(){
 window.addEventListener('hashchange',rrApplyHash);
 rrApplyHash();
 rrSyncHash();
+{
+ const clock=$('rrHeaderClock');
+ const hours=clock?.querySelector('.rr-header-hours');
+ const seconds=clock?.querySelector('.rr-header-seconds');
+ if(clock){
+  let timer;
+  const digits=value=>String(value).padStart(2,'0');
+  function tick(){
+   clearTimeout(timer);
+   if(document.hidden)return;
+   const now=rrNow();
+   const hhmm=digits(now.getHours())+':'+digits(now.getMinutes());
+   const ss=digits(now.getSeconds());
+   if(hours.textContent!==hhmm)hours.textContent=hhmm;
+   seconds.dataset.seconds=ss;
+   clock.dateTime=hhmm+':'+ss;
+   clock.hidden=false;
+   timer=setTimeout(tick,1000-now.getMilliseconds());
+  }
+  document.addEventListener('visibilitychange',tick);
+  tick();
+ }
+}
 app.dataset.rrReady='true';
 
 /* All six preference/swap SVG files now contain real vector outlines.
