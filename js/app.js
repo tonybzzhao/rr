@@ -3313,21 +3313,18 @@ function rrJourneyDepartureDate(j){
   ?'<span class="journey-departure-date">'+rrFmtDate(rrJourneyRelativeDate(day),false)+'</span>':'';
 }
 function rrJourneyTransferSummary(journey){
- const items=[];
+ const places=[];
  for(let i=0;i<=journey.legs.length;i++){
-  const walk=journey.walks?.find(w=>w.before===i);
-  const stop=journey.stopovers.find(s=>s.index===i-1&&s.minutes);
-  if(stop)items.push('<span><span>Stopover at</span> '+stop.station+' · '+fmtDuration(stop.minutes)+'</span>');
-  else if(walk)items.push(`<span>${rrFootTitle(walk)} · ${walk.minutes} min</span>`);
-  else if(i>0&&i<journey.legs.length){
-   const end=journey.legs[i-1];
-   items.push(`<span>Change at ${end.to} · ${journey.legs[i].dep-end.arr} min</span>`);
-  }
-  for(const via of journey.stopovers.filter(s=>s.index===i&&!s.minutes)){
-   items.push('<span><span>Via</span> '+via.station+'</span>');
-  }
+  const walk=journey.walks?.find(part=>part.before===i);
+  const station=walk?.to??(i>0&&i<journey.legs.length?journey.legs[i-1].to:null);
+  if(station&&places.at(-1)!==station)places.push(station);
  }
- return items.length?`<div class="journey-via">${items.join('')}</div>`:'';
+ if(!places.length)return null;
+ const row=document.createElement('div');
+ row.className='journey-via';
+ row.textContent=places.join(' · ');
+ row.title=row.textContent;
+ return row;
 }
 function rrRenderJourneyPair(from,to,stopovers=[]){
  const start=$('journeyFromName'),finish=$('journeyToName');
@@ -3410,7 +3407,9 @@ function renderJourneyResults(){
   const badges=j.legs.map(l=>rrBadge(l.train,l.from)).join('');
   const jb=rrJourneyBase(j),[depMarkup,arrMarkup]=rrJourneyTimeEnds(j,jb),[origin,destination]=rrJourneyEndpoints(j);
   // the open button covers the card (::after); the train badges are buttons of their own above it (a button holds no button)
-  el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span><span class="journey-line">${rrJourneyChangeMarks(j.change)}</span><span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="duration">${fmtDuration(j.arr-j.dep)}</span><span class="change">${rrJourneySummary(j)}</span></div>${rrJourneyTransferSummary(j)}`;
+  el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span><span class="journey-line">${rrJourneyChangeMarks(j.change)}</span><span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="duration">${fmtDuration(j.arr-j.dep)}</span><span class="change">${rrJourneySummary(j)}</span></div>`;
+  const transfers=rrJourneyTransferSummary(j);
+  if(transfers)el.append(transfers);
   el.querySelector('.journey-row-open').addEventListener('click',()=>selectedJourney?.key===j.key?clear():chooseJourney(j));rrWireTrainLinks(el,j);board.append(el);
  }
  if(journeyShown<list.length){const more=document.createElement('button');more.type='button';more.className='journey-more';more.textContent=arriveBy?'Show earlier journeys':'Show more journeys';more.addEventListener('click',()=>{journeyShown+=12;renderJourneyResults()});board.append(more)}
