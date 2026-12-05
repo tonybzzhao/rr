@@ -390,13 +390,14 @@ body,.app{background:var(--rr-canvas)}
 .jp-collapsed .journey-results-head{cursor:pointer;transition:box-shadow .15s}
 .journey-pair{
   --journey-stop-gap:8px;
-  --journey-marker-y:10px;
+  --journey-label-height:20px;
+  --journey-marker-y:calc(var(--journey-label-height) / 2);
   display:grid;gap:var(--journey-stop-gap);margin:0;padding:0;list-style:none;
-  color:var(--ink-strong);line-height:20px;
+  color:var(--ink-strong);line-height:var(--journey-label-height);
 }
 .journey-pair>li{
   position:relative;display:grid;grid-template-columns:14px minmax(0,1fr);column-gap:10px;
-  min-height:20px;overflow-wrap:anywhere;
+  min-height:var(--journey-label-height);overflow-wrap:anywhere;
 }
 .journey-pair>li::before{
   content:"";grid-area:1/1;justify-self:center;position:relative;z-index:1;
@@ -412,8 +413,14 @@ body,.app{background:var(--rr-canvas)}
 .journey-pair>.journey-pair-via::before{
   width:6px;height:6px;margin-top:calc(var(--journey-marker-y) - 3px);background:var(--ui);
 }
-.journey-pair-stop{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;font-size:var(--fs-body)}
-.journey-pair-time{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:var(--muted-slate);font-size:var(--fs-small)}
+.journey-pair-stop{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:8px;
+  font-size:var(--fs-body);line-height:var(--journey-label-height);
+}
+.journey-pair-time{
+  display:inline-flex;align-items:center;justify-self:end;gap:4px;height:var(--journey-label-height);
+  white-space:nowrap;color:var(--muted-slate);font-size:var(--fs-small);
+}
 .journey-pair-time .rr-action-icon{width:14px;height:14px;flex-basis:14px}
 .journey-results-head .journey-count{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--stroke-soft);font-size:12px;color:var(--muted-slate)}
 .journey-results-head .jr-time{font-weight:700;color:var(--ink-strong);font-variant-numeric:tabular-nums}
@@ -972,8 +979,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .details-body .rr-card>.info-grid{padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important}
 /* the Fast tag keeps its caption size inside text that forces body size on spans (journey 'direction ...': user 2026-11-21 saw it
    too big and off-centre); centred on the text it follows */
-.jt-towards .rr-fast-tag,.service-dest .rr-fast-tag,.row-via .rr-fast-tag{font-size:var(--fs-caption)!important;height:16px;padding:0 5px;vertical-align:2px;line-height:16px}
-.service-dest .rr-fast-tag{vertical-align:middle}
+.jt-towards .rr-fast-tag,.service-dest .rr-fast-tag,.row-via .rr-fast-tag{font-size:var(--fs-caption)!important;height:16px;padding:0 5px;vertical-align:middle;line-height:16px}
 .jt-towards:has(.rr-fast-tag){display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;row-gap:3px}
 .jt-towards .rr-fast-tag{margin-left:0!important}
 /* journey Edit IS the station Reset button (user 2026-11-22: "treat edit button like reset button"): it carries only the station-reset
@@ -1020,7 +1026,14 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-firstlast th{font-size:var(--fs-caption);font-weight:var(--fw-regular);color:var(--muted-slate);text-align:left;padding:0 0 6px}
 .rr-firstlast th:not(:first-child),.rr-firstlast td:not(:first-child){text-align:right;width:56px;font-variant-numeric:tabular-nums}
 .rr-firstlast td{padding:8px 0;border-top:1px solid var(--stroke-soft);vertical-align:top;font-weight:var(--fw-bold);color:var(--ink-strong)}
-.rr-firstlast td:first-child .rr-fast-tag{margin-left:6px}
+.rr-firstlast td:first-child{padding-inline-end:8px}
+.rr-firstlast-destination{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px;
+  line-height:20px;overflow-wrap:anywhere;
+}
+.rr-firstlast-destination .rr-fast-tag{
+  justify-self:end;margin:1px 0 0;white-space:nowrap;
+}
 .rr-firstlast .fl-from{display:block;font-size:var(--fs-small);font-weight:var(--fw-regular);color:var(--muted-slate)}
 /* The neutral network gains detail as the map zooms. Explicit network filters keep their own colored paths. */
 :root{--rail-neutral:#A9B3BD}
