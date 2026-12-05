@@ -335,6 +335,17 @@ body,.app{background:var(--rr-canvas)}
 .journey-actions-slot #trace{background:var(--ui)!important;color:var(--ui-on)!important;border:0!important;border-radius:10px!important;font-weight:700!important;font-size:13px!important;gap:8px!important}
 .journey-actions-slot #trace:hover{background:var(--ui-hover)!important}
 .journey-actions-slot #trace .rr-action-icon{color:var(--ui-on)!important;fill:currentColor}
+#trace:not([aria-busy="true"]) .rr-journey-search-loading,
+#trace[aria-busy="true"] .rr-journey-search-idle{display:none}
+.journey-actions-slot #trace .rr-journey-spinner{fill:none;stroke:currentColor;stroke-width:1.6}
+#trace[aria-busy="true"] .rr-journey-spinner{
+  animation:rr-journey-spinner 1.92s linear infinite;
+  will-change:transform;
+}
+@keyframes rr-journey-spinner{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  #trace[aria-busy="true"] .rr-journey-spinner{animation:none;will-change:auto}
+}
 
 /* Selected train / journey: the trip stands out, the network steps back. */
 /* Trip focus: the rest of the network steps back in solid, faded colours (no transparency, so nothing shows through) */
