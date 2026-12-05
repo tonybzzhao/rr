@@ -10,10 +10,16 @@ function rrRingWay(mp){const pts=GRAPH.paths?.[mp]?rrMapPath(mp).map(i=>GRAPH.pt
  for(let i=1;i<pts.length;i++)s_+=(pts[i-1][0]-c[0])*(pts[i][1]-c[1])-(pts[i-1][1]-c[1])*(pts[i][0]-c[0]);return s_>0?'cw':'ccw'}
 const rrPublishedTrainCount = TRAINS.length;
 const rrScheduledTrainIds = new Set(TRAINS.map(train => train.id));
+const rrPublicRegioLines = new Map();
+const rrWorkingRegioLines = new Map();
+const rrRegioLineKey = (network, line) => `${network}|${line}`;
+const rrPublicRegioLine = (network, line) => rrPublicRegioLines.get(rrRegioLineKey(network,line)) ?? line;
+const rrWorkingRegioLine = (network, line) => rrWorkingRegioLines.get(rrRegioLineKey(network,line));
 function rrScheduledTrainId(pattern, label, minute) {
  const time = String(Math.floor(minute / 60) % 24).padStart(2, '0');
  const minutes = String(minute % 60).padStart(2, '0');
- const prefix = pattern.type === 'Local' ? pattern.line : label;
+ const prefix = pattern.type === 'Local' ? pattern.line
+  : pattern.workingLine ? `${pattern.pat} ${pattern.workingLine}` : label;
  const includeMinute = pattern.type === 'Local' || pattern.pat === 'AX';
  const base = `${prefix}·${pattern.code}-${pattern.dir}${time}`;
  let id = includeMinute ? base + minutes : base;
@@ -26,6 +32,12 @@ function rrScheduledTrainId(pattern, label, minute) {
 }
 
 if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
+ const isNumberedRegio=p.pat==='RS'||p.pat==='RX';
+ if(isNumberedRegio){
+  const working=p.workingLine??p.line;
+  rrPublicRegioLines.set(rrRegioLineKey(p.net,working),p.line);
+  rrWorkingRegioLines.set(rrRegioLineKey(p.net,p.line),working);
+ }
  const isRing=p.ring===1||p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net==='Havenbolme'&&/^S1[12]$/.test(p.line));   // ring = 1: the builder's closed loop, any label or tier (2026-11-29)
  const ring=isRing?rrRingWay(p.mp):null;
  if(ring&&p.net==='Havenbolme')p.line=ring==='cw'?'S11':'S12';
@@ -33,7 +45,8 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const platforms=Object.assign(Object.fromEntries(p.stops.map(n=>[n,defaultPlatform])),p.platforms);
  const plat=platforms[p.stops[0]]||defaultPlatform;
  for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
-  TRAINS.push({id:rrScheduledTrainId(p,label,s0),label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platforms,callPoints:p.callPoints,ring})}}
+  const id=rrScheduledTrainId(p,label,s0);
+  TRAINS.push({id,workingKey:isNumberedRegio?'r-'+id:undefined,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platforms,callPoints:p.callPoints,ring})}}
 /* Daily operations. The timetable is identical every day; what changes is
    the day's running: delays, cancellations and platform alterations. They are
    drawn from a seed made of Radeland's date, so every visitor sees the
@@ -4287,7 +4300,7 @@ const rrLegacyMainlineLinks = new Map(TRAINS.filter(train=>train.legacyNumber).m
 function rrTrainLink(train){return train.workingKey||train.id}
 function rrLinkedTrainId(id){
  const former=rrLegacyMainlineLinks.get(id);
- return rrMainlineByLink.get(former??id)??(former||id?.startsWith('w-')?null:id);
+ return rrMainlineByLink.get(former??id)??(former||/^[wr]-/.test(id)?null:id);
 }
 function rrJourneyLink(journey){
  const byId=new Map(journey.legs.map(({train})=>[train.id,rrTrainLink(train)]));
@@ -4318,7 +4331,11 @@ function rrStateHash(){
  const sysEl=app.classList.contains('detail-open')&&detail.querySelector('.system-hero'),sys=sysEl&&sysEl.dataset.system;
  if(sys)return `#${sysEl.dataset.type==='Regio'?'regio':'local'}/${e(sys)}${currentStation?'/'+e(currentStation):''}`;
  const route=app.classList.contains('detail-open')&&detail.querySelector('.route-hero')?.dataset.route;
- if(route){const [ty,nt,ln]=route.split('|');return `#route/${e(ty)}/${e(nt)}/${e(ln)}${currentStation?'/'+e(currentStation):''}`}
+ if(route){
+  const [ty,nt,ln]=route.split('|');
+  const working=ty==='Regio'?rrWorkingRegioLine(nt,ln):null;
+  return `#route/${e(ty)}/${e(nt)}/${e(working?'w-'+working:ln)}${currentStation?'/'+e(currentStation):''}`;
+ }
  const info=app.classList.contains('detail-open')&&detail.querySelector('.station-hero')?.dataset.station;
  if(info)return `#station/${e(info)}`;
  if(selectedTrain)return `#train/${e(rrTrainLink(selectedTrain))}/${e(currentStation)}`;
@@ -4339,7 +4356,7 @@ const rrFormerRegioLines = {Marenia:{336:'204'},Sylvania:{28:'5',94:'100',144:'1
 function rrFormerCathiaLine(line,station){
  if(line==='802')return '802';
  if(line!=='801')return null;
- return station&&station!=='Hujen'&&TRAINS.some(t=>t.network==='Cathia'&&t.line==='807'&&t.route.some(r=>r[0]===station))?'807':'801';
+ return station&&station!=='Hujen'&&TRAINS.some(t=>t.network==='Cathia'&&t.line===rrPublicRegioLine('Cathia','807')&&t.route.some(r=>r[0]===station))?'807':'801';
 }
 const rrFormerRegioNetworkByCode = {SY:'Sylvania',SO:'Southern',CE:'Central',MA:'Marenia',NF:'New Frisia',CA:'Cathia'};
 const rrRegioCodeByNetwork = Object.fromEntries(Object.entries(rrFormerRegioNetworkByCode).map(([key,value])=>[value,key]));
@@ -4364,15 +4381,20 @@ function rrApplyHash(){
   else if(kind==='route'&&a&&b&&c){
    if(d&&S.has(d)){viewMode='departures';setCurrentStation(d)}
    if(a==='Local'&&b==='Hiltshire'&&c==='M3'){
-    fillRouteInfo('Regio','Central','325',d||currentStation);
+    fillRouteInfo('Regio','Central',rrPublicRegioLine('Central','325'),d||currentStation);
+    return;
+   }
+   if(a==='Regio'&&/^w-\d+$/.test(c)){
+    fillRouteInfo(a,b,rrPublicRegioLine(b,c.slice(2)),d||currentStation);
     return;
    }
    let line=c;
    if(a==='Local')line=rrFormerLocalLines[b]?.[c]??(b==='Havenbolme'?c.replace(/^S4([12])$/,'S1$1'):c);
-   if(a==='Regio'&&b==='Central'&&rrFormerCathiaLine(c,d)){fillRouteInfo(a,'Cathia',rrFormerCathiaLine(c,d),d||currentStation);return}
+   if(a==='Regio'&&b==='Central'&&rrFormerCathiaLine(c,d)){fillRouteInfo(a,'Cathia',rrPublicRegioLine('Cathia',rrFormerCathiaLine(c,d)),d||currentStation);return}
    const move=a==='Regio'&&rrRegioRouteMove(b,c,d);
-   if(a==='Regio')line=move?.line??rrFormerRegioLines[b]?.[c]??c;
-   fillRouteInfo(a,move?.network??b,line,d||currentStation)
+   const network=move?.network??b;
+   if(a==='Regio')line=rrPublicRegioLine(network,move?.line??rrFormerRegioLines[b]?.[c]??c);
+   fillRouteInfo(a,network,line,d||currentStation)
   }
   else if(kind==='local'&&TRAINS.some(t=>t.type==='Local'&&t.network===a)){if(b&&S.has(b)){viewMode='departures';setCurrentStation(b)}fillLocalSystem(a,b||currentStation,'Local')}
    else if(kind==='regio'&&b&&S.has(b)){viewMode='departures';setCurrentStation(b);fillStationInfo(b)}   // old Regio network links open the station
@@ -4382,9 +4404,9 @@ function rrApplyHash(){
    const formerGorseby=id?.match(/^M3·HI-([12])(\d{2})(\d{2})(?:-.*)?$/);
    if(formerGorseby){
     const [,direction,hour,minute]=formerGorseby;
-    const replacement=TRAINS.find(t=>t.type==='Regio'&&t.network==='Central'&&t.line==='325'&&
+    const replacement=TRAINS.find(t=>t.type==='Regio'&&t.network==='Central'&&t.line===rrPublicRegioLine('Central','325')&&
        t.dir===Number(direction)&&t.route[0][1]===hour+':'+minute);
-    if(!replacement||!rrOpenTrainAt(replacement.id,b))fillRouteInfo('Regio','Central','325',b);
+    if(!replacement||!rrOpenTrainAt(replacement.id,b))fillRouteInfo('Regio','Central',rrPublicRegioLine('Central','325'),b);
     return;
    }
    const previous=id?.match(/^([A-Z]\d+)·(MA|WI)-/);
@@ -4399,14 +4421,14 @@ function rrApplyHash(){
     const move=formerNetwork&&rrRegioRouteMove(formerNetwork,formerRegio[2],b);
     if(move){
      const candidate=formerRegio[1]+' '+move.line+'·'+rrRegioCodeByNetwork[move.network]+'-'+id.slice(formerRegio[0].length);
-     if(move.stations||!rrOpenTrainAt(candidate,b))fillRouteInfo('Regio',move.network,move.line,b||currentStation);
+     if(move.stations||!rrOpenTrainAt(candidate,b))fillRouteInfo('Regio',move.network,rrPublicRegioLine(move.network,move.line),b||currentStation);
      return;
     }
     const regionalLine=formerNetwork&&(rrFormerRegioLines[formerNetwork]?.[formerRegio[2]]
       ??(formerNetwork==='Southern'&&formerRegio[1]==='RS'&&formerRegio[2]==='17'?'15':null));
     const cathiaLine=formerNetwork==='Central'&&rrFormerCathiaLine(formerRegio[2],b);
-    if(cathiaLine)fillRouteInfo('Regio','Cathia',cathiaLine,b);
-    else if(regionalLine)fillRouteInfo('Regio',formerNetwork,regionalLine,b);
+    if(cathiaLine)fillRouteInfo('Regio','Cathia',rrPublicRegioLine('Cathia',cathiaLine),b);
+    else if(regionalLine)fillRouteInfo('Regio',formerNetwork,rrPublicRegioLine(formerNetwork,regionalLine),b);
     else {const linked=rrLinkedTrainId(id);if(linked)rrOpenTrainAt(linked,b);else if(S.has(b))setCurrentStation(b)}
    }
   }
