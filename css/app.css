@@ -783,29 +783,32 @@ body{font-size:14px}
 /* v39 - aligned journey gutters, explicit journey filters and per-train amenities. */
 .journey-row{padding-left:20px;padding-right:20px}
 .journey-more{width:calc(100% - 40px);margin-left:20px;margin-right:20px}
-/* Journey options use the same border, type and focus colours as the planners above. */
-.journey-options{margin-top:14px;border:1px solid var(--stroke);border-radius:8px;background:var(--surface)}
-.journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 11px;list-style:none;border-radius:8px;color:var(--ink-strong);font-size:13px;font-weight:700;cursor:pointer}
+/* Filled controls match the station and time pickers. */
+.journey-options{margin-top:14px}
+.journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;list-style:none;border-radius:9px;background:var(--rr-canvas);color:var(--ink-strong);font-size:13px;font-weight:700;cursor:pointer}
 .journey-options summary::-webkit-details-marker{display:none}
-.journey-options summary .jt-chevron{margin-left:auto;margin-right:3px}
+.journey-options-icon{width:19px;height:19px;flex:none}
+.journey-options summary .jt-chevron{margin-inline-start:auto;margin-inline-end:3px}
 .journey-options[open] summary .jt-chevron{transform:translateY(1px) rotate(-135deg)}
-.journey-options summary:hover{background:var(--hover)}
-.journey-options summary:focus-visible,.journey-option-fields :is(select,input):focus-visible,.journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
-#journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--hover-blue);color:var(--ui-deep);font-size:11px}
+.journey-options summary:hover,.journey-option-chip:hover{background:var(--hover-blue)}
+.journey-options summary:focus-visible,.journey-option-fields select:focus-visible,.journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
+#journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--surface);color:var(--ink-strong);font-size:11px}
 #journeyOptionsCount[hidden],.journey-applied-options[hidden]{display:none}
-.journey-option-fields{display:grid;gap:8px;padding:9px 11px 11px;border-top:1px solid var(--stroke-soft)}
-.journey-option-fields label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;min-height:38px;font-size:13px;font-weight:500;color:var(--ink-soft)}
-.journey-option-fields select,.journey-min-field{min-width:0;width:100%;min-height:38px;padding:0 6px;border:1px solid var(--stroke);border-radius:5px;background:var(--surface);color:var(--ink-strong);font:inherit;color-scheme:light}
+.journey-option-fields{display:grid;gap:8px;padding:9px 0 0}
+.journey-option-fields label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;min-height:38px;padding-inline-start:12px;font-size:13px;font-weight:500;color:var(--ink-soft)}
+.journey-select-field{position:relative;display:block;min-width:0}
+.journey-select-field::after{content:"";position:absolute;inset-inline-end:15px;top:50%;width:6px;height:6px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translateY(-75%) rotate(45deg);pointer-events:none}
+.journey-option-fields select,.journey-min-field{min-width:0;width:100%;min-height:38px;border:0;border-radius:8px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit;color-scheme:light}
+.journey-option-fields select{appearance:none;padding-block:0;padding-inline:10px 32px;text-overflow:ellipsis;cursor:pointer}
 :root[data-theme="dark"] .journey-option-fields select{color-scheme:dark}
-.journey-min-field{display:flex;align-items:center;gap:4px}
+.journey-min-field{display:flex;align-items:center;gap:4px;padding-inline:10px 14px}
 .journey-min-field input{width:100%;min-width:0;height:36px;padding:0;border:0;outline:0!important;background:transparent;color:inherit;font:inherit;appearance:textfield}
 .journey-min-field input::-webkit-inner-spin-button,.journey-min-field input::-webkit-outer-spin-button{appearance:none;margin:0}
 .journey-min-field>span{flex:none;color:var(--muted-slate);font-size:12px}
 .journey-min-field input:placeholder-shown+span{display:none}
 .journey-min-field:has(input:disabled){opacity:.55}
 .journey-applied-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.journey-option-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 8px;border:1px solid var(--stroke);border-radius:6px;background:var(--surface);color:var(--ink-strong);font:inherit;font-size:12px;cursor:pointer}
-.journey-option-chip:hover{background:var(--hover-blue);border-color:var(--accent-stroke)}
+.journey-option-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 9px;border:0;border-radius:7px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit;font-size:12px;cursor:pointer}
 .journey-option-chip [aria-hidden]{font-size:15px;line-height:1;color:var(--muted-slate)}
 .journey-no-results .journey-option-chip{margin-top:8px}
 .leg-ends{font-size:13px;color:var(--muted-slate);line-height:1.4;margin:4px 0 8px}
