@@ -4352,7 +4352,7 @@ const rrFormerLocalLines = {
  Windale: {C4:'C3'}
 };
 const rrFormerLocalNetworkByCode = {MA:'Mapleriver', WI:'Windale'};
-const rrFormerRegioLines = {Marenia:{336:'204'},Sylvania:{28:'5',94:'100',144:'143'},Southern:{71:'6',72:'6'},Central:{213:'94',276:'104',800:'94'}};
+const rrFormerRegioLines = {Marenia:{336:'204'},Sylvania:{28:'5',94:'100',144:'143'},Southern:{71:'6',72:'6'},Central:{213:'94',276:'104',440:'58',800:'94'}};
 function rrFormerCathiaLine(line,station){
  if(line==='802')return '802';
  if(line!=='801')return null;
@@ -4385,7 +4385,9 @@ function rrApplyHash(){
     return;
    }
    if(a==='Regio'&&/^w-\d+$/.test(c)){
-    fillRouteInfo(a,b,rrPublicRegioLine(b,c.slice(2)),d||currentStation);
+    const working=c.slice(2),active=rrPublicRegioLines.get(rrRegioLineKey(b,working));
+    const replacement=rrFormerRegioLines[b]?.[working]??working;
+    fillRouteInfo(a,b,active??rrPublicRegioLine(b,replacement),d||currentStation);
     return;
    }
    let line=c;
@@ -4416,11 +4418,12 @@ function rrApplyHash(){
     const replacement=line+id.slice(previous[1].length);
     if(!rrOpenTrainAt(replacement,b))fillRouteInfo('Local',network,line,b);
    }else{
-    const formerRegio=id?.match(/^(RS|RX) (\d+)·(SY|SO|CE|MA|NF|CA)-/);
+    const formerId=id?.startsWith('r-')&&!rrLinkedTrainId(id)?id.slice(2):id;
+    const formerRegio=formerId?.match(/^(RS|RX) (\d+)·(SY|SO|CE|MA|NF|CA)-/);
     const formerNetwork=formerRegio&&rrFormerRegioNetworkByCode[formerRegio[3]];
     const move=formerNetwork&&rrRegioRouteMove(formerNetwork,formerRegio[2],b);
     if(move){
-     const candidate=formerRegio[1]+' '+move.line+'·'+rrRegioCodeByNetwork[move.network]+'-'+id.slice(formerRegio[0].length);
+     const candidate=formerRegio[1]+' '+move.line+'·'+rrRegioCodeByNetwork[move.network]+'-'+formerId.slice(formerRegio[0].length);
      if(move.stations||!rrOpenTrainAt(candidate,b))fillRouteInfo('Regio',move.network,rrPublicRegioLine(move.network,move.line),b||currentStation);
      return;
     }
