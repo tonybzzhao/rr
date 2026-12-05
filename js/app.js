@@ -3117,8 +3117,10 @@ function rrJourneyChangeMarks(journey){
  const n=journey.change;
  if(!n)return '';
  const timed=new Set(journey.stopovers.filter(stop=>stop.minutes).map(stop=>stop.index));
- const mark=(at,stopover,count='')=>`<span class="journey-change${count?' journey-change-many':''}" style="left:${at}%" aria-hidden="true"><svg focusable="false"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg>${count}</span>`;
- return n>3?mark(50,timed.size===n,'×'+n):Array.from({length:n},(_,i)=>mark(((i+1)/(n+1)*100).toFixed(1),timed.has(i))).join('');
+ const mark=(at,stopover,count=0,compact=false)=>`<span class="journey-change${count?' journey-change-many':''}${compact?' journey-change-compact':''}" style="left:${at}%" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg>${count?`<span>×${count}</span>`:''}</span>`;
+ if(n>3)return mark(50,timed.size===n,n);
+ const individual=Array.from({length:n},(_,i)=>mark((i+1)/(n+1)*100,timed.has(i))).join('');
+ return individual+(n>1?mark(50,timed.size===n,n,true):'');
 }
 const rrStopoverFields=$('journeyViaFields');
 let rrStopoverId=0;
