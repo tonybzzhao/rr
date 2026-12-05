@@ -1386,6 +1386,7 @@ function clear(){rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;sele
 // Shared schematic edges get smooth, adjacent half-width colour bands using
 // a single perpendicular gradient stroke; transfer-ring halves match these bands.
 const RR_ROUTE_WIDTH=5.5;
+const RR_ROUTE_LABEL_CLEARANCE=7;   // half the 10 px route casing, plus 2 px of space
 let rrJourneyEdges=new Map(),rrRouteRenderedScale=null;
 function rrTrackKey(a,b){return a<b?`${a}:${b}`:`${b}:${a}`}
 function rrTrackNormal(a,b){
@@ -1415,14 +1416,23 @@ function rrLaneNormalAt(edge,color){
  const n=rrTrackNormal(edge.a,edge.b),sign=Math.sign(side);
  return {x:n.x*sign,y:n.y*sign};
 }
+function rrHighlightedRailLegs(){
+ return selectedLegPaths.length?selectedLegPaths:[{path:selectedPath,color:routeColor,outline:routeOutline}];
+}
+function rrHighlightedWalks(){
+ const paths=[];
+ for(const {from,to} of selectedJourney?.walks||[]){
+  const a=S.get(from)?.point,b=S.get(to)?.point;
+  if(a!=null&&b!=null)paths.push([a,b]);
+ }
+ return paths;
+}
 function drawRoute(){
  routeWorld.replaceChildren();rrRouteRenderedScale=fit*zoom;
  rrJourneyEdges=new Map();
  if(!selectedPath.length)return;
- for(const w of selectedJourney?.walks||[]){
-  const a=S.get(w.from),b=S.get(w.to);
-  if(a?.point==null||b?.point==null)continue;
-  routeWorld.append(se('path',{d:makePath([a.point,b.point]),class:'route-walking-link',fill:'none',
+ for(const path of rrHighlightedWalks()){
+  routeWorld.append(se('path',{d:makePath(path),class:'route-walking-link',fill:'none',
    stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':'2.25','stroke-dasharray':'3 4','vector-effect':'non-scaling-stroke',
    'pointer-events':'none'}));
  }
@@ -1441,7 +1451,7 @@ function drawRoute(){
    return;
   }
  }
- const segments=selectedLegPaths.length?selectedLegPaths:[{path:selectedPath,color:routeColor,outline:routeOutline}];
+ const segments=rrHighlightedRailLegs();
  if(!selectedJourney||segments.length<2){
   const cores=[];
   for(const {path,color,outline} of segments){if(path.length<2)continue;
@@ -1961,16 +1971,19 @@ function drawMap(){
  const overlayRects=[...container.querySelectorAll('.map-legend,.zoom-control')]
   .map(el=>{const b=el.getBoundingClientRect();return {x:b.left-mapBounds.left,y:b.top-mapBounds.top,w:b.width,h:b.height}})
   .filter(r=>r.w>0&&r.h>0);
- const segments=[];
- // During a trip only the trip's own line blocks names; the faded network behind it does not.
- const segEdges=rrTrip?selectedPath.slice(1).map((b,i)=>[selectedPath[i],b]):E;
- for(const [a,b] of segEdges){
+ const segments=[],highlighted=selectedPath.length>1;
+ const addSegment=(a,b)=>{
   const pa=P[a],pb=P[b];
   const x1=pa[0]*sc+offX,y1=pa[1]*sc+offY,x2=pb[0]*sc+offX,y2=pb[1]*sc+offY;
-  if(Math.max(x1,x2)<-20||Math.min(x1,x2)>W+20||Math.max(y1,y2)<-20||Math.min(y1,y2)>H+20)continue;
+  if(Math.max(x1,x2)<-20||Math.min(x1,x2)>W+20||Math.max(y1,y2)<-20||Math.min(y1,y2)>H+20)return;
   segments.push([x1,y1,x2,y2]);
- }
- if(localMarks&&!rrTrip)for(const [n,m] of rrLocalNetworkEdges()){if(localNet&&n!==localNet)continue;   // the outer lines of each coloured bundle
+ };
+ // Follow the drawn legs separately. A concatenated journey can invent a line between its rail legs.
+ if(highlighted){
+  for(const {path} of rrHighlightedRailLegs())for(let i=1;i<path.length;i++)addSegment(path[i-1],path[i]);
+  for(const [a,b] of rrHighlightedWalks())addSegment(a,b);
+ }else for(const [a,b] of E)addSegment(a,b);
+ if(localMarks&&!highlighted)for(const [n,m] of rrLocalNetworkEdges()){if(localNet&&n!==localNet)continue;   // the outer lines of each coloured bundle
   for(const [k,cols] of m){if(cols.length<2)continue;const [a,b]=k.split('_').map(Number),x1=P[a][0]*sc+offX,y1=P[a][1]*sc+offY,x2=P[b][0]*sc+offX,y2=P[b][1]*sc+offY;
    if(Math.max(x1,x2)<-20||Math.min(x1,x2)>W+20||Math.max(y1,y2)<-20||Math.min(y1,y2)>H+20)continue;
    const L=Math.hypot(x2-x1,y2-y1)||1,o=(cols.length-1)/2*rrLocalLaneGap(n)+1.5,nx=-(y2-y1)/L*o,ny=(x2-x1)/L*o;
@@ -1990,7 +2003,15 @@ function drawMap(){
   const minor=(!!byVisible.get(name)?.regio&&!important)||tripHub;
   const fontSize=minor?12.5:15.625,weight=important||mixedServiceInterchange?700:500,lh=minor?14.5:18.125;
   ctx.font=`${weight} ${fontSize}px 'RR Glyphs',Frutiger,Arial`;
-  const splits=rrIsAirport(name)?splitName(name).map(ls=>[...ls.slice(0,-1),ls.at(-1)+RR_AIR]):splitName(name);
+  const splits=splitName(name);
+  const standardSplits=splits.length;
+  // Long compound names get an extra option at an existing hyphen when space is tight.
+  if(highlighted&&standardSplits===1){
+   const breaks=[...name.matchAll(/-/g)].map(match=>match.index+1).filter(i=>i>=4&&i<=name.length-4);
+   const split=breaks.sort((a,b)=>Math.abs(a-name.length/2)-Math.abs(b-name.length/2))[0];
+   if(split)splits.push([name.slice(0,split),name.slice(split)]);
+  }
+  if(rrIsAirport(name))for(const lines of splits)lines[lines.length-1]+=RR_AIR;
   const widths=splits.map(lines=>Math.ceil(Math.max(...lines.map(l=>ctx.measureText(l).width)))+2);   // each split measured once
   const hint=LABEL_HINTS[name]||[0,-16,'middle'];
   // Prefer a side label. Left-side labels are right-aligned; right-side labels are left-aligned.
@@ -2005,12 +2026,10 @@ function drawMap(){
   // within one line height of its mark, no other mark as near, clear of every other mark, name and line. Spots are tried round the
   // mark (across the lines first, LABEL_HINTS only choose the side to try first) and each is tested on the drawn geometry, so the
   // names follow the track and the stations wherever the network is redrawn.
-  // Main stations, the current station and a selected trip's stops always get their name: where a busy hub has no clear spot, a
-  // few minor halts' marks beside it give way (not at the deepest zoom, where every station is named), else the name crosses
-  // lines with its halo, else marks give way and it crosses lines - never over a mark or another name, never further from its mark.
-  // (a main station at the very edge of the map or under its controls is not forced: its name would land far from it)
+  // Ordinary map labels can use a halo at busy hubs. Highlighted routes reserve the entire stroke,
+  // so important labels get a wider local search before relying on the station marker and its tooltip.
   const tucked=s.sx<24||s.sy<24||s.sx>W-24||s.sy>H-24||overlayRects.some(p=>s.sx>=p.x-8&&s.sx<=p.x+p.w+8&&s.sy>=p.y-8&&s.sy<=p.y+p.h+8);
-  // A selected train / journey: its key stops (ends, the station you are at, changes) and major stations are always named; its other
+  // A selected train / journey: give key stops (ends, current station, changes) and major stations priority; other
   // stops only where their dot has room (another highlighted stop >= RR_TRIP_ROOM px away) and never forced across the lines, so a
   // zoomed-out map does not scatter names far from their dots (user 2026-11-20); zooming in names them one by one.
   const deepest=zoom>=rrMaxZoom()-1e-6,tripMajor=!!rrTrip&&(tripKey||RR_MAP_LABELS.has(name));
@@ -2018,15 +2037,23 @@ function drawMap(){
   const mustName=(important&&!tucked)||name===currentStation||(selectedSet.has(name)&&(!rrTrip||tripMajor))||(deepest&&!tucked);
   const canHide=!deepest&&!rrTrip&&!opt.noHide,hideable=v=>!RR_MAP_LABELS.has(v.name)&&v.name!==currentStation&&!selectedSet.has(v.name)&&!named.has(v.name);
   const R=s.m.r,hw=s.hw||0,RR_NAME_CLEAR=3,hidden=[];let best=null;   // a pass that hides marks takes the spot that hides the fewest
-  const passes=mustName?[{lines:false,hide:false},...(canHide?[{lines:false,hide:true,max:3}]:[]),{lines:true,hide:false},...(canHide?[{lines:true,hide:true,max:Infinity}]:[])]:[{lines:false,hide:false}];   // hiding a few small halts beats a name across lines
+  const passes=[{lines:false,hide:false}];
+  if(mustName){
+   if(highlighted)passes.push({lines:false,hide:false,extraRoom:true});
+   else {
+    if(canHide)passes.push({lines:false,hide:true,max:3});
+    passes.push({lines:true,hide:false});
+    if(canHide)passes.push({lines:true,hide:true,max:Infinity});
+   }
+  }
   for(const pass of passes){
   if(best){chosen=best.c;hidden.splice(0,hidden.length,...best.h);break}
   if(chosen)break;
   for(const dir of (pass.lines&&across?[...across,...dirsAll.filter(d_=>!across.includes(d_))]:dirs)){   // the halo pass may also go along the line
    if(chosen)break;
-   for(const gap of [1,3,6,10,14]){
+   for(const gap of (pass.extraRoom?[6,10,14,18,23,28]:[1,3,6,10,14])){
     if(chosen)break;
-    for(let si=0;si<splits.length;si++)for(const shift of [0,1,-1]){   // 0: centred on the mark; 1 / -1: above / below it starting / ending at the mark, beside it with the first / last line level with it
+    for(let si=0;si<(pass.extraRoom?splits.length:standardSplits);si++)for(const shift of [0,1,-1]){   // 0: centred on the mark; 1 / -1: above / below it starting / ending at the mark, beside it with the first / last line level with it
      if(chosen)break;
      const lines=splits[si],width=widths[si];
      const height=lines.length*lh+1;
@@ -2044,14 +2071,15 @@ function drawMap(){
      const r={x,y,w:width,h:height};
      // Collisions are tested at the current pixel zoom; no rectangles or label backplates are painted.
      if(x<12||y<12||x+width>W-12||y+height>H-12)continue;
-     const own=rrMarkGap(r,s.m);if(own<RR_NAME_CLEAR-1||own>lh)continue;   // beside its own mark: not on it, within one line height
+     const own=rrMarkGap(r,s.m);if(own<RR_NAME_CLEAR-1||own>(pass.extraRoom?lh+12:lh))continue;
      if(!opt.noNames&&placedGrid.some(x-6,y-6,x+width+6,y+height+6,p=>!p.dead&&rectOverlap(r,p,5)))continue;
      if(overlayRects.some(p=>rectOverlap(r,p,3)))continue;
      // every other mark: not covered, and further from the name than its own mark (else the name reads as the other station's)
      hidden.length=0;const reach=lh+RR_NAME_CLEAR+2;
      if(dotGrid.some(x-reach,y-reach,x+width+reach,y+height+reach,v=>{if(v===s||v.hidden)return false;const e=rrMarkGap(r,v.m);
       if(e>=RR_NAME_CLEAR&&e>=own+1)return false;if(pass.hide&&hideable(v)){hidden.push(v);return false}return true}))continue;
-     const rr={x:x-2,y:y-2,w:width+4,h:height+4};
+     const pad=highlighted?RR_ROUTE_LABEL_CLEARANCE:2;
+     const rr={x:x-pad,y:y-pad,w:width+2*pad,h:height+2*pad};
      if(!pass.lines&&segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d])=>lineRect(a,b,c,d,rr)))continue;
      let track=0;if(pass.lines)segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d])=>{track+=rrClipLen(a,b,c,d,rr);return false});
      const c={...r,anchor,lines,lh,fontSize,overLines:track>0};
