@@ -369,10 +369,10 @@
  {const v0={zoom,panX,panY},st0=currentStation;clear();setCurrentStation(null);let nz=0;
   for(const z of [1,RR_TIER_ZOOM[1],RR_TIER_ZOOM[2],RR_TIER_ZOOM[3]]){zoom=z;updateWorld();drawMap();nz++;
    for(const g of document.querySelectorAll('#stationLayer g[data-station]')){const s=S.get(g.dataset.station);if(s&&RR_TIER_ZOOM[rrZoomTier(s)]>z+1e-9){bad('station shown before its zoom tier',s.name+' at zoom '+z);break}}}
-  zoom=1;updateWorld();const minor=STATIONS.find(s=>rrZoomTier(s)===3);setCurrentStation(minor.name);drawMap();if(!document.querySelector(`#stationLayer g[data-station="${CSS.escape(minor.name)}"]`)&&(()=>{const q=screen(...(P[minor.point]||[minor.x,minor.y]));return q.x>=0&&q.y>=0&&q.x<=W&&q.y<=H})())bad('selected station hidden when zoomed out',minor.name);
+  zoom=1;updateWorld();const minor=STATIONS.find(s=>rrZoomTier(s)===3);setCurrentStation(minor.name);drawMap();if(!document.querySelector(`#stationLayer g[data-station="${CSS.escape(minor.name)}"]`)&&(()=>{const q=rrProjectScreenPoint(...(P[minor.point]||[minor.x,minor.y]));return q.x>=0&&q.y>=0&&q.x<=W&&q.y<=H})())bad('selected station hidden when zoomed out',minor.name);
   zoom=v0.zoom;panX=v0.panX;panY=v0.panY;updateWorld();setCurrentStation(st0||LABELS[0]);drawMap();out.counts['zoom tiers checked']=nz}
  // under All, a one-network station's ring is the neutral line colour; interchanges keep theirs (user 2026-11-22)
- {const v0={zoom,panX,panY},f0=serviceFilter,st0=currentStation,c0=LABELS[0];clear();setViewMode('departures');setCurrentStation(c0);serviceFilter='all';app.dataset.sysFocus='all';zoom=RR_TIER_ZOOM[3];updateWorld();if(W&&H){const q=P[S.get(c0).point],sc_=screen(q[0],q[1]);panX+=W/2-sc_.x;panY+=H/2-sc_.y;updateWorld()}drawMap();
+ {const v0={zoom,panX,panY},f0=serviceFilter,st0=currentStation,c0=LABELS[0];clear();setViewMode('departures');setCurrentStation(c0);serviceFilter='all';app.dataset.sysFocus='all';zoom=RR_TIER_ZOOM[3];updateWorld();if(W&&H){const q=P[S.get(c0).point],sc_=rrProjectScreenPoint(q[0],q[1]);panX+=W/2-sc_.x;panY+=H/2-sc_.y;updateWorld()}drawMap();
   const neu=RR_UI_CSS_COLOR('--rail-neutral'),mut=RR_UI_CSS_COLOR('--muted-slate');let nn=0;
   for(const g of [...document.querySelectorAll('#stationLayer g[data-station]')].slice(0,60)){const s=S.get(g.dataset.station),c=g.querySelector('circle');if(!s||!c||g.querySelector('.local-mark')||s.name===currentStation||LABELS.includes(s.name))continue;nn++;
    const want=s.sys.length>1?mut:neu;if(c.getAttribute('stroke')!==want){bad('station ring not '+(s.sys.length>1?'the interchange colour':'neutral')+' under All',s.name+' '+c.getAttribute('stroke'));break}}
@@ -658,7 +658,7 @@
  // deepest zoom, and again after the panel closes and reopens. Desktop only (on a phone the map is its own screen).
  if(!phone&&container.clientWidth){const st=S.get('Peiting Central')?'Peiting Central':LABELS[0],v0={zoom,panX,panY};let nd=0;
   const settle=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,450))));   // the panel's grid transition, then the resize
-  const see=lab=>{const [px,py]=P[S.get(st).point],{x,y}=screen(px,py);nd++;
+  const see=lab=>{const [px,py]=P[S.get(st).point],{x,y}=rrProjectScreenPoint(px,py);nd++;
    if(!app.classList.contains('detail-open'))return bad('details panel not open for the map check',lab);
    if(x<0||y<0||x>W||y>H||!layer.querySelector(`g[data-station="${CSS.escape(st)}"]`))bad('details panel open: current station not on the map',lab+' at zoom '+zoom.toFixed(1)+' ('+Math.round(x)+','+Math.round(y)+' in '+W+'x'+H+')');
    if(![...world.querySelectorAll('path.rail')].some(e=>{const cs=getComputedStyle(e);return cs.display!=='none'&&cs.stroke!=='none'&&e.isPointInStroke(new DOMPoint(px,py))}))bad('details panel open: no track drawn at the current station',lab)};
