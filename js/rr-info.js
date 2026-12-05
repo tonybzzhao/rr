@@ -67,7 +67,7 @@ function rrRandom(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.im
 function rrRelative(ordinal,now=RR_NOW,grace=0){let rel=ordinal-now;while(rel<-grace)rel+=1440;while(rel>=1440-grace)rel-=1440;return rel}
 const RR_STATION_PLATFORMS=new Map();
 for(const t of TRAINS){
- t.basePlatforms={...(t.platforms||{})};t.basePlat=t.plat;
+ t.basePlatforms=t.platforms||{};t.basePlat=t.plat;
  for(const [station,p] of Object.entries(t.platforms||{})){
   if(t.reviewedPlatforms?.[station]||!/^\d+$/.test(p))continue;
   RR_STATION_PLATFORMS.set(station,Math.max(RR_STATION_PLATFORMS.get(station)||0,+p));
@@ -81,7 +81,7 @@ function rrApplyDailyOperations(){
  const order=TRAINS.map(t=>{const r=rrRandom(rrHash(RR_DAY_KEY+'|'+t.id));return{t,r,k:r()}}).sort((a,b)=>a.k-b.k);
  order.forEach(({t,r},i)=>{
   t.dailyDelay=0;t.dailyCancelled=false;t.dailyProblem=null;
-  t.platforms={...t.basePlatforms};t.plat=t.basePlat;t.platformChanged={};
+  t.platforms=t.basePlatforms;t.plat=t.basePlat;t.platformChanged={};
   if(i>=target)return;
   const x=r();
   const stations=Object.keys(t.platforms).filter(s=>!t.reviewedPlatforms?.[s]&&/^\d+$/.test(t.platforms[s])&&(RR_STATION_PLATFORMS.get(s)||0)>=3);
@@ -90,7 +90,7 @@ function rrApplyDailyOperations(){
   else if(x<.87){
    const s=stations[Math.floor(r()*stations.length)],max=RR_STATION_PLATFORMS.get(s),old=+t.platforms[s];
    let np=1+Math.floor(r()*(max-1));if(np>=old)np++;
-   t.platforms[s]=String(np);t.platformChanged[s]=String(old);
+   t.platforms={...t.basePlatforms,[s]:String(np)};t.platformChanged[s]=String(old);
    if(t.route[0][0]===s&&t.plat===String(old))t.plat=String(np);
    t.dailyProblem='platform';
   }
@@ -319,10 +319,14 @@ for(const coast of GRAPH.land||[])includeMapBounds(coast);
 const graphWidth=maxX-minX,graphHeight=maxY-minY;
 const svgNS='http://www.w3.org/2000/svg';
 function se(name,attrs={}){const n=document.createElementNS(svgNS,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
-const adj=Array.from({length:P.length},()=>[]);
-for(const [a,b,t] of E){const w=Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]);adj[a].push([b,w,t]);adj[b].push([a,w,t])}
 function nearestPoint(x,y){let best=0,dmin=Infinity;for(let i=0;i<P.length;i++){const d=(P[i][0]-x)**2+(P[i][1]-y)**2;if(d<dmin){dmin=d;best=i}}return best}
 STATIONS.forEach(s=>{s.point=Number.isInteger(s.pt)?s.pt:nearestPoint(s.attach[0],s.attach[1])});   // pt: the vertex on the station's own line
+// Label directions only need track neighbours at station vertices.
+const rrStationNeighbours=new Map(STATIONS.map(station=>[station.point,[]]));
+for(const [a,b] of E){
+ rrStationNeighbours.get(a)?.push(b);
+ rrStationNeighbours.get(b)?.push(a);
+}
 // Major rivers and lakes (format: tools/HYDROLOGY_FORMAT.md; the web map draws only major water, details stay in GIS). A layer
 // the export leaves out draws nothing. Lakes are water; rivers water-coloured lines under all track.
 const rrRingsD=rs=>(rs||[]).map(r=>'M'+r.map(p=>p[0]+' '+p[1]).join('L')+'Z').join('');
@@ -341,7 +345,11 @@ function rrMapDetail() {
  while (detail < RR_MAP_DETAIL_ZOOMS.length && zoom >= RR_MAP_DETAIL_ZOOMS[detail]) detail++;
  return detail;
 }
+const rrOverviewLayers = ['overviewMainline', 'overviewExpress', 'overviewRegio', 'overviewLocal'];
+const rrSystemLayers = {mainline: ['sysMainline', 'sysMainlineHs'], regio: ['sysRegio'], local: ['sysLocal']};
+let rrTrackLayerEdges;
 function pathsByType() {
+ if (rrTrackLayerEdges) return;
  $('landShape').setAttribute('d', rrRingsD(GRAPH.land));
  $('waterShape')?.setAttribute('d', rrRingsD(GRAPH.water) + rrRingsD(GRAPH.lakes));
  const borders = (GRAPH.railRegionBoundaries || []).map(line => 'M' + line.map(point => point.join(' ')).join('L'));
@@ -354,30 +362,36 @@ function pathsByType() {
   const points = rrMapPath(pattern.mp);
   for (let i = 1; i < points.length; i++) expressEdges.add(rrTrackKey(points[i - 1], points[i]));
  }
- // Each GIS edge belongs to one default layer. The explicit service filters have their own overlays.
- const details = [[], [], [], []];
- const systems = {M: [], H: [], R: [], L: []};
+ // Index the existing geometry once and build SVG paths only as their layers become visible.
+ rrTrackLayerEdges = new Map([...rrOverviewLayers, ...Object.values(rrSystemLayers).flat()].map(id => [id, []]));
  const seen = new Set();
- for (const [a, b, type, shared] of E) {
+ for (const edge of E) {
+  const [a, b, type, shared] = edge;
   const key = rrTrackKey(a, b);
   if (seen.has(key)) continue;
   seen.add(key);
-  const segment = `M${P[a][0]} ${P[a][1]}L${P[b][0]} ${P[b][1]}`;
   const highSpeed = type === 1 || type === 4;
   const mainline = highSpeed || type === 0 || shared === 1 || shared === 3 || shared === 4;
   const regional = type === 2 || shared === 1 || shared === 2 || shared === 3;
   const local = type === 3 || shared === 2 || shared === 3 || shared === 4;
   const detail = mainline ? 0 : expressEdges.has(key) ? 1 : regional ? 2 : 3;
-  details[detail].push(segment);
-  if (mainline) systems[highSpeed ? 'H' : 'M'].push(segment);
-  if (regional) systems.R.push(segment);
-  if (local) systems.L.push(segment);
+  rrTrackLayerEdges.get(rrOverviewLayers[detail]).push(edge);
+  if (mainline) rrTrackLayerEdges.get(highSpeed ? 'sysMainlineHs' : 'sysMainline').push(edge);
+  if (regional) rrTrackLayerEdges.get('sysRegio').push(edge);
+  if (local) rrTrackLayerEdges.get('sysLocal').push(edge);
  }
- ['overviewMainline', 'overviewExpress', 'overviewRegio', 'overviewLocal'].forEach((id, level) => {
-  $(id).setAttribute('d', details[level].join(' '));
- });
- for (const [code, id] of Object.entries({M: 'sysMainline', H: 'sysMainlineHs', R: 'sysRegio', L: 'sysLocal'})) {
-  $(id).setAttribute('d', systems[code].join(' '));
+}
+function rrDrawTrackLayer(id) {
+ const path = $(id);
+ if (path.hasAttribute('d')) return;
+ const segments = rrTrackLayerEdges.get(id).map(([a, b]) => 'M'+P[a][0]+' '+P[a][1]+'L'+P[b][0]+' '+P[b][1]);
+ path.setAttribute('d', segments.join(' '));
+}
+function rrEnsureTrackLayers(detail) {
+ for (let level = 0; level <= detail && level < rrOverviewLayers.length; level++)
+  rrDrawTrackLayer(rrOverviewLayers[level]);
+ if (viewMode !== 'journeys') {
+  for (const id of rrSystemLayers[app.dataset.sysFocus] || []) rrDrawTrackLayer(id);
  }
 }
 
@@ -416,18 +430,25 @@ function statusTag(s){return `<span class="status-tag status-${statusTone(s)}">$
 const pickerViews=new Map();
 function setupSearchPicker(id,label){
  const select=$(id);
- const shell=document.createElement('div');shell.className='search-picker'+(id==='stationSelect'?' search-picker-main':'');
- const trigger=document.createElement('div');trigger.className='picker-control';
- const input=document.createElement('input');input.type='text';input.className='picker-input';
+ const main=id==='stationSelect';
+ const shell=main?$('rrStationPicker'):document.createElement('div');
+ const input=main?$('stationSelectInput'):document.createElement('input');
+ const list=main?$('stationSelectList'):document.createElement('div');
+ if(!main){
+  shell.className='search-picker';
+  const trigger=document.createElement('div');trigger.className='picker-control';
+  trigger.append(input);shell.append(trigger,list);select.before(shell);
+ }
+ input.type='text';input.className='picker-input';
  input.id=id+'Input';input.autocomplete='off';input.spellcheck=false;
  input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');
  input.setAttribute('aria-haspopup','listbox');input.setAttribute('aria-expanded','false');
  input.setAttribute('aria-controls',id+'List');
  input.setAttribute('aria-label',label??{stationSelect:'Current station',from:'From station',to:'To station'}[id]);
  input.placeholder='Search station';
- const list=document.createElement('div');list.className='picker-list';list.id=id+'List';list.setAttribute('role','listbox');
- if(id==='stationSelect')trigger.insertAdjacentHTML('beforeend','<svg class="picker-search-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-find"></use></svg>');   // search icon at the left of the station box
- trigger.append(input);shell.append(trigger,list);select.parentElement.insertBefore(shell,select);select.classList.add('native-select');
+ list.className='picker-list';list.id=id+'List';list.setAttribute('role','listbox');
+ select.classList.add('native-select');
+ if(main)shell.inert=false;
  const names=RR_STATION_NAMES,normalize=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();const norm=names.map(n=>normalize(n));
  let open=false,items=[],active=0;
  function sync(){input.value=rrPlaceLabel(select.value);input.title=input.value;}
@@ -1192,12 +1213,15 @@ function rrFirst(car){return car.role==='First'||car.role==='First sleeper'}
    and service categories are unchanged. */
 const RR_SEGMENT_FREQUENCY=new Map();
 function rrSegmentKey(a,b){return a<b?a+'\u0000'+b:b+'\u0000'+a}
-for(const train of TRAINS){
- for(let i=1;i<train.route.length;i++){
-  const key=rrSegmentKey(train.route[i-1][0],train.route[i][0]);
-  RR_SEGMENT_FREQUENCY.set(key,(RR_SEGMENT_FREQUENCY.get(key)||0)+1);
+function rrCountSegments(stops, departures){
+ for(let i=1;i<stops.length;i++){
+  const key=rrSegmentKey(stops[i-1],stops[i]);
+  RR_SEGMENT_FREQUENCY.set(key,(RR_SEGMENT_FREQUENCY.get(key)||0)+departures);
  }
 }
+for(let i=0;i<rrPublishedTrainCount;i++)rrCountSegments(TRAINS[i].route.map(([station])=>station),1);
+if(typeof RR_PATTERNS!=='undefined')for(const pattern of RR_PATTERNS)
+ if(pattern.starts.length)rrCountSegments(pattern.stops,pattern.starts.length);
 function rrHighPatronageProxy(train){
  if(!['Max','VIA','InterCity'].includes(train.type)||train.route.length<4)return false;
  const threshold={Max:78,VIA:70,InterCity:52}[train.type];
@@ -1494,7 +1518,7 @@ function resize(deferLabels=false){const w=container.clientWidth,h=container.cli
     view: the same world point stays at the centre at the same scale. zoom and pan are relative to fit and the old size, so
     keeping them as they were moved the focused station thousands of px off the map at deep zoom (2026-11-22). */
  const old=W&&H&&zoom>1.000001?{sc:fit*zoom,cx:(W/2-offX)/(fit*zoom),cy:(H/2-offY)/(fit*zoom)}:null;
- W=w;H=h;if(!W||!H)return;map.setAttribute('viewBox',`0 0 ${W} ${H}`);fit=Math.max(0.001,Math.min((W-90)/graphWidth,(H-90)/graphHeight));
+ W=w;H=h;if(!W||!H)return;pathsByType();map.setAttribute('viewBox',`0 0 ${W} ${H}`);fit=Math.max(0.001,Math.min((W-90)/graphWidth,(H-90)/graphHeight));
  if(old){zoom=Math.max(1,Math.min(rrMaxZoom(),old.sc/fit));const sc=fit*zoom;panX=W/2-old.cx*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-old.cy*sc-((H-graphHeight*sc)/2-minY*sc)}
  if(deferLabels===true){rrPlaceWorld();rrRedrawSoon(85)}else updateWorld()}
 // At minimum scale, keep the entire country in view.
@@ -1515,7 +1539,7 @@ let rrDrawnAt={x:0,y:0,sc:1},rrRedrawTimer=0,rrRedrawFrame=0;
 // The deepest zoom (user 2026-11-20: "maximum extent of zoom in should show all station label"): a scale, not a factor - 60 px
 // to the km on any screen (halts 1.2 km apart ~70 px apart, on a phone too); there every station in view is named.
 function rrMaxZoom(){return Math.max(1,60/(RR_UNITS_PER_KM*(fit||1)))}
-function rrPlaceWorld(){clampPan();const sc=fit*zoom,detail=String(rrMapDetail());if(map.dataset.detail!==detail)map.dataset.detail=detail;rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
+function rrPlaceWorld(){clampPan();const sc=fit*zoom,detail=rrMapDetail();if(map.dataset.detail!==String(detail)){rrEnsureTrackLayers(detail);map.dataset.detail=String(detail)}rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
  const k=sc/rrDrawnAt.sc,t=Math.abs(k-1)<1e-9&&offX===rrDrawnAt.x&&offY===rrDrawnAt.y?'':`translate(${offX} ${offY}) scale(${k}) translate(${-rrDrawnAt.x} ${-rrDrawnAt.y})`;
  layer.setAttribute('transform',t);labels.setAttribute('transform',t);tooltip.style.display='none';$('zoomOut').disabled=zoom<=1.000001}
 function rrRedraw(){clearTimeout(rrRedrawTimer);cancelAnimationFrame(rrRedrawFrame);rrRedrawTimer=rrRedrawFrame=0;const sc=fit*zoom;if(selectedJourney&&selectedLegPaths.length>1&&Math.abs((rrRouteRenderedScale??0)-sc)>1e-6)drawRoute();drawMap()}
@@ -1702,8 +1726,8 @@ function rrClipLen(x1,y1,x2,y2,r){let t0=0,t1=1;const dx=x2-x1,dy=y2-y1;
 function rrLabelAcross(s){
  // All 8 label positions, best first: the one with the widest open angle between the lines
  // that meet at this dot (across a plain line, into the free quadrant at a junction).
- const nb=adj[s.point];if(!nb.length)return null;
- const ang=nb.map(([v])=>Math.atan2(P[v][1]-P[s.point][1],P[v][0]-P[s.point][0]));
+ const nb=rrStationNeighbours.get(s.point);if(!nb?.length)return null;
+ const ang=nb.map(v=>Math.atan2(P[v][1]-P[s.point][1],P[v][0]-P[s.point][0]));
  const DIR={E:0,ES:45,S:90,WS:135,W:180,WN:225,N:270,EN:315};
  const clear=a=>Math.min(...ang.map(b=>{const d=Math.abs(((a*Math.PI/180-b)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);return d}));
  return Object.keys(DIR).sort((x,y)=>clear(DIR[y])-clear(DIR[x])||(x.length-y.length));
@@ -1851,6 +1875,7 @@ function rrRegionLabelOverlap(a,b,pad) {
 
 function drawMap(){
  if(!W||!H)return;
+ rrEnsureTrackLayers(rrMapDetail());
  rrDrawnTheme=document.documentElement.dataset.theme;
  rrDrawnAt={x:offX,y:offY,sc:fit*zoom};layer.removeAttribute('transform');labels.removeAttribute('transform');
  drawLocalColours();
@@ -3728,17 +3753,18 @@ function rrPlacePlanner(){
   for(const {shut} of pickerViews.values())shut();
   parent.append(rrPlannerTools);
  }
+ rrPlannerTools.hidden=false;
 }
 rrPlacePlanner();
 rrPlannerMobileQuery.addEventListener('change',()=>{rrPlacePlanner();requestAnimationFrame(resize)});
 
-pathsByType();stationList();
+stationList();
 {const AIR=new Set(RR_STATION_NAMES.filter(rrIsAirport));   // any HTML text that is exactly an airport's name gets the glyph (the map draws its own)
  const mark=t=>{if(t.parentElement?.closest('.station-conn'))return;const v=t.data.trim();if(AIR.has(v))t.data=t.data.replace(v,v+RR_AIR)};   // not in Connections: the airport pictogram is already there (user 2026-11-22)
  const scan=el=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);for(let t=w.nextNode();t;t=w.nextNode())mark(t)};
  new MutationObserver(rs=>{for(const r of rs)for(const n of r.addedNodes){if(n.nodeType===3){if(!(n.parentNode instanceof SVGElement))mark(n)}else if(n.nodeType===1&&!(n instanceof SVGElement))scan(n)}}).observe(document.body,{childList:true,subtree:true});
  scan(document.body)}
-['stationSelect','from','to'].forEach(setupSearchPicker);updateBoardTabs();setCurrentStation(currentStation);resize();   // one map draw at boot (resize draws it)
+['stationSelect','from','to'].forEach(id=>setupSearchPicker(id));updateBoardTabs();setCurrentStation(currentStation);resize();   // one map draw at boot (resize draws it)
 // Recompute map-label collision positions once the hosted fonts are available.
 if (document.fonts && document.fonts.load) {
   const rrFontsReady=['400 14px Frutiger','500 15.625px Frutiger','700 15.625px Frutiger'].every(f=>document.fonts.check(f))&&document.fonts.check("15.625px 'RR Glyphs'",'\u2708');

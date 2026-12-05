@@ -81,6 +81,7 @@ body,.app{background:var(--rr-canvas)}
 .side-controls .picker-control,.side-controls select{background:var(--rr-canvas)!important;box-shadow:none!important}
 .side-controls .picker-toggle{background:transparent!important}
 .side-controls .station-fac-link{padding-left:0!important;padding-right:0!important}
+.map-tools[hidden]{display:none!important}
 
 /* Column titles line up with the text inside the cards below. */
 .boardhead{padding:2px var(--rr-card-pad) 6px!important}
