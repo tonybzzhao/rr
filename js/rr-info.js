@@ -822,7 +822,9 @@ function rrFacilityTile(name,hours,fault){
  if(fault)return `<button type="button" class="facility has-hours" data-fac="${name}" aria-expanded="false"><span class="fac-icon">${rrFacilityIcon(name)}<i class="fac-dot fault" aria-hidden="true"></i></span><span>${pictoLabel(name)}</span></button>`;
  if(!hours)return pictoItem(name);
  const st=rrOpenStatus(hours);
- return `<button type="button" class="facility has-hours" data-fac="${name}" aria-expanded="false"><span class="fac-icon">${rrFacilityIcon(name)}<i class="fac-dot${st.open?' open':''}" aria-hidden="true"></i></span><span>${name}</span></button>`;
+ // Keep a valid break even on browsers without a French hyphenation dictionary.
+ const compactFrench=name==='City check-in'?' data-rr-fr="Enregis&shy;tre&shy;ment en ville"':'';
+ return `<button type="button" class="facility has-hours" data-fac="${name}" aria-expanded="false"><span class="fac-icon">${rrFacilityIcon(name)}<i class="fac-dot${st.open?' open':''}" aria-hidden="true"></i></span><span${compactFrench}>${name}</span></button>`;
 }
 function rrFaultDetail(name,fault){
  return `<div class="fac-detail"><div class="fac-detail-head"><span class="fac-detail-icon">${rrFacilityIcon(name)}</span><div><strong>${pictoLabel(name)}</strong><span class="fac-status fault">${fault.title}</span></div></div><p class="fac-note">${fault.text}</p><dl class="fac-hours"><div><dt>Expected back</dt><dd>${rrClock(fault.back)}</dd></div></dl></div>`;

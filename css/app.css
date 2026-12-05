@@ -2283,9 +2283,14 @@ body{font-size:14px}
  .app.phone-map .map-area{display:flex!important;height:calc(100dvh - 63px)!important;min-height:0!important}
  .app.phone-map .map-container{min-height:0!important;max-height:none!important;height:auto!important;flex:1 1 auto!important}
  .app.phone-map .zoom-control{
-  bottom:calc(var(--rr-phone-toggle-bottom) + var(--rr-phone-toggle-height) + 8px - var(--rr-gutter))!important
+  grid-template-columns:44px;
+  bottom:var(--rr-gutter)!important
  }
- .app.phone-map .mobile-site-footer,.app.phone-map ~ .mobile-site-footer{display:none}
+ .app.phone-map .zoom-control button{width:44px;height:44px}
+ .mobile-site-footer{
+  padding-bottom:calc(var(--rr-phone-toggle-bottom) + var(--rr-phone-toggle-height) + 12px)
+ }
+ .app.phone-map .mobile-site-footer{display:none}
 }
 
 /* Details panel title stays on one line beside its actions. */
