@@ -3204,7 +3204,10 @@ const rrJourneyTrainLabels=new Map(rrJourneyTrainItems.map(item=>[item.dataset.t
 function rrSyncJourneyOptions(){
  const options=rrReadJourneyOptions(),count=$('journeyOptionsCount');
  const changes=options.maxChanges,position=rrJourneyChangeLimits.indexOf(changes);
- $('journeyChangeValue').textContent=changes===Infinity?'Any':changes||'Direct only';
+ const value=$('journeyChangeValue');
+ if(changes===0)value.dataset.rrFr='Direct';
+ else delete value.dataset.rrFr;
+ value.textContent=changes===Infinity?'Any':changes||'Direct only';
  rrChangeStepButtons.forEach(button=>{
   const next=position+Number(button.dataset.changeStep);
   button.setAttribute('aria-disabled',String(rrJourneyChangeLimits[next]===undefined));
@@ -3877,10 +3880,10 @@ const rrFrenchExact=Object.freeze({
  'No journeys match your search.':'Aucun trajet ne correspond à votre recherche.',
  'Travel options':'Options de voyage','Changes':'Correspondances','Minimum change time':'Temps de correspondance minimum',
  'Maximum changes':'Maximum de correspondances','Fewer changes':'Moins de correspondances','More changes':'Plus de correspondances',
- 'Station minimum':'Minimum de la gare','Train types':'Types de trains','All trains':'Tous les trains',
+ 'Station minimum':'Selon la gare','Train types':'Types de trains','All trains':'Tous les trains',
  'Station minimum still applies':'Le minimum de la gare s’applique toujours',
  'Up to 2 changes':'Jusqu’à 2 correspondances','Up to 1 change':'Jusqu’à 1 correspondance',
- 'Mainline only':'Magistrale uniquement','Regio & Local only':'Régio et Banlieue uniquement',
+ 'Mainline only':'Magistrale uniquement','Regio & Local only':'Régional et Banlieue uniquement',
  'Any':'Sans limite','Remove change limit':'Supprimer la limite de correspondances',
  'Allow 1 change':'Autoriser 1 correspondance','Allow 2 changes':'Autoriser 2 correspondances',
  'Show all train types':'Afficher tous les types de trains','Use station minimum':'Utiliser le minimum de la gare',
