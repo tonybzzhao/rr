@@ -1491,7 +1491,7 @@ function drawRoute(){
  }
  routeWorld.append(gradients,...back,...coloured,...cores);
 }
-function screen(x,y){const sc=fit*zoom;return{x:x*sc+offX,y:y*sc+offY}}
+function rrProjectScreenPoint(x,y){const sc=fit*zoom;return{x:x*sc+offX,y:y*sc+offY}}
 function resize(deferLabels=false){const w=container.clientWidth,h=container.clientHeight;if(w&&h&&w===W&&h===H)return;   // same size: the map is already drawn for it
  /* A new map size (the details panel opening or closing narrows the map, often after a station / route was focused) keeps the
     view: the same world point stays at the centre at the same scale. zoom and pan are relative to fit and the old size, so
@@ -1758,7 +1758,7 @@ function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
  const boundaryGrid = rrScreenGrid();
  for (const path of GRAPH.railRegionBoundaries) {
   for (let i = 1; i < path.length; i++) {
-   const a = screen(...path[i - 1]), b = screen(...path[i]);
+   const a = rrProjectScreenPoint(...path[i - 1]), b = rrProjectScreenPoint(...path[i]);
    boundaryGrid.add(a.x, a.y, b.x, b.y, [a.x, a.y, b.x, b.y]);
   }
  }
@@ -1796,7 +1796,7 @@ function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
   const halfWidths = names.map(name => Math.ceil(ctx.measureText(name).width+4)/2);
   const nearby = [];
   for (const [x,y,nx,ny] of anchors) {
-   const center = screen(x,y);
+   const center = rrProjectScreenPoint(x,y);
    if (center.x < 16 || center.y < 16 || center.x > W-16 || center.y > H-16) continue;
    nearby.push({center,nx,ny,priority:(center.x-W/2)**2+(center.y-H/2)**2});
   }
@@ -1888,7 +1888,7 @@ function drawMap(){
   const tripRole=rrTrip?(rrTrip.calls.has(s.name)||s.name===currentStation?'call':rrTrip.through.has(s.name)?'through':RR_MAP_LABELS.has(s.name)?'hub':null):null;
   if(rrTrip&&(!tripRole||tripRole==='through'))continue;   // a selected trip hides unrelated stations and those it only passes through                       // a selected trip hides stations it has nothing to do with
   const platform=callPoints.get(s.name);
-  const [px_,py_]=(platform==null?s.gisPoint:P[platform])??P[s.point]??[s.x,s.y],{x,y}=screen(px_,py_);   // the exact point the line passes through (s.x, s.y are rounded: markers sat up to 3 px beside their line)
+  const [px_,py_]=(platform==null?s.gisPoint:P[platform])??P[s.point]??[s.x,s.y],{x,y}=rrProjectScreenPoint(px_,py_);   // the exact point the line passes through (s.x, s.y are rounded: markers sat up to 3 px beside their line)
   if(x< -18||y< -18||x>W+18||y>H+18)continue;
   const focus=viewMode==='journeys'?'all':localNet?'local':serviceFilter,pinned=pin;
   if(!pinned&&focus!=='all'&&!s.sys.includes({mainline:'M',regio:'R',local:'L'}[focus])&&!RR_MAP_LABELS.has(s.name))continue;   // the filter shows its own system's stations

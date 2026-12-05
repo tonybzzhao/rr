@@ -29,7 +29,7 @@
 
 <link rel="stylesheet" href="css/app.css?v=ff75701a"><link rel="stylesheet" href="css/shapes.css?v=80616177">
 <link rel="preload" as="script" href="js/trains.js?v=cb4d1374" data-rr-startup>
-<link rel="preload" as="script" href="js/app.js?v=822dce8d" data-rr-startup>
+<link rel="preload" as="script" href="js/app.js?v=aa2fba21" data-rr-startup>
 <meta name="rr-preview" content="full-site, unpublished concept">
 </head>
 <body>
@@ -327,11 +327,12 @@
           <li><strong id="journeyFromName"></strong></li>
           <li><strong id="journeyToName"></strong></li>
         </ol><div id="journeyCount" class="journey-count"></div><div class="journey-applied-options" id="journeyAppliedOptions" hidden></div></div>
-      <div id="rrStartup" class="rr-card rr-startup">
-        <p id="rrStartupMessage" role="status">Loading timetable…</p>
+      <div id="rrStartup" class="rr-card rr-startup" hidden>
+        <p id="rrStartupMessage" role="status"></p>
+        <p id="rrStartupDetails" hidden></p>
         <button type="button" id="rrStartupReload" hidden>Reload</button>
-        <noscript><style>#rrStartupMessage{display:none}</style><p>Enable JavaScript to use RR Info.</p></noscript>
       </div>
+      <noscript><div class="rr-card">Enable JavaScript to use RR Info.</div></noscript>
       <div class="board" id="board"></div>
     </div>
   </aside>
@@ -412,8 +413,18 @@
   const status = document.getElementById('rrStartup');
   const message = document.getElementById('rrStartupMessage');
   const reload = document.getElementById('rrStartupReload');
+  const details = document.getElementById('rrStartupDetails');
+  let scriptError = '';
+  let loading = 'timetable';
   reload.onclick = () => location.reload();
 
+  function recordError(event){
+    if (event.message && (!event.filename || /\/js\/(app|trains)\.js(?:\?|$)/.test(event.filename))){
+      const position = event.lineno ? ' (line ' + event.lineno + ')' : '';
+      scriptError = event.message + position;
+    }
+  }
+  window.addEventListener('error', recordError);
   function load(url){
     return new Promise((resolve,reject)=>{
       const script = document.createElement('script');
@@ -435,21 +446,26 @@
 
   const slow = setTimeout(()=>{
     message.textContent = 'Still loading the timetable…';
-    reload.hidden = false;
-  }, 8000);
+    status.hidden = false;
+  }, 3000);
   try {
     const files = document.querySelectorAll('link[data-rr-startup]');
     await loadWithRetry(files[0].href);
     if (typeof TRAINS === 'undefined') throw new Error('Timetable data did not initialize');
+    loading = 'app';
     await loadWithRetry(files[1].href);
     if (document.getElementById('app').dataset.rrReady !== 'true') throw new Error('RR Info did not initialize');
     status.hidden = true;
   } catch (error) {
     console.error(error);
     message.textContent = 'RR Info couldn’t load.';
+    details.textContent = scriptError || (loading === 'app' ? 'The site could not start.' : 'The timetable could not load.');
+    details.hidden = false;
     reload.hidden = false;
+    status.hidden = false;
   } finally {
     clearTimeout(slow);
+    window.removeEventListener('error', recordError);
   }
 })();
 </script>
