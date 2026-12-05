@@ -3491,10 +3491,34 @@ setInterval(()=>{
  if(viewMode!=='journeys'){const top=board.scrollTop;drawBoard();board.scrollTop=top}
  if(TRAINS.map(t=>t.status).join('|')!==before)rrRefreshOpenDetails();
 },60000);
-$('trace').onclick=()=>searchJourneys();
+const rrJourneySearchButton=$('trace');
+let rrJourneySearchFrame=0;
+function rrFinishJourneySearch(){
+ cancelAnimationFrame(rrJourneySearchFrame);
+ rrJourneySearchFrame=0;
+ rrJourneySearchButton.removeAttribute('aria-busy');
+ rrJourneySearchButton.removeAttribute('aria-disabled');
+ $('journeySearchStatus').textContent='';
+}
+rrJourneySearchButton.onclick=()=>{
+ if(rrJourneySearchButton.getAttribute('aria-busy')==='true')return;
+ rrJourneySearchButton.setAttribute('aria-busy','true');
+ rrJourneySearchButton.setAttribute('aria-disabled','true');
+ $('journeySearchStatus').textContent='Searching…';
+ const run=()=>{
+  try{if(viewMode==='journeys')searchJourneys()}
+  finally{rrFinishJourneySearch()}
+ };
+ // Paint the composited spinner before the synchronous timetable search starts.
+ if(document.hidden)run();
+ else rrJourneySearchFrame=requestAnimationFrame(()=>{
+  rrJourneySearchFrame=requestAnimationFrame(run);
+ });
+};
 // Reset: an empty planner in its default state (From / To cleared, Depart after, now, no filters), still on Journeys
 // (user 2026-11-21: it used to go back to the Stations tab)
 $('clear').onclick=()=>{
+ rrFinishJourneySearch();
  appliedJourneyQuery=null;journeyResults=[];journeyEditing=false;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;
  for(const id of ['from','to']){rrSelectValue($(id),'');pickerViews.get(id)?.sync()}
  rrSetJourneyStopovers();$('journeyWhenNow').click();rrSetJourneyOptions();$('journeyOptions').open=false;
@@ -3675,7 +3699,7 @@ const rrFrenchExact=Object.freeze({
  'Available journeys':'Trajets disponibles','Choose another station':'Choisir une autre gare','Station information':'Informations sur la gare',
  'Train details':'Détails du train','Network details':'Détails du réseau','Crowding':'Affluence','Not busy':'Peu fréquenté','Busy':'Fréquenté','Very busy':'Très fréquenté','Ring line':'Ligne circulaire','Outer circle: down the list':'Circulaire extérieure : vers le bas','Inner circle: up the list':'Circulaire intérieure : vers le haut','only':'uniquement','Lines':'Lignes','lines':'lignes','stations':'gares','interchanges':'correspondances','more interchanges':'autres correspondances','Change for Mainline and Regio':'Correspondances Magistrale et Régional','Service hours':'Horaires de service','First train':'Premier train','Last train':'Dernier train','Journey details':'Détails du trajet',
  'Train information':'Informations sur le train','View route':'Itinéraire',
- 'Find trains':'Rechercher','Reset':'Effacer','Edit':'Modifier','Edit search':'Modifier la recherche','From':'Départ','To':'Arrivée',
+ 'Find trains':'Rechercher','Searching…':'Recherche…','Reset':'Effacer','Edit':'Modifier','Edit search':'Modifier la recherche','From':'Départ','To':'Arrivée',
  'Direct only':'Trajets directs uniquement','High-speed only':'Grande vitesse uniquement',
  'Time':'Heure','Train':'Train','Destination':'Destination','To / Via':'Vers / Via','From / Via':'De / Via','Outer circle':'Circulaire extérieure','Continues round the outer circle':'Continue sur la boucle extérieure','Continues round the inner circle':'Continue sur la boucle intérieure','Inner circle':'Circulaire intérieure','Outer circle: clockwise':'Circulaire extérieure : sens horaire','Inner circle: anticlockwise':'Circulaire intérieure : sens antihoraire',
  'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts précédents','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
