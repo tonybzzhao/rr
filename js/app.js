@@ -3124,14 +3124,12 @@ document.addEventListener('pointerdown',event=>{
 $('journeyOptions').addEventListener('toggle',()=>{
  if(!$('journeyOptions').open)rrSetJourneyTrainMenu(false);
 });
-function rrJourneyOptionChip(label,click,removable=false){
+function rrJourneyOptionChip(label,click){
  const button=document.createElement('button');
  button.type='button';button.className='journey-option-chip';
  const text=document.createElement('span');text.textContent=label;button.append(text);
- if(removable){
-  button.setAttribute('aria-label',`Remove ${label}`);
-  const close=document.createElement('span');close.textContent='×';close.setAttribute('aria-hidden','true');button.append(close);
- }
+ button.setAttribute('aria-label',`Remove ${label}`);
+ const close=document.createElement('span');close.textContent='×';close.setAttribute('aria-hidden','true');button.append(close);
  button.addEventListener('click',click);
  return button;
 }
@@ -3141,7 +3139,7 @@ function rrRenderAppliedOptions(options){
   rrJourneyOptionChip(label,()=>{
    refreshJourneyFilters({...options,[key]:rrJourneyOptions({maxChanges:Infinity})[key]});
    (row.querySelector('button')||$('journeyEdit')).focus({preventScroll:true});
-  },true)
+  })
  ):[]));
  row.hidden=!row.childElementCount;
 }
@@ -3218,9 +3216,9 @@ function renderJourneyResults(){
  {const w=query.when,off=rrJourneyDayOffset(rrJourneyDate(w.date));$('journeyCount').innerHTML=`<span>${list.length} ${list.length===1?'journey':'journeys'}</span><span class="jr-sep">·</span><span>${w.mode==='arrive'?'Arrive by':'Depart after'}</span> <span class="jr-time">${rrMinutesToInput(w.time)}</span><span class="jr-sep">·</span><span>${off===0?'Today':off===1?'Tomorrow':rrFmtDate(rrJourneyDate(w.date),false)}</span>`}
  if(from===to){board.innerHTML='<div class="empty">Choose two different stations.</div>';return}
  if(!list.length){
-  board.innerHTML='<div class="empty journey-no-results"><div>No journeys found between these stations in the current timetable.</div></div>';
+  board.innerHTML='<div class="empty journey-no-results"><div>No journeys match your search.</div></div>';
   const options=query.options,alternatives=[];
-  const widerLimits=['Allow 1 change','Allow 2 changes','Allow any number of changes'];
+  const widerLimits=['Allow 1 change','Allow 2 changes','Remove change limit'];
   for(const [index,maxChanges] of rrJourneyChangeLimits.slice(1).entries()){
    if(maxChanges>options.maxChanges)alternatives.push([widerLimits[index],{...options,maxChanges}]);
   }
@@ -3229,7 +3227,15 @@ function renderJourneyResults(){
   const available=alternatives.find(([,next])=>rrSearchJourneyResults({...query,options:next}).length);
   if(available){
    const [label,relaxed]=available;
-   board.firstElementChild.append(rrJourneyOptionChip(label,()=>refreshJourneyFilters(relaxed)));
+   const action=document.createElement('button');
+   action.type='button';action.className='journey-empty-action';
+   action.innerHTML='<span></span><svg class="rr-action-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#rr-ui-chevron-right"></use></svg>';
+   action.firstElementChild.textContent=label;
+   action.addEventListener('click',()=>{
+    refreshJourneyFilters(relaxed);
+    board.querySelector('.journey-row-open')?.focus({preventScroll:true});
+   });
+   board.firstElementChild.append(action);
   }
   return;
  }
@@ -3665,14 +3671,14 @@ const rrFrenchExact=Object.freeze({
  'Interactive RR Info railway map':'Carte ferroviaire interactive RR Info',
  'High-speed available':'Grande vitesse disponible','Mainline only':'Magistrale uniquement',
  'RR Mainline':'RR Magistrale','RR InterCity':'RR Intercités','RR Nightline':'RR Nocturne',
- 'No journeys found between these stations in the current timetable.':'Aucun trajet trouvé entre ces gares dans les horaires disponibles.',
+ 'No journeys match your search.':'Aucun trajet ne correspond à votre recherche.',
  'Travel options':'Options de voyage','Changes':'Correspondances','Minimum change time':'Temps de correspondance minimum',
  'Maximum changes':'Maximum de correspondances','Fewer changes':'Moins de correspondances','More changes':'Plus de correspondances',
  'Station minimum':'Minimum de la gare','Train types':'Types de trains','All trains':'Tous les trains',
  'Station minimum still applies':'Le minimum de la gare s’applique toujours',
  'Up to 2 changes':'Jusqu’à 2 correspondances','Up to 1 change':'Jusqu’à 1 correspondance',
  'Mainline only':'Magistrale uniquement','Regio & Local only':'Régio et Banlieue uniquement',
- 'Any':'Sans limite','Allow any number of changes':'Autoriser toutes les correspondances',
+ 'Any':'Sans limite','Remove change limit':'Supprimer la limite de correspondances',
  'Allow 1 change':'Autoriser 1 correspondance','Allow 2 changes':'Autoriser 2 correspondances',
  'Show all train types':'Afficher tous les types de trains','Use station minimum':'Utiliser le minimum de la gare',
  'Back to journey':'Retour au trajet','Back to':'Retour au train','Engineering works':'Travaux',
@@ -3705,9 +3711,9 @@ function rrFrenchText(source){
  let s=source.slice(leading.length,source.length-trailing.length);
  const minimum=/^At least (\d+) min to change$/.exec(s);
  if(minimum)return leading+`Au moins ${minimum[1]} min pour changer`+trailing;
+ if(Object.prototype.hasOwnProperty.call(rrFrenchExact,s))return leading+rrFrenchExact[s]+trailing;
  const remove=/^Remove (.+)$/.exec(s);
  if(remove)return leading+'Retirer '+rrFrenchText(remove[1])+trailing;
- if(Object.prototype.hasOwnProperty.call(rrFrenchExact,s))return leading+rrFrenchExact[s]+trailing;
  if(RR_CONN_FR.has(s))return leading+RR_CONN_FR.get(s)+trailing;   // a connection's own French name (airport, metro: GIS name_fr)
  s=s.replace(/([^·:()]+?) \(any station\)/g,(m,c)=>{const k=c.trim()+' (any station)';return (c.match(/^\s*/)[0])+(RR_CITIES.has(k)?rrCityFr(k):c.trim()+' (toutes gares)')});
  if(RR_ALERT_FR.has(s))return leading+RR_ALERT_FR.get(s)+trailing;
