@@ -272,20 +272,20 @@ body,.app{background:var(--rr-canvas)}
 .journey-planner-slot{margin:0 0 12px;display:block!important}
 .journey-planner-slot .map-tools,.app.detail-open .journey-planner-slot .map-tools{
  --journey-station-label:36px;
- --journey-station-action:36px;
+ --journey-station-action:40px;
  --journey-station-gap:8px;
  display:grid!important;
  grid-template-columns:var(--journey-station-label) minmax(0,1fr) var(--journey-station-action)!important;
  grid-template-areas:"flabel from swap" "tlabel to swap" ". add ."!important;
  grid-template-rows:auto!important;
  align-items:center;
- gap:var(--journey-station-gap)!important;
+ gap:0 var(--journey-station-gap)!important;
  width:100%!important;
  position:static!important;
 }
 .journey-planner-slot .map-tools:has(#journeyViaFields:not([hidden])),
 .app.detail-open .journey-planner-slot .map-tools:has(#journeyViaFields:not([hidden])){
- grid-template-areas:"flabel from swap" "via via via" "tlabel to ."!important;
+ grid-template-areas:"flabel from swap" "tlabel to swap" "via via via"!important;
 }
 .journey-planner-slot .map-tools>label[for="fromInput"]{grid-area:flabel}
 .journey-planner-slot .map-tools>label[for="toInput"]{grid-area:tlabel}
@@ -296,14 +296,24 @@ body,.app{background:var(--rr-canvas)}
 }
 .journey-planner-slot .map-tools>select{display:none!important}
 .journey-planner-slot .map-tools>label{display:block!important;font-size:12px;color:var(--muted-slate)}
-.journey-planner-slot .map-tools #swapStations{
- grid-area:swap!important;align-self:center!important;position:static!important;
- width:var(--journey-station-action)!important;
+.journey-planner-slot .map-tools>.search-picker:has(#fromInput) .picker-control{border-radius:10px 10px 0 0!important}
+.journey-planner-slot .map-tools>.search-picker:has(#toInput) .picker-control{border-radius:0 0 10px 10px!important}
+.journey-planner-slot .map-tools>.search-picker:has(#fromInput)::after{
+ content:"";position:absolute;inset-inline:10px;bottom:0;height:1px;background:var(--stroke-soft);pointer-events:none;
 }
-.journey-planner-slot .map-tools #swapStations .rr-swap-icon{display:inline-flex!important;transform:rotate(90deg)!important}
-.journey-planner-slot .map-tools #swapStations svg{transition:transform .2s ease}
-.journey-planner-slot .map-tools #journeyViaFields{grid-area:via}
-.journey-planner-slot .map-tools #journeyViaAdd{grid-area:add;justify-self:start}
+.side-controls .journey-planner-slot .map-tools #swapStations{
+ grid-area:swap!important;align-self:center!important;position:static!important;
+ width:var(--journey-station-action)!important;height:44px!important;
+ background:transparent!important;color:var(--ink-strong)!important;
+}
+.side-controls .journey-planner-slot .map-tools #swapStations:hover{background:var(--rr-canvas)!important}
+.journey-planner-slot .map-tools #swapStations:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
+.journey-planner-slot .map-tools #swapStations .rr-swap-icon{
+ display:inline-flex!important;width:18px!important;height:18px!important;flex:0 0 18px!important;transform:rotate(90deg)!important;
+}
+.journey-planner-slot .map-tools #swapStations .rr-swap-icon svg{width:18px!important;height:18px!important}
+.journey-planner-slot .map-tools #journeyViaFields{grid-area:via;margin-top:var(--journey-station-gap)}
+.journey-planner-slot .map-tools #journeyViaAdd{grid-area:add;justify-self:start;margin-top:4px}
 .app.journey-mode .service-filter{display:none!important}
 .journey-results-head{margin-top:14px;padding-top:12px;border-top:1px solid var(--hair)}
 .mobile-planner-slot:empty{display:none!important}
