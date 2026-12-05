@@ -809,14 +809,9 @@ body{font-size:14px}
 .journey-via-stopover{position:relative;display:flex;align-items:center;min-height:28px;margin-inline:6px 5px;padding-inline:4px;border-radius:7px;color:var(--muted-slate);font-size:12px;cursor:text}
 .journey-via-stopover::before{content:"";position:absolute;inset-block:2px;inset-inline-start:-6px;border-inline-start:1px solid var(--stroke-soft);pointer-events:none}
 .journey-via-stopover:focus-within{box-shadow:0 0 0 2px var(--ui)}
-.journey-via-stopover .rr-action-icon{width:15px;height:15px;flex:0 0 15px}
-.journey-via-stopover .journey-min-field{width:45px;justify-content:center;min-height:28px;padding-inline:3px 0;background:transparent}
-.journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end}
-.journey-via-stopover .journey-min-field input:placeholder-shown+.journey-stopover-unit{display:block}
-.journey-via-stopover .journey-stopover-none{display:none}
-.journey-via-stopover input:placeholder-shown:not(:focus){position:absolute;opacity:0;width:1px}
-.journey-via-stopover input:placeholder-shown:not(:focus)~.journey-stopover-unit{display:none}
-.journey-via-stopover input:placeholder-shown:not(:focus)~.journey-stopover-none{display:block}
+.journey-via-stopover .journey-min-field{width:45px;justify-content:center;min-height:28px;padding:0;background:transparent}
+.journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end;font-variant-numeric:tabular-nums}
+.journey-via-stopover .journey-min-field input:placeholder-shown{width:100%}
 .journey-departure-date{display:block;color:var(--ink-soft);font-size:11px;font-weight:500}
 .journey-via-error,.journey-applied-via{margin-block:8px 0;color:var(--ink-soft);font-size:12px;overflow-wrap:anywhere}
 .journey-options{margin-top:14px;border-top:1px solid var(--stroke-soft)}

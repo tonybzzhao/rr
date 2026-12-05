@@ -3722,7 +3722,7 @@ const rrFrenchExact=Object.freeze({
  'Current station':'Gare sélectionnée','From station':'Gare de départ',
  'To station':'Gare d’arrivée','Via station':'Gare de passage','Add stopover':'Ajouter un arrêt',
  'Remove stopover':'Retirer l’arrêt','Via':'Via','Minimum stopover':'Durée minimale de l’arrêt',
- 'Minimum stopover in minutes (optional)':'Durée minimale de l’arrêt en minutes (facultatif)','None':'Aucun',
+ 'Minimum stopover in minutes (optional)':'Durée minimale de l’arrêt en minutes (facultatif)',
  'Stopover':'Arrêt prolongé','Stopover at':'Arrêt prolongé à',
  'Choose a via station or remove it.':'Choisissez une gare de passage ou retirez ce champ.',
  'Choose a different station for each stop.':'Choisissez une gare différente pour chaque arrêt.',
