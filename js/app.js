@@ -3312,19 +3312,50 @@ function rrJourneyDepartureDate(j){
  return appliedJourneyQuery.when.mode==='arrive'&&day<0
   ?'<span class="journey-departure-date">'+rrFmtDate(rrJourneyRelativeDate(day),false)+'</span>':'';
 }
-function rrJourneyTransferSummary(journey){
- const places=[];
+function rrJourneyConnectionList(journey){
+ const list=document.createElement('ol');
+ list.className='journey-via';list.setAttribute('role','list');list.hidden=true;
+ const add=(label,station,minutes)=>{
+  const item=document.createElement('li'),place=document.createElement('span');
+  place.textContent=label+' '+station;
+  if(label==='Walk to')place.dataset.rrFr='Marcher jusqu’à '+station;
+  item.append(place);
+  if(minutes!==undefined){
+   const time=document.createElement('span');
+   time.className='journey-transfer-duration';time.textContent=minutes+' min';
+   item.append(time);
+  }
+  list.append(item);
+ };
  for(let i=0;i<=journey.legs.length;i++){
   const walk=journey.walks?.find(part=>part.before===i);
-  const station=walk?.to??(i>0&&i<journey.legs.length?journey.legs[i-1].to:null);
-  if(station&&places.at(-1)!==station)places.push(station);
+  const stop=journey.stopovers.find(stop=>stop.index===i-1&&stop.minutes);
+  if(stop)add('Stopover at',stop.station,stop.minutes);
+  else if(walk)add('Walk to',walk.to,walk.minutes);
+  else if(i>0&&i<journey.legs.length){
+   const previous=journey.legs[i-1];
+   add('Change at',previous.to,journey.legs[i].dep-previous.arr);
+  }
+  for(const via of journey.stopovers){
+   if(via.index===i&&!via.minutes)add('Via',via.station);
+  }
  }
- if(!places.length)return null;
- const row=document.createElement('div');
- row.className='journey-via';
- row.textContent=places.join(' · ');
- row.title=row.textContent;
- return row;
+ return list.childElementCount?list:null;
+}
+function rrJourneyConnectionToggle(card,list,id){
+ const current=card.querySelector('.change'),button=document.createElement('button');
+ list.id=id;
+ button.type='button';button.className='change journey-change-toggle';
+ button.innerHTML='<span class="jt-chevron" aria-hidden="true"></span>';
+ button.prepend(...current.childNodes);
+ button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',id);
+ button.addEventListener('click',()=>{
+  const open=list.hidden;
+  list.hidden=!open;
+  button.setAttribute('aria-expanded',String(open));
+ });
+ current.replaceWith(button);
+ card.append(list);
 }
 function rrRenderJourneyPair(from,to,stopovers=[]){
  const start=$('journeyFromName'),finish=$('journeyToName');
@@ -3396,7 +3427,7 @@ function renderJourneyResults(){
  const fromCity=RR_CITIES.has(from),toCity=RR_CITIES.has(to);   // a whole-city search: each result names its departure and arrival stations under the times (user 2026-11-22, option B)
  const shown=list.slice(0,journeyShown);
  let previousDay=null;
- for(const j of shown){
+ for(const [index,j] of shown.entries()){
   const day=rrJourneyBase(j);
   if(!arriveBy&&day!==previousDay&&(previousDay!==null||day!==0||rrJourneyDayOffset(rrJourneyDate(query.when.date))>0)){
    board.append(rrJourneyDayDivider(day));
@@ -3408,8 +3439,8 @@ function renderJourneyResults(){
   const jb=rrJourneyBase(j),[depMarkup,arrMarkup]=rrJourneyTimeEnds(j,jb),[origin,destination]=rrJourneyEndpoints(j);
   // the open button covers the card (::after); the train badges are buttons of their own above it (a button holds no button)
   el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span><span class="journey-line">${rrJourneyChangeMarks(j.change)}</span><span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="duration">${fmtDuration(j.arr-j.dep)}</span><span class="change">${rrJourneySummary(j)}</span></div>`;
-  const transfers=rrJourneyTransferSummary(j);
-  if(transfers)el.append(transfers);
+  const transfers=rrJourneyConnectionList(j);
+  if(transfers)rrJourneyConnectionToggle(el,transfers,'journey-connections-'+index);
   el.querySelector('.journey-row-open').addEventListener('click',()=>selectedJourney?.key===j.key?clear():chooseJourney(j));rrWireTrainLinks(el,j);board.append(el);
  }
  if(journeyShown<list.length){const more=document.createElement('button');more.type='button';more.className='journey-more';more.textContent=arriveBy?'Show earlier journeys':'Show more journeys';more.addEventListener('click',()=>{journeyShown+=12;renderJourneyResults()});board.append(more)}
