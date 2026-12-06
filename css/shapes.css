@@ -1083,7 +1083,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .station-hero .station-hours{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:var(--fs-small);font-weight:var(--fw-regular);color:var(--muted-slate)}
 .station-hero .station-hours .rr-action-icon{width:16px;height:16px;flex:none;fill:currentColor}
 /* First and last trains, grouped by boarding station and destination. */
-.rr-firstlast{width:100%;border-collapse:collapse;font-size:var(--fs-body)}
+.rr-firstlast{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-body)}
 .rr-firstlast thead th,.rr-firstlast .fl-origin th{
  font-size:var(--fs-caption);font-weight:var(--fw-regular);color:var(--muted-slate);text-align:left;
 }
@@ -1092,15 +1092,14 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
  text-align:right;width:56px;font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 .rr-firstlast .fl-origin th{padding:10px 0 2px;border-top:1px solid var(--stroke-soft)}
+.rr-firstlast tbody:first-of-type .fl-origin th{border-top:0}
 .rr-firstlast tbody+tbody .fl-origin th{padding-top:12px}
 .rr-firstlast .route-firstlast th,.rr-firstlast td{
- padding:7px 0;vertical-align:top;
+ padding:6px 0;vertical-align:middle;
  font-weight:var(--fw-bold);color:var(--ink-strong);line-height:20px;
 }
 .rr-firstlast .route-firstlast th{text-align:left;padding-inline-end:8px;hyphens:auto;overflow-wrap:break-word}
-.rr-firstlast .fl-origin+.route-firstlast>*{padding-top:3px}
-.rr-firstlast .fl-variant>*{padding-top:0!important}
-.rr-firstlast-destination{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
+.rr-firstlast-destination{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
 .rr-firstlast-destination>span:first-child{min-width:0}
 .rr-firstlast-destination .rr-fast-tag{margin-inline-start:0;white-space:nowrap}
 /* The neutral network gains detail as the map zooms. Explicit network filters keep their own colored paths. */
