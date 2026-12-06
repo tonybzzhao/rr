@@ -984,6 +984,135 @@ function rrServicesCard(svc,station){
 // taxis, ferries, airport, cruise terminal - not RR services, so a card of its own after Services (FR "Correspondances")
 function rrOnwardCard(station){const c=S.get(station)?.conn;if(!c?.length)return '';
  return `<section class="rr-card station-onward"><h3 class="rr-card-title">Onward travel</h3><div class="station-services">${c.map(x=>rrConnRow(x,station)).join('')}</div></section>`}
+// Give each station one position and each consecutive pair one connection.
+// A station shared by several runs belongs to the longest run that reaches it.
+function rrLocalRouteLayout(runs, stations){
+ const [main,...branches]=[...runs].sort((a,b)=>b.length-a.length);
+ const mainStops=new Set(main);
+ const overlap=new Map(branches.map(run=>[run,run.filter(name=>mainStops.has(name)).length]));
+ // Keep branches that rejoin the main run sooner next to it.
+ branches.sort((a,b)=>overlap.get(b)-overlap.get(a));
+ const orderedRuns=[main,...branches];
+ const outgoing=new Map(stations.map(name=>[name,new Set()]));
+ const incoming=new Map(stations.map(name=>[name,0]));
+ const rank=new Map(stations.map(name=>[name,0]));
+ for(const run of orderedRuns){
+  for(let i=1;i<run.length;i++){
+   const next=outgoing.get(run[i-1]);
+   if(next.has(run[i]))continue;
+   next.add(run[i]);
+   incoming.set(run[i],incoming.get(run[i])+1);
+  }
+ }
+ // Order a narrow diagram by branch, while keeping every join below its approaches.
+ const preferred=new Map(stations.map((name,i)=>[name,i]));
+ const ready=stations.filter(name=>!incoming.get(name));
+ const order=[];
+ while(ready.length){
+  ready.sort((a,b)=>preferred.get(a)-preferred.get(b));
+  const name=ready.shift();
+  order.push(name);
+  for(const next of outgoing.get(name)){
+   rank.set(next,Math.max(rank.get(next),rank.get(name)+1));
+   incoming.set(next,incoming.get(next)-1);
+   if(incoming.get(next)===0)ready.push(next);
+  }
+ }
+ if(order.length!==stations.length)return null;
+ const row=new Map(order.map((name,i)=>[name,i]));
+ const columns=new Map();
+ const occupied=[];
+ const remaining=new Map([...outgoing].map(([name,next])=>[name,new Set(next)]));
+ const connections=[];
+ for(const run of orderedRuns){
+  for(let start=0;start<run.length-1;){
+   if(!remaining.get(run[start]).has(run[start+1])){
+    start++;
+    continue;
+   }
+   let end=start+1;
+   while(end<run.length-1&&!columns.has(run[end])&&remaining.get(run[end]).has(run[end+1]))end++;
+   const prefix=run.slice(start,end);
+   if(start===0&&!columns.has(run[start])&&columns.has(run[end])&&prefix.every(name=>outgoing.get(name).size===1)){
+    // Line up the approach to a join without a long gap above the connecting stop.
+    const join=rank.get(run[end]);
+    prefix.forEach((name,i)=>rank.set(name,join-prefix.length+i));
+   }
+   const span=[row.get(run[start]),row.get(run[end]),rank.get(run[start]),rank.get(run[end])];
+   // A column can be used again below a completed branch, in either layout.
+   const overlaps=([a,b,c,d])=>(a<=span[1]&&b>=span[0])||(c<=span[3]&&d>=span[2]);
+   let column=occupied.findIndex(spans=>!spans.some(overlaps));
+   if(column===-1)column=occupied.push([])-1;
+   occupied[column].push(span);
+   for(let i=start;i<=end;i++){
+    const name=run[i];
+    if(!columns.has(name))columns.set(name,column);
+    if(i===end)break;
+    const next=run[i+1];
+    connections.push({from:name,to:next,column});
+    remaining.get(name).delete(next);
+   }
+   start=end;
+  }
+ }
+ const usedInRow=new Map(order.map(name=>[rank.get(name),new Set()]));
+ for(const name of order)usedInRow.get(rank.get(name)).add(columns.get(name));
+ for(const connection of connections){
+  for(let i=rank.get(connection.from)+1;i<rank.get(connection.to);i++)usedInRow.get(i)?.add(connection.column);
+ }
+ const spans=new Map(order.map(name=>{
+  const column=columns.get(name);
+  const next=[...usedInRow.get(rank.get(name))].filter(value=>value>column);
+  return [name,Math.min(occupied.length,...next)-column];
+ }));
+ return {order,rank,columns,spans,connections,columnCount:occupied.length};
+}
+
+const rrLocalRouteObserver=new ResizeObserver(entries=>{
+ for(const {target} of entries){
+  if(target.isConnected)rrDrawLocalRoute(target);
+  else rrLocalRouteObserver.unobserve(target);
+ }
+});
+function rrLocalRouteMarkup(layout, from){
+ const {order,rank,columns,spans,columnCount}=layout;
+ const rows=order.map((name,i)=>`<div class="local-route-stop${name===from?' is-here':''}" style="--branch-column:${columns.get(name)};--wide-row:${rank.get(name)+1};--wide-span:${spans.get(name)};--stack-row:${i+1}"><span class="local-route-mark" aria-hidden="true"></span><button type="button" class="route-stn" data-station="${name}">${rrWrapStationName(name)}</button></div>`).join('');
+ return `<div class="local-route-diagram" data-columns="${columnCount}" style="--branch-columns:${columnCount}"><svg class="local-route-rail" aria-hidden="true" focusable="false"></svg>${rows}</div>`;
+}
+function rrDrawLocalRoute(chart){
+ if(!chart.clientWidth)return;
+ const css=getComputedStyle(chart);
+ const wide=css.getPropertyValue('--branch-layout').trim()==='columns';
+ const {left,top,width}=chart.getBoundingClientRect();
+ const {columns,connections,columnCount}=chart.routeLayout;
+ const inset=parseFloat(css.getPropertyValue('--branch-inset'));
+ const step=parseFloat(css.getPropertyValue('--branch-step'));
+ const columnX=column=>inset+column*(wide?width/columnCount:step);
+ const stops=new Map([...chart.querySelectorAll('.local-route-stop')].map(stop=>{
+  const name=stop.querySelector('.route-stn').dataset.station;
+  const box=stop.getBoundingClientRect();
+  const marker=stop.firstElementChild.getBoundingClientRect();
+  return [name,{x:marker.left+marker.width/2-left,y:marker.top+marker.height/2-top,
+                top:box.top-top,bottom:box.bottom-top,column:columns.get(name)}];
+ }));
+ const path=[];
+ for(const {from,to,column} of connections){
+  const a=stops.get(from),b=stops.get(to),x=columnX(column);
+  path.push(`M${a.x},${a.y}`);
+  // Put the bends between rows so rails never run behind a station name.
+  if(a.column!==column){
+   const y=a.bottom+1;
+   path.push(`V${y} Q${a.x},${y+2} ${a.x+Math.sign(x-a.x)*3},${y+2} H${x-Math.sign(x-a.x)*3} Q${x},${y+2} ${x},${y+4}`);
+  }
+  if(b.column!==column){
+   const y=b.top-1;
+   path.push(`V${y-4} Q${x},${y-2} ${x+Math.sign(b.x-x)*3},${y-2} H${b.x-Math.sign(b.x-x)*3} Q${b.x},${y-2} ${b.x},${y}`);
+  }
+  path.push(`V${b.y}`);
+ }
+ chart.firstElementChild.replaceChildren(se('path',{d:path.join(' ')}));
+}
+
 /* Route details: one Regio or Local line on one network. Next departures from the station you came from (3 each way),
    and a line diagram of the whole route with one lane per stopping pattern (RS stops everywhere, RX only at its stops). */
 function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrFocusSystem=null;
@@ -1017,7 +1146,8 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
   deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${[...groups].map(([dest,list])=>`<div class="route-dir"><div class="rr-card-sub">Towards ${rrStnText(dest)}</div>${list.map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">${t.dest}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`;
  }
  const many=lanes.length>1;
- const rows=all.map((n,i)=>`<div class="route-row${n===from?' is-here':''}${many&&lanes.every(k=>stopsOf[k].has(n))?' all-stop':''}">${lanes.map(k=>{const [a,b]=span[k];return `<span class="route-lane lane-${k}${stopsOf[k].has(n)?' stops':''}${i<a||i>b?' off':''}${i===a?' first':''}${i===b?' last':''}"></span>`}).join('')}<button type="button" class="route-stn" data-station="${n}">${rrWrapStationName(n)}</button></div>`).join('');
+ const localLayout=branched&&many?rrLocalRouteLayout(Object.values(runs),all):null;
+ const rows=localLayout?'':all.map((n,i)=>`<div class="route-row${n===from?' is-here':''}${many&&lanes.every(k=>stopsOf[k].has(n))?' all-stop':''}">${lanes.map(k=>{const [a,b]=span[k];return `<span class="route-lane lane-${k}${stopsOf[k].has(n)?' stops':''}${i<a||i>b?' off':''}${i===a?' first':''}${i===b?' last':''}"></span>`}).join('')}<button type="button" class="route-stn" data-station="${n}">${rrWrapStationName(n)}</button></div>`).join('');
  // RX and RS (user's choice 2026-11-20): one line, as on most line maps - where RX (and RS) stop: a big ring and the name in bold;
  // where only RS stops: a small dot and a plain name; the key names the stopping patterns by badge, without the route number. Same marks as the map (ring = RX stop, small dot = RS only).
  const pattern=type==='Regio'&&many&&stopsOf.RX&&stopsOf.RS;
@@ -1038,9 +1168,15 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
   const rows=[...groups.values()].sort((a,b)=>a.t.dir-b.t.dir||a.t.dest.localeCompare(b.t.dest)||(a.t.fast?1:0)-(b.t.fast?1:0)).map(g=>{const [f,l]=rrFirstLast(g.deps);
    return `<tr class="route-firstlast"><td><span class="rr-firstlast-destination"><span>${g.t.dest}</span>${rrFastTag(g.t)}</span>${at?'':`<span class="fl-from">from ${g.st}</span>`}</td><td>${rrDailyTime(f)}</td><td>${rrDailyTime(l)}</td></tr>`}).join('');
   return `<section class="rr-card"><h3 class="rr-card-title">First and last trains${at?` from ${at}`:''}</h3><table class="rr-firstlast"><thead><tr><th>Towards</th><th data-rr-fr="Premier">First</th><th data-rr-fr="Dernier">Last</th></tr></thead><tbody>${rows}</tbody></table></section>`})();
- detail.innerHTML=`<div class="train-hero route-hero" data-route="${type}|${net}|${line}"><div class="route-badges">${(type==='Regio'?lanes:[lanes[0]]).map(k=>rrBadge(sample[k])).join('')}</div><div class="route-op">${rrSystemLink(type,net,sample[lanes[0]])}</div>${rrLineEnds(ends[0],ends[1],rrTrainCss(sample[lanes[0]]),true)}</div>${deps}${firstLast}<section class="rr-card" style="--route:${rrTrainCss(sample[lanes[0]])}"><h3 class="rr-card-title">Route</h3>${pattern?`${pKey}<div class="route-pattern" style="--route:${rrTrainCss(sample[lanes[0]])}">${pRows}</div>`:`${legend}<div class="route-diagram" style="--route:${rrTrainCss(sample[lanes[0]])};--lanes:${lanes.length}">${rows}</div>`}</section>`;
+ detail.innerHTML=`<div class="train-hero route-hero" data-route="${type}|${net}|${line}"><div class="route-badges">${(type==='Regio'?lanes:[lanes[0]]).map(k=>rrBadge(sample[k])).join('')}</div><div class="route-op">${rrSystemLink(type,net,sample[lanes[0]])}</div>${rrLineEnds(ends[0],ends[1],rrTrainCss(sample[lanes[0]]),true)}</div>${deps}${firstLast}<section class="rr-card" style="--route:${rrTrainCss(sample[lanes[0]])}"><h3 class="rr-card-title">Route</h3>${pattern?`${pKey}<div class="route-pattern" style="--route:${rrTrainCss(sample[lanes[0]])}">${pRows}</div>`:localLayout?rrLocalRouteMarkup(localLayout,from):`${legend}<div class="route-diagram" style="--route:${rrTrainCss(sample[lanes[0]])};--lanes:${lanes.length}">${rows}</div>`}</section>`;
  detail.querySelectorAll('.route-dep').forEach(b=>b.addEventListener('click',()=>{const row=upcoming(from).find(t=>t.id===b.dataset.train);if(row){setCurrentStation(from);chooseTrain(row)}}));
  detail.querySelectorAll('.route-stn').forEach(b=>b.addEventListener('click',()=>{setCurrentStation(b.dataset.station);fillStationInfo(b.dataset.station)}));
+ if(localLayout){
+  const chart=detail.querySelector('.local-route-diagram');
+  chart.routeLayout=localLayout;
+  rrLocalRouteObserver.disconnect();
+  rrLocalRouteObserver.observe(chart);
+ }
  // the map shows the whole line: every branch, in the line colour; RS-only stops get a small dot, RX stops a ring
  const full=lanes.map(dir1).sort((a,b)=>b.route.length-a.route.length)[0];
  selectedJourney=null;selectedLegPaths=[];selectedTrain=null;manualTrace=false;routeColor=rrMapColor(full);routeOutline=lanes.every(k=>rrOutline(dir1(k)));
