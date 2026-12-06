@@ -1252,8 +1252,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
  background:color-mix(in srgb,var(--surface) 55%,var(--rr-canvas));
  color:var(--ink-strong);font-size:23px;font-weight:400;font-variant-numeric:tabular-nums;line-height:1
 }
-.rr-header-clock-face{display:inline-flex;align-items:baseline;gap:4px}
+.rr-header-clock-face{display:inline-flex;align-items:baseline;gap:2px}
 .rr-header-seconds{color:var(--ink-soft);font-size:.72em}
+:root[data-theme="dark"] .rr-header-seconds{color:var(--muted)}
 .rr-header-seconds::before{content:attr(data-seconds)}
 @media(max-width:750px){
  .app .side-header{padding-right:calc(166px + var(--rr-gutter))}
