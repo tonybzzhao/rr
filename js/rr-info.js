@@ -2310,7 +2310,7 @@ function drawLocalColours(){
  const g=$('localColours');if(!g)return;
  const net=rrLocalSystemShown(),all=!net&&viewMode!=='journeys'&&serviceFilter==='local'&&zoom>=RR_LOCAL_COLOUR_ZOOM&&!selectedPath.length,only=all&&currentStation?new Set(rrFilterNets('Local')):null,onlyKey=only&&only.size?[...only].join('+'):'';
  app.classList.toggle('local-colours',!!(net||all));app.classList.toggle('local-system',!!net);
- const sc=fit*zoom,key=(net||(all?'*'+onlyKey:''))+'|'+sc;if(g.dataset.key===key)return;g.dataset.key=key;g.replaceChildren();
+ const sc=fit*zoom,key=(net||(all?'*'+onlyKey:''))+'|'+sc+'|'+document.documentElement.dataset.theme;if(g.dataset.key===key)return;g.dataset.key=key;g.replaceChildren();
  if(!net&&!all)return;
  // each line one continuous stroke (user 2026-11-20: "local colored line breaking"): a piece's lane offset used to be drawn as
  // its own short stroke, so pieces pulled apart at every bend. Now each colour's pieces are chained and the offset lines meet
@@ -2387,7 +2387,7 @@ function drawLocalColours(){
     d+='C'+f(p1[0]+t1[0])+' '+f(p1[1]+t1[1])+' '+f(p2[0]-t2[0])+' '+f(p2[1]-t2[1])+' '+f(p2[0])+' '+f(p2[1])}}
   byCol.set(c,d)}
  for(const [c,d] of byCol){
-  const path=se('path',{d,class:'local-colour',stroke:c});
+  const path=se('path',{d,class:'local-colour',stroke:rrVisibleServiceAccent(c)});
   path.style.strokeWidth=String(widths.get(c));
   g.append(path);
  }
