@@ -1248,6 +1248,17 @@ function rrReturnToJourney(ret){
  detail.querySelectorAll('.jt-calls-toggle').forEach((b,i)=>{if(ret.calls?.[i])b.click()});
  if(ret.scroll!=null)detail.scrollTop=ret.scroll;if(ret.boardScroll!=null)board.scrollTop=ret.boardScroll;
  rrSyncHash()}
+function rrPlatformConnectionCard(station){
+ const id=S.get(station)?.station_id;
+ const links=(GRAPH.platformConnections||[]).filter(link=>link.station===id);
+ if(!links.length)return '';
+ const rows=links.map(link=>{
+  const ends=link.fromPlatforms.join('–')+' ↔ '+link.toPlatforms.join('–');
+  const access=link.stepFree?'<span data-rr-fr="Sans marche">Step-free</span> · ':'';
+  return `<p><strong data-rr-fr="Quais ${ends}">Platforms ${ends}</strong><br>${access}${link.minutes} min · ${link.metres} m</p>`;
+ }).join('');
+ return `<section class="rr-card"><h3 class="rr-card-title" data-rr-fr="Correspondances entre quais">Platform transfers</h3>${rows}</section>`;
+}
 function fillStationInfo(name=currentStation, returnTrain=null, returnJourney=null){rrLocalSystem=null;rrFocusSystem=null;
  rrDetailsHeading('Station information','rr-ui-info');$('focusRoute').hidden=true;
  const facilities=stationFacilities(name);
@@ -1257,6 +1268,7 @@ function fillStationInfo(name=currentStation, returnTrain=null, returnJourney=nu
  const svc=rrStationServices(name),plats=new Set(TRAINS.map(t=>t.platforms?.[name]).filter(Boolean));
  detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['departures','Departures'],['arrivals','Arrivals'],['from','Journey from here'],['to','Journey to here']].map(([k,l])=>`<button type="button" class="station-action" data-action="${k}"><span>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div></div>
  ${rrServicesCard(svc,name)}
+ ${rrPlatformConnectionCard(name)}
  ${rrFootLink(name)?`<section class="rr-card"><h3 class="rr-card-title" data-rr-fr="Correspondance à pied">Walking connection</h3><p>${rrFootTitle(rrFootLink(name))} · ${rrFootLink(name).minutes} min · ${rrFootLink(name).meters} m</p></section>`:''}
  <section class="rr-card"><h3 class="rr-card-title">Facilities</h3>${help.length?`<h4 class="rr-card-sub">Help and services</h4><div class="station-picto-grid">${help.map(f=>rrFacilityTile(f,hours[f])).join('')}</div>`:''}<h4 class="rr-card-sub" data-rr-fr="Standard">Standard</h4><div class="station-picto-grid">${STATION_CORE.map(f=>rrFacilityTile(f,null,fault?.facility===f?fault:null)).join('')}</div>
  ${additional.length?`<h4 class="rr-card-sub" data-rr-fr="Supplémentaires">Additional</h4><div class="station-picto-grid">${additional.map(f=>rrFacilityTile(f,hours[f],fault?.facility===f?fault:null)).join('')}</div>`:''}</section>`;
