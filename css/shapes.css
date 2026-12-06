@@ -410,8 +410,6 @@ body,.app{background:var(--rr-canvas)}
 
 /* "Show more trains / journeys": a full-width card like the train rows, with a down chevron. */
 .board .journey-more{display:flex!important;align-items:center;justify-content:center;gap:8px;width:100%!important;height:46px;margin:6px 0 18px!important;padding:0 16px!important;border:0!important;border-radius:14px!important;background:var(--surface)!important;color:var(--ink-strong)!important;font-size:13px!important;font-weight:500!important;cursor:pointer;box-shadow:none!important}
-.board .journey-more::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
-.board .journey-more.journey-earlier::after{transform:translateY(2px) rotate(-135deg)}
 .board .journey-more:hover{background:var(--hover)!important}
 .board .journey-more:focus-visible{outline:2px solid var(--ui)!important;outline-offset:2px}
 

@@ -559,6 +559,15 @@ function rrSyncServiceChips(name){
  for(const c of chips)c.hidden=c.dataset.filter!=='all'&&!kinds.has(c.dataset.filter);
  const bar=document.querySelector('.service-filter');if(bar)bar.style.setProperty('--rr-chips',chips.filter(c=>!c.hidden).length);
  if(serviceFilter!=='all'&&!kinds.has(serviceFilter)){serviceFilter='all';app.dataset.sysFocus='all';for(const c of chips){const on=c.dataset.filter==='all';c.classList.toggle('active',on);c.setAttribute('aria-checked',String(on))}}}
+function rrAppendMoreResults(label,loadMore){
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='journey-more';
+ button.innerHTML='<span></span>'+RR_DISCLOSURE_CHEVRON;
+ button.firstElementChild.textContent=label;
+ button.addEventListener('click',loadMore);
+ board.append(button);
+}
 let rrBoardNewList=false;
 function drawBoard(){
  if(viewMode==='journeys'){renderJourneyResults();return}
@@ -599,11 +608,12 @@ function drawBoard(){
   row.addEventListener('click',()=>selectedTrain?.id===t.id?clear():chooseTrain(t));   // a second click deselects: map back to default
   board.append(row);
  }
- if(rrBoardShown<departures.length){
-  const more=document.createElement('button');more.type='button';more.className='journey-more';more.textContent='Show more trains';
-  more.addEventListener('click',()=>{const y=board.scrollTop;rrBoardShown+=RR_BOARD_PAGE;drawBoard();board.scrollTop=y});
-  board.append(more);
- }
+ if(rrBoardShown<departures.length)rrAppendMoreResults('Show more trains',()=>{
+  const y=board.scrollTop;
+  rrBoardShown+=RR_BOARD_PAGE;
+  drawBoard();
+  board.scrollTop=y;
+ });
  rrFitStatus(board);
  if(rrBoardNewList){rrBoardNewList=false;board.scrollTop=0}
 }
@@ -1086,7 +1096,7 @@ function fillStationInfo(name=currentStation, returnTrain=null, returnJourney=nu
  const tierHours=STATION_HOURS[rrStationTier(name)],hours0=rrCityCheckIn(name)?{...tierHours,'City check-in':tierHours['RR Services']}:tierHours,hours=rrFirstLounge(name)&&!hours0['First Class lounge']?{...hours0,'First Class lounge':RR_LOUNGE_MAJOR_HOURS}:hours0,help=STATION_HELP.filter(f=>hours[f]),fault=rrStationFault(name);rrFacStation=name;
  const backButton=returnTrain?`<button type="button" class="back-to-train" id="backToTrain" aria-label="Back to train ${rrTrainLabel(returnTrain.train)}"><span aria-hidden="true"><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-left"></use></svg></span><span>Back to</span>${rrBadge(returnTrain.train)}</button>`:returnJourney?rrBackToJourneyMarkup():'';
  const svc=rrStationServices(name),plats=new Set(TRAINS.map(t=>t.platforms?.[name]).filter(Boolean));
- detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['departures','Departures'],['arrivals','Arrivals'],['from','Journey from here'],['to','Journey to here']].map(([k,l])=>`<button type="button" class="station-action" data-action="${k}"><span>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-right"></use></svg></button>`).join('')}</div></div>
+ detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['departures','Departures'],['arrivals','Arrivals'],['from','Journey from here'],['to','Journey to here']].map(([k,l])=>`<button type="button" class="station-action" data-action="${k}"><span>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div></div>
  ${rrServicesCard(svc,name)}
  ${rrFootLink(name)?`<section class="rr-card"><h3 class="rr-card-title" data-rr-fr="Correspondance à pied">Walking connection</h3><p>${rrFootTitle(rrFootLink(name))} · ${rrFootLink(name).minutes} min · ${rrFootLink(name).meters} m</p></section>`:''}
  <section class="rr-card"><h3 class="rr-card-title">Facilities</h3>${help.length?`<h4 class="rr-card-sub">Help and services</h4><div class="station-picto-grid">${help.map(f=>rrFacilityTile(f,hours[f])).join('')}</div>`:''}<h4 class="rr-card-sub" data-rr-fr="Standard">Standard</h4><div class="station-picto-grid">${STATION_CORE.map(f=>rrFacilityTile(f,null,fault?.facility===f?fault:null)).join('')}</div>
@@ -2411,7 +2421,7 @@ function fillLocalSystem(net,from=currentStation,type='Local'){
  const lines=order.map(k=>{const ts=regio?[...letters.get(k)].sort((x,y)=>(x.pattern==='RS'?0:1)-(y.pattern==='RS'?0:1)):letters.get(k),branches=[...new Set(ts.map(t=>regio?t.pattern:t.line))];
   if(ts[0].ring){
    const badges=net==='Havenbolme'?['cw','ccw'].map(direction=>ts.find(t=>t.ring===direction)).filter(Boolean):[ts[0]];
-   return `<button type="button" class="system-line" data-line="${badges[0].line}" title="Route details"><span class="system-line-badges">${badges.map(t_=>rrBadge(t_)).join('')}</span><span class="system-line-ends ring-facts">Ring line</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-right"></use></svg></button>`;
+   return `<button type="button" class="system-line" data-line="${badges[0].line}" title="Route details"><span class="system-line-badges">${badges.map(t_=>rrBadge(t_)).join('')}</span><span class="system-line-ends ring-facts">Ring line</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`;
   }
   const runs=branches.map(b=>ts.filter(t=>(regio?t.pattern:t.line)===b&&t.dir===1).sort((x,y)=>y.route.length-x.route.length)[0]||ts.find(t=>t.line===b)).map(t=>t.route.map(r=>r[0]));
   // ends as on the route page: every branch faces the longest one's way; a branch ending part-way along another is not an end
@@ -2420,7 +2430,7 @@ function fillLocalSystem(net,from=currentStation,type='Local'){
   const a=side(r=>r[0]),z=side(r=>r.at(-1));
   if(regio){const pats=[...new Map(ts.map(t=>[t.pattern,t])).values()].sort((x,y)=>(x.pattern==='RX'?0:1)-(y.pattern==='RX'?0:1));
    return `<button type="button" class="system-line system-line-tile${String(ts[0].line).length>2?' system-line-wide':''}" data-line="${ts[0].line}" title="Route details" aria-label="Line ${ts[0].line}: ${pats.map(t=>t.pattern+' '+t.line).join(', ')}"><span class="system-line-badges">${pats.map(t_=>rrBadge(t_)).join('')}</span></button>`}   // a compact tile per line, RX and RS side by side (user 2026-11-22: "more compact way to present")
-  return `<button type="button" class="system-line" data-line="${ts[0].line}" title="Route details"><span class="system-line-badge">${rrBadge(ts[0])}</span>${rrLineEnds(a,z,rrTrainCss(ts[0]))}<svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-right"></use></svg></button>`}).join('');
+  return `<button type="button" class="system-line" data-line="${ts[0].line}" title="Route details"><span class="system-line-badge">${rrBadge(ts[0])}</span>${rrLineEnds(a,z,rrTrainCss(ts[0]))}<svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`}).join('');
  rrDetailsHeading('Network details','rr-ui-more');$('focusRoute').hidden=false;rrLocalSystem=regio?null:net;
  rrFocusSystem={type,net,names:stations,lines:regio?[...new Map(trains.filter(t=>t.dir===1).map(t=>[t.line+'|'+t.pattern,t])).values()].map(t=>[getTrainPath(t),rrMapColor(t)]):[]};
  detail.innerHTML=`<div class="train-hero system-hero" data-system="${net}" data-type="${type}"><div class="system-name">${rrServiceLabel(type,net)}</div></div>
@@ -3563,7 +3573,10 @@ function renderJourneyResults(){
   if(transfers)rrJourneyConnectionToggle(el,transfers,'journey-connections-'+index);
   el.querySelector('.journey-row-open').addEventListener('click',()=>selectedJourney?.key===j.key?clear():chooseJourney(j));rrWireTrainLinks(el,j);board.append(el);
  }
- if(journeyShown<list.length){const more=document.createElement('button');more.type='button';more.className='journey-more';more.textContent=arriveBy?'Show earlier journeys':'Show more journeys';more.addEventListener('click',()=>{journeyShown+=12;renderJourneyResults()});board.append(more)}
+ if(journeyShown<list.length)rrAppendMoreResults(arriveBy?'Show earlier journeys':'Show more journeys',()=>{
+  journeyShown+=12;
+  renderJourneyResults();
+ });
 }
 function searchJourneys(autoSelect=false){
  const from=$('from').value,to=$('to').value;
