@@ -1506,7 +1506,6 @@ function drawRoute(){
    // The boundary is recorded at the exact calling point, not the nearest
    // matching node elsewhere on a route that revisits the same tracks.
    routeWorld.append(
-    se('path',{d:makePath(selectedPath),class:'rail-under'}),
     se('path',{d:makePath(selectedPath.slice(0,boundary+1)),class:'route-line',stroke:RR_UI_CSS_COLOR('--passed')}),
     se('path',{d:makePath(selectedPath.slice(boundary)),class:'route-line',stroke:rrVisibleServiceAccent(routeColor)}),
     ...(routeOutline?[se('path',{d:makePath(selectedPath),class:'route-line-core'})]:[])
@@ -1518,18 +1517,16 @@ function drawRoute(){
  if(!selectedJourney||segments.length<2){
   const cores=[];
   for(const {path,color,outline} of segments){if(path.length<2)continue;
-   routeWorld.append(se('path',{d:makePath(path),class:'rail-under'}),
-    se('path',{d:makePath(path),class:'route-line',stroke:rrVisibleServiceAccent(color)}));
+   routeWorld.append(se('path',{d:makePath(path),class:'route-line',stroke:rrVisibleServiceAccent(color)}));
    if(outline??routeOutline)cores.push(se('path',{d:makePath(path),class:'route-line-core'}));}
-  routeWorld.append(...cores);   // after every casing, so branches of one hollow line join without seams
+  routeWorld.append(...cores);   // after every coloured stroke, so branches of one hollow line join without seams
   return;
  }
  rrJourneyEdges=rrJourneyEdgeIndex(segments);
- const sc=Math.max(1e-6,fit*zoom),back=[],coloured=[],cores=[],gradients=se('defs');
+ const sc=Math.max(1e-6,fit*zoom),coloured=[],cores=[],gradients=se('defs');
  let gradientIndex=0;
  for(const edge of rrJourneyEdges.values()){
   const a=P[edge.a],b=P[edge.b],d=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
-  back.push(se('path',{d,class:'rail-under'}));
   const n=edge.colors.length;
   if(edge.outline)cores.push(se('path',{d,class:'route-line-core'}));
   if(n===1){coloured.push(se('path',{d,class:'route-line',stroke:rrVisibleServiceAccent(edge.colors[0])}));continue;}
@@ -1552,7 +1549,7 @@ function drawRoute(){
   coloured.push(se('path',{d,class:'route-line',stroke:`url(#${id})`,
    'data-shared-colors':edge.colors.map(rrVisibleServiceAccent).join(',')}));
  }
- routeWorld.append(gradients,...back,...coloured,...cores);
+ routeWorld.append(gradients,...coloured,...cores);
 }
 function rrProjectScreenPoint(x,y){const sc=fit*zoom;return{x:x*sc+offX,y:y*sc+offY}}
 function resize(deferLabels=false){const w=container.clientWidth,h=container.clientHeight;if(w&&h&&w===W&&h===H)return;   // same size: the map is already drawn for it
