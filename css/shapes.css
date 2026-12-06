@@ -1083,7 +1083,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .station-hero .station-hours{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:var(--fs-small);font-weight:var(--fw-regular);color:var(--muted-slate)}
 .station-hero .station-hours .rr-action-icon{width:16px;height:16px;flex:none;fill:currentColor}
 /* first and last trains at your station: Towards | First | Last, one row per direction and pattern */
-.fl-at{margin:0 0 8px;font-size:var(--fs-small);color:var(--muted-slate)}
 .rr-firstlast{width:100%;border-collapse:collapse;font-size:var(--fs-body)}
 .rr-firstlast th{font-size:var(--fs-caption);font-weight:var(--fw-regular);color:var(--muted-slate);text-align:left;padding:0 0 6px}
 .rr-firstlast th:not(:first-child),.rr-firstlast td:not(:first-child){text-align:right;width:56px;font-variant-numeric:tabular-nums}

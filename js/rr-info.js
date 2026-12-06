@@ -1037,7 +1037,7 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
   if(!groups.size)return '';
   const rows=[...groups.values()].sort((a,b)=>a.t.dir-b.t.dir||a.t.dest.localeCompare(b.t.dest)||(a.t.fast?1:0)-(b.t.fast?1:0)).map(g=>{const [f,l]=rrFirstLast(g.deps);
    return `<tr class="route-firstlast"><td><span class="rr-firstlast-destination"><span>${g.t.dest}</span>${rrFastTag(g.t)}</span>${at?'':`<span class="fl-from">from ${g.st}</span>`}</td><td>${rrDailyTime(f)}</td><td>${rrDailyTime(l)}</td></tr>`}).join('');
-  return `<section class="rr-card"><h3 class="rr-card-title">First and last trains</h3>${at?`<p class="fl-at">From ${at}</p>`:''}<table class="rr-firstlast"><thead><tr><th>Towards</th><th data-rr-fr="Premier">First</th><th data-rr-fr="Dernier">Last</th></tr></thead><tbody>${rows}</tbody></table></section>`})();
+  return `<section class="rr-card"><h3 class="rr-card-title">First and last trains${at?` from ${at}`:''}</h3><table class="rr-firstlast"><thead><tr><th>Towards</th><th data-rr-fr="Premier">First</th><th data-rr-fr="Dernier">Last</th></tr></thead><tbody>${rows}</tbody></table></section>`})();
  detail.innerHTML=`<div class="train-hero route-hero" data-route="${type}|${net}|${line}"><div class="route-badges">${(type==='Regio'?lanes:[lanes[0]]).map(k=>rrBadge(sample[k])).join('')}</div><div class="route-op">${rrSystemLink(type,net,sample[lanes[0]])}</div>${rrLineEnds(ends[0],ends[1],rrTrainCss(sample[lanes[0]]),true)}</div>${deps}${firstLast}<section class="rr-card" style="--route:${rrTrainCss(sample[lanes[0]])}"><h3 class="rr-card-title">Route</h3>${pattern?`${pKey}<div class="route-pattern" style="--route:${rrTrainCss(sample[lanes[0]])}">${pRows}</div>`:`${legend}<div class="route-diagram" style="--route:${rrTrainCss(sample[lanes[0]])};--lanes:${lanes.length}">${rows}</div>`}</section>`;
  detail.querySelectorAll('.route-dep').forEach(b=>b.addEventListener('click',()=>{const row=upcoming(from).find(t=>t.id===b.dataset.train);if(row){setCurrentStation(from);chooseTrain(row)}}));
  detail.querySelectorAll('.route-stn').forEach(b=>b.addEventListener('click',()=>{setCurrentStation(b.dataset.station);fillStationInfo(b.dataset.station)}));
@@ -4092,6 +4092,7 @@ function rrFrenchText(source){
   .replace(/^Closed · opens (Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\S+)$/,(_,d,t)=>'Fermé · ouvre '+RR_DAYS_FR[RR_DAYS.findIndex(x=>x.startsWith(d))]+' à '+t)
   .replace(/^(\d+) earlier stops$/,'$1 arrêts précédents')
   .replace(/^Next departures from (.+)$/,'Prochains départs de $1').replace(/^Towards (.+)$/,'Direction $1')
+  .replace(/^First and last trains from (.+)$/,'Premiers et derniers trains au départ de $1')
   .replace(/^Coach (\d+)$/,'Voiture $1')
   .replace(/^Cancelled, was due (\d\d:\d\d(?: \+\d)?)$/,'Supprimé, prévu à $1')   /* next-day times carry ' +1' */
   .replace(/^(\d+), (.+)$/,(m,n,rest)=>Object.prototype.hasOwnProperty.call(rrFrenchExact,rest)?'Voiture '+n+', '+rrFrenchExact[rest]:m)   // a coach's label: '7, Dining'
