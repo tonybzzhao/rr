@@ -2080,35 +2080,47 @@ function rrRegionLabelOverlap(a,b,pad) {
 // Treat the surveyed platforms of one interchange as stops of the same station.
 const rrLinkedLocalStations=new Set((GRAPH.platformConnections||[]).map(link=>link.station));
 
-// On the overview, Yanling's single interchange symbol sits where A and F cross.
-const rrYanlingCrossing=(()=>{
- const station=S.get('Yanling');
- if(!station?.gisPoint||!rrLinkedLocalStations.has(station.station_id)||typeof RR_PATTERNS==='undefined')return null;
- const [x,y]=station.gisPoint,range=GRAPH.unitsPerKilometre??(1.93/.857);
- const nearby={x:x-range,y:y-range,w:2*range,h:2*range};
- const segments=line=>{
-  const pattern=RR_PATTERNS.find(p=>p.type==='Local'&&p.net==='Yenchia'&&p.line===line&&p.pat==='L'&&p.dir===1);
-  if(!pattern||!GRAPH.paths[pattern.mp])return [];
-  const points=rrMapPath(pattern.mp).map(point=>P[point]),pieces=[];
-  for(let i=1;i<points.length;i++){
-   const a=points[i-1],b=points[i];
-   if(lineRect(...a,...b,nearby))pieces.push([a,b]);
+// In the overview, a linked Local interchange sits on the crossing of its
+// surveyed tracks. A selected service still marks its own boarding point.
+const rrLocalPlatformCrossings=new Map();
+if(typeof RR_PATTERNS!=='undefined'&&rrLinkedLocalStations.size){
+ const linesByStation=new Map();
+ for(const pattern of RR_PATTERNS){
+  if(pattern.type!=='Local'||pattern.pat!=='L'||pattern.dir!==1||!GRAPH.paths[pattern.mp])continue;
+  for(const name of pattern.stops){
+   const station=S.get(name);
+   if(!station?.gisPoint||!rrLinkedLocalStations.has(station.station_id))continue;
+   if(!linesByStation.has(name))linesByStation.set(name,new Map());
+   linesByStation.get(name).set(pattern.net+'|'+pattern.line,pattern);
   }
-  return pieces;
- };
- const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
- let crossing=null,distance=range;
- for(const [a,b] of segments('A1'))for(const [c,d] of segments('F1')){
-  const u=[b[0]-a[0],b[1]-a[1]],v=[d[0]-c[0],d[1]-c[1]],w=[c[0]-a[0],c[1]-a[1]];
-  const determinant=cross(u,v);
-  if(!determinant)continue;
-  const t=cross(w,v)/determinant,q=cross(w,u)/determinant;
-  if(t<0||t>1||q<0||q>1)continue;
-  const point=[a[0]+t*u[0],a[1]+t*u[1]],gap=Math.hypot(point[0]-x,point[1]-y);
-  if(gap<distance){crossing=point;distance=gap}
  }
- return crossing;
-})();
+ const range=GRAPH.unitsPerKilometre??(1.93/.857);
+ const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+ for(const [name,patterns] of linesByStation){
+  if(patterns.size<2)continue;
+  const [x,y]=S.get(name).gisPoint,nearby={x:x-range,y:y-range,w:2*range,h:2*range};
+  const paths=[...patterns.values()].map(pattern=>{
+   const points=rrMapPath(pattern.mp).map(point=>P[point]),segments=[];
+   for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];
+    if(lineRect(...a,...b,nearby))segments.push([a,b]);
+   }
+   return segments;
+  });
+  let distance=range;
+  for(let i=0;i<paths.length;i++)for(let j=i+1;j<paths.length;j++){
+   for(const [a,b] of paths[i])for(const [c,d] of paths[j]){
+    const u=[b[0]-a[0],b[1]-a[1]],v=[d[0]-c[0],d[1]-c[1]],w=[c[0]-a[0],c[1]-a[1]];
+    const determinant=cross(u,v);
+    if(Math.abs(determinant)<=.15*Math.hypot(...u)*Math.hypot(...v))continue;
+    const t=cross(w,v)/determinant,q=cross(w,u)/determinant;
+    if(t<0||t>1||q<0||q>1)continue;
+    const point=[a[0]+t*u[0],a[1]+t*u[1]],gap=Math.hypot(point[0]-x,point[1]-y);
+    if(gap<distance){distance=gap;rrLocalPlatformCrossings.set(name,point)}
+   }
+  }
+ }
+}
 
 function drawMap(){
  if(!W||!H)return;
@@ -2145,7 +2157,7 @@ function drawMap(){
   // Explicitly selected stops stay visible independently of the background detail level.
   const pin=selectedSet.has(s.name)||s.name===currentStation||s.name===focusedStation;
   const platform=callPoints.get(s.name);
-  const crossing=s.name==='Yanling'&&!selectedPath.length?rrYanlingCrossing:null;
+  const crossing=selectedPath.length?null:rrLocalPlatformCrossings.get(s.name);
   const lm=localMarks?.get(rrLinkedLocalStations.has(s.station_id)?(platform??s.point):s.point);
   if(!pin&&mapDetail<rrZoomTier(s)&&!(localNet&&lm?.net===localNet))continue;
   const tripRole=rrTrip?(rrTrip.calls.has(s.name)||s.name===currentStation?'call':rrTrip.through.has(s.name)?'through':RR_MAP_LABELS.has(s.name)?'hub':null):null;
