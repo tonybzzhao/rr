@@ -2075,6 +2075,36 @@ function rrRegionLabelOverlap(a,b,pad) {
 // Treat the surveyed platforms of one interchange as stops of the same station.
 const rrLinkedLocalStations=new Set((GRAPH.platformConnections||[]).map(link=>link.station));
 
+// On the overview, Yanling's single interchange symbol sits where A and F cross.
+const rrYanlingCrossing=(()=>{
+ const station=S.get('Yanling');
+ if(!station?.gisPoint||!rrLinkedLocalStations.has(station.station_id)||typeof RR_PATTERNS==='undefined')return null;
+ const [x,y]=station.gisPoint,range=GRAPH.unitsPerKilometre??(1.93/.857);
+ const nearby={x:x-range,y:y-range,w:2*range,h:2*range};
+ const segments=line=>{
+  const pattern=RR_PATTERNS.find(p=>p.type==='Local'&&p.net==='Yenchia'&&p.line===line&&p.pat==='L'&&p.dir===1);
+  if(!pattern||!GRAPH.paths[pattern.mp])return [];
+  const points=rrMapPath(pattern.mp).map(point=>P[point]),pieces=[];
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   if(lineRect(...a,...b,nearby))pieces.push([a,b]);
+  }
+  return pieces;
+ };
+ const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+ let crossing=null,distance=range;
+ for(const [a,b] of segments('A1'))for(const [c,d] of segments('F1')){
+  const u=[b[0]-a[0],b[1]-a[1]],v=[d[0]-c[0],d[1]-c[1]],w=[c[0]-a[0],c[1]-a[1]];
+  const determinant=cross(u,v);
+  if(!determinant)continue;
+  const t=cross(w,v)/determinant,q=cross(w,u)/determinant;
+  if(t<0||t>1||q<0||q>1)continue;
+  const point=[a[0]+t*u[0],a[1]+t*u[1]],gap=Math.hypot(point[0]-x,point[1]-y);
+  if(gap<distance){crossing=point;distance=gap}
+ }
+ return crossing;
+})();
+
 function drawMap(){
  if(!W||!H)return;
  const mapDetail=rrMapDetail();
@@ -2110,18 +2140,19 @@ function drawMap(){
   // Explicitly selected stops stay visible independently of the background detail level.
   const pin=selectedSet.has(s.name)||s.name===currentStation||s.name===focusedStation;
   const platform=callPoints.get(s.name);
+  const crossing=s.name==='Yanling'&&!selectedPath.length?rrYanlingCrossing:null;
   const lm=localMarks?.get(rrLinkedLocalStations.has(s.station_id)?(platform??s.point):s.point);
   if(!pin&&mapDetail<rrZoomTier(s)&&!(localNet&&lm?.net===localNet))continue;
   const tripRole=rrTrip?(rrTrip.calls.has(s.name)||s.name===currentStation?'call':rrTrip.through.has(s.name)?'through':RR_MAP_LABELS.has(s.name)?'hub':null):null;
   if(rrTrip&&(!tripRole||tripRole==='through'))continue;   // a selected trip hides unrelated stations and those it only passes through                       // a selected trip hides stations it has nothing to do with
-  const [px_,py_]=(platform==null?s.gisPoint:P[platform])??P[s.point]??[s.x,s.y],{x,y}=rrProjectScreenPoint(px_,py_);   // the exact point the line passes through (s.x, s.y are rounded: markers sat up to 3 px beside their line)
+  const [px_,py_]=crossing??(platform==null?s.gisPoint:P[platform])??P[s.point]??[s.x,s.y],{x,y}=rrProjectScreenPoint(px_,py_);   // the exact point the line passes through (s.x, s.y are rounded: markers sat up to 3 px beside their line)
   if(x< -18||y< -18||x>W+18||y>H+18)continue;
   const focus=viewMode==='journeys'?'all':localNet?'local':serviceFilter,pinned=pin;
   if(!pinned&&focus!=='all'&&!s.sys.includes({mainline:'M',regio:'R',local:'L'}[focus])&&!RR_MAP_LABELS.has(s.name))continue;   // the filter shows its own system's stations
   const keep=pinned||RR_MAP_LABELS.has(s.name)||(s.sys.length>1&&zoom>=6);   // geographic map: interchanges in a dense city give way too until zoomed in (they still come first)
   if(!keep&&!rrDotFree(x,y))continue;                // too close to a dot already drawn at this zoom
   rrDotTake(x,y);
-  const mark=lm&&(!localNet||lm.net===localNet)?lm:null;
+  const mark=!crossing&&lm&&(!localNet||lm.net===localNet)?lm:null;
   const vis={...s,sx:x,sy:y,hw:mark?mark.span/2:0};visible.push(vis);
   const selected=selectedSet.has(s.name),current=s.name===currentStation,important=RR_MAP_LABELS.has(s.name);
   const radius=selected?5.8:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});
