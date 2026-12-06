@@ -1113,6 +1113,40 @@ function rrDrawLocalRoute(chart){
  chart.firstElementChild.replaceChildren(se('path',{d:path.join(' ')}));
 }
 
+function rrLocalFirstLast(trains,from){
+ const origins=new Map();
+ const at=trains.some(t=>t.route.slice(0,-1).some(([name])=>name===from))?from:null;
+ for(const train of trains){
+  const stop=at?train.route.find(([name],i)=>name===at&&i<train.route.length-1):train.route[0];
+  if(!stop)continue;
+  const [origin,time]=stop;
+  if(!origins.has(origin))origins.set(origin,{direction:train.dir,destinations:new Map()});
+  const group=origins.get(origin);
+  group.direction=Math.min(group.direction,train.dir);
+  const destinations=group.destinations;
+  if(!destinations.has(train.dest))destinations.set(train.dest,new Map());
+  const patterns=destinations.get(train.dest);
+  const fast=Boolean(train.fast);
+  if(!patterns.has(fast))patterns.set(fast,{train,times:[]});
+  patterns.get(fast).times.push(time);
+ }
+ if(!origins.size)return '';
+ const collator=new Intl.Collator(document.documentElement.lang||'en');
+ const sections=[...origins].sort(([a,x],[b,y])=>x.direction-y.direction||collator.compare(a,b)).map(([origin,{destinations}])=>{
+  const rows=[...destinations].sort(([a],[b])=>collator.compare(a,b)).map(([name,patterns])=>
+   [...patterns].sort(([a],[b])=>Number(a)-Number(b)).map(([fast,{train,times}],i)=>{
+    const [first,last]=rrFirstLast(times);
+    const heading=i?`<span class="rr-sr-only">Towards ${name}</span>${rrFastTag(train)}`
+      :`<span class="rr-firstlast-destination">${rrWrapStationName(name)}${fast?rrFastTag(train):''}</span>`;
+    return `<tr class="route-firstlast${i?' fl-variant':''}"><th scope="row">${heading}</th><td>${rrDailyTime(first)}</td><td>${rrDailyTime(last)}</td></tr>`;
+   }).join('')
+  ).join('');
+  const heading=at?'':`<tr class="fl-origin"><th colspan="3" scope="rowgroup">From ${origin}</th></tr>`;
+  return `<tbody>${heading}${rows}</tbody>`;
+ }).join('');
+ return `<section class="rr-card"><h3 class="rr-card-title">First and last trains${at?` from ${at}`:''}</h3><table class="rr-firstlast"><thead><tr><th scope="col">Towards</th><th scope="col" data-rr-fr="Premier">First</th><th scope="col" data-rr-fr="Dernier">Last</th></tr></thead>${sections}</table></section>`;
+}
+
 /* Route details: one Regio or Local line on one network. Next departures from the station you came from (3 each way),
    and a line diagram of the whole route with one lane per stopping pattern (RS stops everywhere, RX only at its stops). */
 function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrFocusSystem=null;
@@ -1158,16 +1192,7 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
  const ends=[0,1].map(side=>{const e=[...new Set(lanes.map(k=>side?runs[k][runs[k].length-1]:runs[k][0]))],outer=e.filter(n=>!inner.has(n));return outer.length?outer:e});
  const legend=type==='Regio'&&many?`<div class="route-legend">${lanes.map(k=>`<span>${rrBadge(sample[k])} ${k==='RS'?'all stations':'main stations only'}</span>`).join('')}<span class="route-legend-map"><span class="map-key-rx" aria-hidden="true"></span>RX stop<span class="map-key-rs" aria-hidden="true"></span>RS only</span></div>`
   :'';
- // Local line: first and last trains at the station you are at (user 2026-11-22: "when i selected a station + in route details, i want
- // to know if i am at that station, what is first last train time towards what direction"; sorted by pattern). One row per direction
- // (destination) and stopping pattern (all stations, then Fast); daily times without day marks. Not at a station of the line: from
- // each way's first station.
- const firstLast=type!=='Local'?'':(()=>{const at=trains.some(t=>t.route.slice(0,-1).some(r=>r[0]===from))?from:null,groups=new Map();
-  for(const t of trains){const r=at?t.route.find((r,i)=>r[0]===at&&i<t.route.length-1):t.route[0];if(!r)continue;const k=[t.dir,t.dest,t.fast?1:0].join('|');if(!groups.has(k))groups.set(k,{t,st:r[0],deps:[]});groups.get(k).deps.push(r[1])}
-  if(!groups.size)return '';
-  const rows=[...groups.values()].sort((a,b)=>a.t.dir-b.t.dir||a.t.dest.localeCompare(b.t.dest)||(a.t.fast?1:0)-(b.t.fast?1:0)).map(g=>{const [f,l]=rrFirstLast(g.deps);
-   return `<tr class="route-firstlast"><td><span class="rr-firstlast-destination"><span>${g.t.dest}</span>${rrFastTag(g.t)}</span>${at?'':`<span class="fl-from">from ${g.st}</span>`}</td><td>${rrDailyTime(f)}</td><td>${rrDailyTime(l)}</td></tr>`}).join('');
-  return `<section class="rr-card"><h3 class="rr-card-title">First and last trains${at?` from ${at}`:''}</h3><table class="rr-firstlast"><thead><tr><th>Towards</th><th data-rr-fr="Premier">First</th><th data-rr-fr="Dernier">Last</th></tr></thead><tbody>${rows}</tbody></table></section>`})();
+ const firstLast=type==='Local'?rrLocalFirstLast(trains,from):'';
  detail.innerHTML=`<div class="train-hero route-hero" data-route="${type}|${net}|${line}"><div class="route-badges">${(type==='Regio'?lanes:[lanes[0]]).map(k=>rrBadge(sample[k])).join('')}</div><div class="route-op">${rrSystemLink(type,net,sample[lanes[0]])}</div>${rrLineEnds(ends[0],ends[1],rrTrainCss(sample[lanes[0]]),true)}</div>${deps}${firstLast}<section class="rr-card" style="--route:${rrTrainCss(sample[lanes[0]])}"><h3 class="rr-card-title">Route</h3>${pattern?`${pKey}<div class="route-pattern" style="--route:${rrTrainCss(sample[lanes[0]])}">${pRows}</div>`:localLayout?rrLocalRouteMarkup(localLayout,from):`${legend}<div class="route-diagram" style="--route:${rrTrainCss(sample[lanes[0]])};--lanes:${lanes.length}">${rows}</div>`}</section>`;
  detail.querySelectorAll('.route-dep').forEach(b=>b.addEventListener('click',()=>{const row=upcoming(from).find(t=>t.id===b.dataset.train);if(row){setCurrentStation(from);chooseTrain(row)}}));
  detail.querySelectorAll('.route-stn').forEach(b=>b.addEventListener('click',()=>{setCurrentStation(b.dataset.station);fillStationInfo(b.dataset.station)}));
