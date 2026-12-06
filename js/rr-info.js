@@ -1940,6 +1940,9 @@ function drawMap(){
  const interchangeMarkers=journeyInterchangeMarkers(selectedJourney);
  if(!window.RR_DOT_ORDER){const rank=s=>RR_MAP_LABELS.has(s.name)?0:s.sys.length>1?1:!s.regio?2:3;window.RR_DOT_ORDER=[...STATIONS].sort((a,b)=>rank(a)-rank(b))}
  const localMarks=app.classList.contains('local-colours')?rrLocalStationMarks():null,localNet=rrLocalSystemShown();
+ const focusedSystem=rrFocusSystem&&!rrFocusSystem.filter?rrFocusSystem:rrRegioFilterSystem();
+ const systemCodes={mainline:'M',regio:'R',local:'L'};
+ const railStrokes={mainline:'--rail',regio:'--rail-regio',local:'--rail-local',all:'--rail-neutral'};
  const rrDotGrid=new Map(),RR_DOT_GAP=mapDetail<2?12:10;
  const rrDotFree=(x,y)=>{const gx=Math.floor(x/RR_DOT_GAP),gy=Math.floor(y/RR_DOT_GAP);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [px,py] of rrDotGrid.get((gx+i)+','+(gy+j))||[])if(Math.hypot(px-x,py-y)<RR_DOT_GAP)return false;return true};
  const rrDotTake=(x,y)=>{const k=Math.floor(x/RR_DOT_GAP)+','+Math.floor(y/RR_DOT_GAP);if(!rrDotGrid.has(k))rrDotGrid.set(k,[]);rrDotGrid.get(k).push([x,y])};
@@ -1954,11 +1957,12 @@ function drawMap(){
   const [px_,py_]=(platform==null?s.gisPoint:P[platform])??P[s.point]??[s.x,s.y],{x,y}=rrProjectScreenPoint(px_,py_);   // the exact point the line passes through (s.x, s.y are rounded: markers sat up to 3 px beside their line)
   if(x< -18||y< -18||x>W+18||y>H+18)continue;
   const focus=viewMode==='journeys'?'all':localNet?'local':serviceFilter,pinned=pin;
-  if(!pinned&&focus!=='all'&&!s.sys.includes({mainline:'M',regio:'R',local:'L'}[focus])&&!RR_MAP_LABELS.has(s.name))continue;   // the filter shows its own system's stations
+  if(!pinned&&focus!=='all'&&!s.sys.includes(systemCodes[focus])&&!RR_MAP_LABELS.has(s.name))continue;   // the filter shows its own system's stations
   const keep=pinned||RR_MAP_LABELS.has(s.name)||(s.sys.length>1&&zoom>=6);   // geographic map: interchanges in a dense city give way too until zoomed in (they still come first)
   if(!keep&&!rrDotFree(x,y))continue;                // too close to a dot already drawn at this zoom
   rrDotTake(x,y);
-  const mark=lm&&(!localNet||lm.net===localNet)?lm:null;
+  const inFocusedSystem=!focusedSystem||focusedSystem.names.has(s.name);
+  const mark=lm&&inFocusedSystem&&(!localNet||lm.net===localNet)?lm:null;
   const vis={...s,sx:x,sy:y,hw:mark?mark.span/2:0};visible.push(vis);
   const selected=selectedSet.has(s.name),current=s.name===currentStation,important=RR_MAP_LABELS.has(s.name);
   const radius=selected?5.8:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});
@@ -1995,14 +1999,14 @@ function drawMap(){
   }else if(activeColors.length){
    g.append(se('circle',{cx:x,cy:y,r:radius-1.2,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent(activeColors[0]),'stroke-width':2.4,'pointer-events':'none'}));
   }else if(mark&&mark.n<=1&&mark.cols.size===1&&s.sys==='L'){
-   g.append(se('circle',{cx:x,cy:y,r:important?4.6:3.4,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent([...mark.cols][0]),'stroke-width':important?2.2:1.8,'pointer-events':'none'}));
+   g.append(se('circle',{cx:x,cy:y,r:important?4.6:3.4,fill:RR_UI_CSS_COLOR('--surface'),stroke:mark.cols.values().next().value,'stroke-width':important?2.2:1.8,'pointer-events':'none'}));
   }else if(mark){
    const t=important?9:7.5,len=mark.span+t;   // across every line of the bundle
    g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`,fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':important?2:1.5,'pointer-events':'none',class:'local-mark'}));
   }else{
-   // under All the lines are one neutral system, so a one-network station's ring is the neutral line colour too; interchanges keep
-   // theirs; a network filter keeps each network's colour (user 2026-11-22)
-   const ring=s.sys.length>1?RR_UI_CSS_COLOR('--muted-slate'):focus==='all'?RR_UI_CSS_COLOR('--rail-neutral'):s.sys==='R'?RR_UI_CSS_COLOR('--rail-regio'):s.sys==='L'?RR_UI_CSS_COLOR('--rail-local'):RR_UI_CSS_COLOR('--rail');
+   // Single-system rings follow the displayed track, including the neutral background beyond a filter.
+   const shownSystem=inFocusedSystem&&s.sys===systemCodes[focus]?focus:'all';
+   const ring=RR_UI_CSS_COLOR(s.sys.length>1?'--muted-slate':railStrokes[shownSystem]);
    const r=important?5:s.sys.length>1?3.9:s.regio?2.7:3.4;
    g.append(se('circle',{cx:x,cy:y,r,fill:RR_UI_CSS_COLOR('--surface'),stroke:ring,'stroke-width':important?2.2:s.regio?1.4:1.7,'pointer-events':'none'}));
   }
@@ -2296,7 +2300,8 @@ function rrRegioFilterSystem(){
  if(!type||viewMode==='journeys'||!currentStation||selectedPath.length||rrLocalSystem)return null;
  const close=type==='Local'&&zoom>=RR_LOCAL_COLOUR_ZOOM,key=type+'|'+currentStation+'|'+close;
  if(rrRegioFilterKey!==key){rrRegioFilterKey=key;
-  const nets=rrFilterNets(type),ts=TRAINS.filter(t=>t.type===type&&nets.includes(t.network)),col=RR_UI_CSS_COLOR(type==='Local'?'--rail-local':'--rail-regio');   /* the same colour as single-network station rings (user 2026-11-22) */
+  const nets=rrFilterNets(type),ts=TRAINS.filter(t=>t.type===type&&nets.includes(t.network));
+  const col=type==='Local'?'var(--rail-local)':'var(--rail-regio)';  // resolved by SVG so cached overlays follow theme changes
   rrRegioFilterFocus=nets.length?{type,net:nets.join('+')+(close?'@close':''),nets,filter:true,names:new Set(ts.flatMap(t=>t.route.map(r=>r[0]))),
    lines:close?[]:[...new Map(ts.filter(t=>t.dir===1||t.ring).map(t=>[t.network+'|'+t.line+'|'+(t.pattern||'')+'|'+(t.ring||''),t])).values()].map(t=>[getTrainPath(t),col])}:null}
  return rrRegioFilterFocus}
