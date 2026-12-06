@@ -1136,8 +1136,7 @@ function rrLocalFirstLast(trains,from){
   const rows=[...destinations].sort(([a],[b])=>collator.compare(a,b)).map(([name,patterns])=>
    [...patterns].sort(([a],[b])=>Number(a)-Number(b)).map(([fast,{train,times}],i)=>{
     const [first,last]=rrFirstLast(times);
-    const heading=i?`<span class="rr-sr-only">Towards ${name}</span>${rrFastTag(train)}`
-      :`<span class="rr-firstlast-destination">${rrWrapStationName(name)}${fast?rrFastTag(train):''}</span>`;
+    const heading=`<span class="rr-firstlast-destination"><span>${rrWrapStationName(name)}</span>${fast?rrFastTag(train):''}</span>`;
     return `<tr class="route-firstlast${i?' fl-variant':''}"><th scope="row">${heading}</th><td>${rrDailyTime(first)}</td><td>${rrDailyTime(last)}</td></tr>`;
    }).join('')
   ).join('');

@@ -1100,8 +1100,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-firstlast .route-firstlast th{text-align:left;padding-inline-end:8px;hyphens:auto;overflow-wrap:break-word}
 .rr-firstlast .fl-origin+.route-firstlast>*{border-top:0;padding-top:3px}
 .rr-firstlast .fl-variant>*{border-top:0!important;padding-top:0!important}
-.rr-firstlast .fl-variant .rr-fast-tag{margin-inline-start:0}
-.rr-firstlast-destination .rr-fast-tag{white-space:nowrap}
+.rr-firstlast-destination{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
+.rr-firstlast-destination>span:first-child{min-width:0}
+.rr-firstlast-destination .rr-fast-tag{margin-inline-start:0;white-space:nowrap}
 /* The neutral network gains detail as the map zooms. Explicit network filters keep their own colored paths. */
 :root{--rail-neutral:#918B80}
 :root[data-theme="dark"]{--rail-neutral:#777167}
