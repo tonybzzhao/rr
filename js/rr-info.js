@@ -2190,14 +2190,19 @@ function drawMap(){
    g.append(se('circle',{cx:x,cy:y,r:radius-1.2,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent(activeColors[0]),'stroke-width':2.4,'pointer-events':'none'}));
   }else if(mark&&mark.n<=1&&mark.cols.size===1&&s.sys==='L'){
    g.append(se('circle',{cx:x,cy:y,r:important?4.6:3.4,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent([...mark.cols][0]),'stroke-width':important?2.2:1.8,'pointer-events':'none'}));
-  }else if(mark){
-   const t=important?9:7.5,len=mark.span+t;   // across every line of the bundle
-   g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`,fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':important?2:1.5,'pointer-events':'none',class:'local-mark'}));
+  }else if(crossing||mark){
+   const t=important?9:7.5;
+   const ink={fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),
+    'stroke-width':important?2:1.5,'pointer-events':'none',class:'local-mark'};
+   if(crossing){
+    g.append(se('circle',{cx:x,cy:y,r:t/2,...ink}));
+   }else{
+    const len=mark.span+t;
+    g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`,...ink}));
+   }
   }else{
-   // under All the lines are one neutral system, so a one-network station's ring is the neutral line colour too; interchanges keep
-   // theirs; a network filter keeps each network's colour (user 2026-11-22)
-   // The overview crossing joins two Local lines, even though its system code is only L.
-   const ring=crossing?RR_UI_CSS_COLOR('--ink'):s.sys.length>1?RR_UI_CSS_COLOR('--muted-slate'):focus==='all'?RR_UI_CSS_COLOR('--rail-neutral'):s.sys==='R'?RR_UI_CSS_COLOR('--rail-regio'):s.sys==='L'?RR_UI_CSS_COLOR('--rail-local'):RR_UI_CSS_COLOR('--rail');
+   // The network filter controls the ring colour for ordinary stations.
+   const ring=s.sys.length>1?RR_UI_CSS_COLOR('--muted-slate'):focus==='all'?RR_UI_CSS_COLOR('--rail-neutral'):s.sys==='R'?RR_UI_CSS_COLOR('--rail-regio'):s.sys==='L'?RR_UI_CSS_COLOR('--rail-local'):RR_UI_CSS_COLOR('--rail');
    const r=important?5:s.sys.length>1?3.9:s.regio?2.7:3.4;
    g.append(se('circle',{cx:x,cy:y,r,fill:RR_UI_CSS_COLOR('--surface'),stroke:ring,'stroke-width':important?2.2:s.regio?1.4:1.7,'pointer-events':'none'}));
   }
