@@ -2073,16 +2073,7 @@ function rrRegionLabelOverlap(a,b,pad) {
 }
 
 // Treat the surveyed platforms of one interchange as stops of the same station.
-const rrLinkedLocalPlatforms=new Map((GRAPH.platformConnections||[]).map(link=>[link.station,new Map()]));
-for(const pattern of typeof RR_PATTERNS==='undefined'?[]:RR_PATTERNS){
- if(pattern.type!=='Local')continue;
- for(const station of Object.keys(pattern.platforms||{})){
-  const s=S.get(station),points=rrLinkedLocalPlatforms.get(s?.station_id);
-  if(!points)continue;
-  const point=pattern.callPoints?.[station]??s.point;
-  if(point!=null)points.set(point,rrMapColor({type:pattern.type,line:pattern.line,network:pattern.net}));
- }
-}
+const rrLinkedLocalStations=new Set((GRAPH.platformConnections||[]).map(link=>link.station));
 
 function drawMap(){
  if(!W||!H)return;
@@ -2118,8 +2109,8 @@ function drawMap(){
  for(const s of RR_DOT_ORDER){
   // Explicitly selected stops stay visible independently of the background detail level.
   const pin=selectedSet.has(s.name)||s.name===currentStation||s.name===focusedStation;
-  const platforms=rrLinkedLocalPlatforms.get(s.station_id),platform=callPoints.get(s.name);
-  const lm=localMarks?.get(platforms?(platform??s.point):s.point);
+  const platform=callPoints.get(s.name);
+  const lm=localMarks?.get(rrLinkedLocalStations.has(s.station_id)?(platform??s.point):s.point);
   if(!pin&&mapDetail<rrZoomTier(s)&&!(localNet&&lm?.net===localNet))continue;
   const tripRole=rrTrip?(rrTrip.calls.has(s.name)||s.name===currentStation?'call':rrTrip.through.has(s.name)?'through':RR_MAP_LABELS.has(s.name)?'hub':null):null;
   if(rrTrip&&(!tripRole||tripRole==='through'))continue;   // a selected trip hides unrelated stations and those it only passes through                       // a selected trip hides stations it has nothing to do with
@@ -2187,22 +2178,6 @@ function drawMap(){
   hit.addEventListener('blur',()=>tooltip.style.display='none');
   if(tripRole==='hub')g.querySelectorAll('circle:not(.mapnode)').forEach(c=>{c.setAttribute('stroke',RR_UI_CSS_COLOR('--hub-faded'));c.setAttribute('fill',RR_UI_CSS_COLOR('--surface'))});   // solid faded ring, not transparency
   g.append(hit);layer.append(g);vis.g=g;vis.m=rrMarkShape(g,x,y);
-  if((focus==='all'||focus==='local')&&mapDetail>=1){
-   for(const [point,color] of platforms||[]){
-    if(point===(platform??s.point))continue;
-    const alternate=rrProjectScreenPoint(...P[point]);
-    const distance=Math.hypot(alternate.x-x,alternate.y-y);
-    if(distance<5||alternate.x<0||alternate.y<0||alternate.x>W||alternate.y>H)continue;
-    const radius=Math.min(3.4,distance/3),stroke=localMarks?rrVisibleServiceAccent(color):
-     RR_UI_CSS_COLOR(focus==='local'?'--rail-local':'--rail-neutral');
-    const secondary=se('circle',{cx:alternate.x,cy:alternate.y,r:radius,fill:RR_UI_CSS_COLOR('--surface'),
-     stroke,'stroke-width':1.8,'data-platform-point':point,'aria-hidden':'true'});
-    secondary.addEventListener('click',e=>{e.stopPropagation();rrPickStationOnMap(s.name)});
-    g.insertBefore(secondary,hit);
-    (vis.platformDots??=[]).push({x:alternate.x,y:alternate.y,r:radius+.9});
-    rrDotTake(alternate.x,alternate.y);
-   }
-  }
   // Keep keyboard focus on the same station when the map redraws.
   if(focusedStation===s.name){rrPendingMapFocus=s.name;requestAnimationFrame(()=>{if(hit.isConnected){hit.focus({preventScroll:true});if(document.activeElement===hit)rrPendingMapFocus=null}})}
  }
@@ -2241,8 +2216,7 @@ function drawMap(){
    segments.push([x1+nx,y1+ny,x2+nx,y2+ny],[x1-nx,y1-ny,x2-nx,y2-ny])}}
  const segGrid=rrScreenGrid(),dotGrid=rrScreenGrid();let placedGrid,named,plan,misses;
  for(const g of segments)segGrid.add(g[0],g[1],g[2],g[3],g);
- for(const v of visible){const m=v.m;dotGrid.add(Math.min(m.x1,m.x2)-m.r,Math.min(m.y1,m.y2)-m.r,Math.max(m.x1,m.x2)+m.r,Math.max(m.y1,m.y2)+m.r,v);
-  for(const {x,y,r} of v.platformDots||[])dotGrid.add(x-r,y-r,x+r,y+r,{...v,m:{x1:x,y1:y,x2:x,y2:y,r}})}
+ for(const v of visible){const m=v.m;dotGrid.add(Math.min(m.x1,m.x2)-m.r,Math.min(m.y1,m.y2)-m.r,Math.max(m.x1,m.x2)+m.r,Math.max(m.y1,m.y2)+m.r,v)}
  const RR_TRIP_ROOM=22,tripDots=rrTrip?selectedNames.map(n=>byVisible.get(n)).filter(Boolean):[];
  const rrTripCrowded=s=>tripDots.some(o=>o!==s&&Math.hypot(o.sx-s.sx,o.sy-s.sy)<RR_TRIP_ROOM);
  // A spot for one name (opt.noNames: as if no other name were placed; opt.noHide: no mark gives way). null: no name here;
@@ -2464,7 +2438,7 @@ function rrLocalLaneGap(net){
 let rrLocalStations=null;
 function rrLocalStationMarks(){   // station point -> {net, cols (lines stopping), n, span, ang (the widest bundle and its direction)}
  if(rrLocalStations)return rrLocalStations;rrLocalStations=new Map();const stop=new Map();
- for(const t of TRAINS)if(t.type==='Local'){const c=rrMapColor(t);for(const [n] of t.route){const station=S.get(n),p=rrLinkedLocalPlatforms.has(station?.station_id)?rrCallMapPoint(t,n):station?.point;if(p==null)continue;if(!stop.has(p))stop.set(p,{net:t.network,cols:new Set()});stop.get(p).cols.add(c)}}
+ for(const t of TRAINS)if(t.type==='Local'){const c=rrMapColor(t);for(const [n] of t.route){const station=S.get(n),p=rrLinkedLocalStations.has(station?.station_id)?rrCallMapPoint(t,n):station?.point;if(p==null)continue;if(!stop.has(p))stop.set(p,{net:t.network,cols:new Set()});stop.get(p).cols.add(c)}}
  for(const [net,m] of rrLocalNetworkEdges())for(const [k,cols] of m){
   const span=(cols.length-1)*rrLocalLaneGap(net);const [a,b]=k.split('_').map(Number);
   for(const p of [a,b]){const st=stop.get(p);if(!st)continue;const cur=rrLocalStations.get(p)||{net:st.net,cols:st.cols,n:0,span:0,ang:0};
