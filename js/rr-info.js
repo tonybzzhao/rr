@@ -1607,7 +1607,7 @@ function chooseTrain(t,openDrawer=true,ret=null){rrTrainReturn=ret&&{...ret,trai
 function clear(){rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;selectedTrain=null;selectedPath=[];selectedNames=currentStation?[currentStation]:[];manualTrace=false;routeWorld.replaceChildren();drawBoard();$('focusRoute').hidden=true;detail.innerHTML=`<div class="empty">Select ${viewMode==='arrivals'?'an arrival':'a departure'}.</div>`;app.classList.remove('detail-open');requestAnimationFrame(resize);drawMap()}
 // Shared schematic edges get smooth, adjacent half-width colour bands using
 // a single perpendicular gradient stroke; transfer-ring halves match these bands.
-const RR_ROUTE_WIDTH=5.5;
+const RR_ROUTE_WIDTH=5.5,RR_OUTLINED_ROUTE_WIDTH=6.5;
 const RR_ROUTE_LABEL_CLEARANCE=7;   // half the 10 px route casing, plus 2 px of space
 let rrJourneyEdges=new Map(),rrRouteRenderedScale=null;
 function rrTrackKey(a,b){return a<b?`${a}:${b}`:`${b}:${a}`}
@@ -1649,6 +1649,11 @@ function rrHighlightedWalks(){
  }
  return paths;
 }
+function rrRouteStroke(d,stroke,outline,attributes={}){
+ const path=se('path',{d,class:'route-line',stroke,...attributes});
+ if(outline)path.style.strokeWidth=String(RR_OUTLINED_ROUTE_WIDTH);
+ return path;
+}
 function drawRoute(){
  routeWorld.replaceChildren();rrRouteRenderedScale=fit*zoom;
  rrJourneyEdges=new Map();
@@ -1665,8 +1670,8 @@ function drawRoute(){
    // The boundary is recorded at the exact calling point, not the nearest
    // matching node elsewhere on a route that revisits the same tracks.
    routeWorld.append(
-    se('path',{d:makePath(selectedPath.slice(0,boundary+1)),class:'route-line',stroke:RR_UI_CSS_COLOR('--passed')}),
-    se('path',{d:makePath(selectedPath.slice(boundary)),class:'route-line',stroke:rrVisibleServiceAccent(routeColor)}),
+    rrRouteStroke(makePath(selectedPath.slice(0,boundary+1)),RR_UI_CSS_COLOR('--passed'),routeOutline),
+    rrRouteStroke(makePath(selectedPath.slice(boundary)),rrVisibleServiceAccent(routeColor),routeOutline),
     ...(routeOutline?[se('path',{d:makePath(selectedPath),class:'route-line-core'})]:[])
    );
    return;
@@ -1676,7 +1681,7 @@ function drawRoute(){
  if(!selectedJourney||segments.length<2){
   const cores=[];
   for(const {path,color,outline} of segments){if(path.length<2)continue;
-   routeWorld.append(se('path',{d:makePath(path),class:'route-line',stroke:rrVisibleServiceAccent(color)}));
+   routeWorld.append(rrRouteStroke(makePath(path),rrVisibleServiceAccent(color),outline??routeOutline));
    if(outline??routeOutline)cores.push(se('path',{d:makePath(path),class:'route-line-core'}));}
   routeWorld.append(...cores);   // after every coloured stroke, so branches of one hollow line join without seams
   return;
@@ -1688,11 +1693,11 @@ function drawRoute(){
   const a=P[edge.a],b=P[edge.b],d=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
   const n=edge.colors.length;
   if(edge.outline)cores.push(se('path',{d,class:'route-line-core'}));
-  if(n===1){coloured.push(se('path',{d,class:'route-line',stroke:rrVisibleServiceAccent(edge.colors[0])}));continue;}
+  if(n===1){coloured.push(rrRouteStroke(d,rrVisibleServiceAccent(edge.colors[0]),edge.outline));continue;}
   // One full-width stroke, split into adjacent, equal-width colour bands.
   // Unlike independently offset short segments, a perpendicular hard-stop
   // gradient has no overlapping round caps or zigzag seams at graph nodes.
-  const normal=rrTrackNormal(edge.a,edge.b),halfWidth=RR_ROUTE_WIDTH/(2*sc);
+  const normal=rrTrackNormal(edge.a,edge.b),halfWidth=(edge.outline?RR_OUTLINED_ROUTE_WIDTH:RR_ROUTE_WIDTH)/(2*sc);
   const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
   const id=`rr-shared-track-${gradientIndex++}`;
   const gradient=se('linearGradient',{id,gradientUnits:'userSpaceOnUse',
@@ -1705,7 +1710,7 @@ function drawRoute(){
     se('stop',{offset:`${end}%`,'stop-color':rrVisibleServiceAccent(color)}));
   }
   gradients.append(gradient);
-  coloured.push(se('path',{d,class:'route-line',stroke:`url(#${id})`,
+  coloured.push(rrRouteStroke(d,`url(#${id})`,edge.outline,{
    'data-shared-colors':edge.colors.map(rrVisibleServiceAccent).join(',')}));
  }
  routeWorld.append(gradients,...coloured,...cores);
