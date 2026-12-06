@@ -4403,9 +4403,25 @@ function rrSyncHash(){
 }
 const rrFormerLocalLines = {
  Mapleriver: {D3:'D1', G3:'G2', I1:'B2', J1:'G1', K1:'F1', L1:'F1'},
- Windale: {C4:'C3'}
+ Somershire: {E4:'L1'},
+ Touraine: {E2:'D1'},
+ Windale: {C4:'C3', H3:'F1'},
+ Yenchia: {B2:'E1'}
 };
-const rrFormerLocalNetworkByCode = {MA:'Mapleriver', WI:'Windale'};
+const rrFormerLocalNetworkByCode = {MA:'Mapleriver', SO:'Somershire', TO:'Touraine', WI:'Windale', YE:'Yenchia'};
+const rrLocalRouteSplits = {
+ Peiting:{J:'N'}, Somershire:{E:'L1'}, Touraine:{E:'D1'}, Windale:{H:'F1'}, Yenchia:{B:'E1'}
+};
+function rrFormerLocalRoute(network,line,station){
+ const previous=rrFormerLocalLines[network]?.[line];
+ if(previous)return previous;
+ const split=rrLocalRouteSplits[network]?.[line];
+ if(split&&station){
+  const callsAt=match=>TRAINS.some(t=>t.type==='Local'&&t.network===network&&match(t)&&t.route.some(([name])=>name===station));
+  if(callsAt(t=>t.line===split)&&!callsAt(t=>rrLocalLetter(t)===line))return split;
+ }
+ return network==='Havenbolme'?line.replace(/^S4([12])$/,'S1$1'):line;
+}
 const rrFormerRegioLines = {Marenia:{336:'204'},Sylvania:{28:'5',94:'100',144:'143'},Southern:{71:'6',72:'6'},Central:{213:'94',276:'104',440:'58',800:'94'}};
 function rrFormerCathiaLine(line,station){
  if(line==='802')return '802';
@@ -4445,7 +4461,7 @@ function rrApplyHash(){
     return;
    }
    let line=c;
-   if(a==='Local')line=rrFormerLocalLines[b]?.[c]??(b==='Havenbolme'?c.replace(/^S4([12])$/,'S1$1'):c);
+   if(a==='Local')line=rrFormerLocalRoute(b,c,d);
    if(a==='Regio'&&b==='Central'&&rrFormerCathiaLine(c,d)){fillRouteInfo(a,'Cathia',rrPublicRegioLine('Cathia',rrFormerCathiaLine(c,d)),d||currentStation);return}
    const move=a==='Regio'&&rrRegioRouteMove(b,c,d);
    const network=move?.network??b;
@@ -4465,7 +4481,14 @@ function rrApplyHash(){
     if(!replacement||!rrOpenTrainAt(replacement.id,b))fillRouteInfo('Regio','Central',rrPublicRegioLine('Central','325'),b);
     return;
    }
-   const previous=id?.match(/^([A-Z]\d+)·(MA|WI)-/);
+   if(id?.startsWith('J·PE-1')){
+    const moved='N'+id.slice(1);
+    if(TRAINS.some(t=>t.id===moved)&&(!TRAINS.some(t=>t.id===id)||rrFormerLocalRoute('Peiting','J',b)==='N')){
+     if(!rrOpenTrainAt(moved,b))fillRouteInfo('Local','Peiting','N',b);
+     return;
+    }
+   }
+   const previous=id?.match(/^([A-Z]\d+)·([A-Z]{2})-/);
    const network=previous&&rrFormerLocalNetworkByCode[previous[2]];
    const line=network&&rrFormerLocalLines[network]?.[previous[1]];
    if(line){
