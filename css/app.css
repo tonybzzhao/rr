@@ -94,7 +94,6 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ui);outline-of
 #map #world{pointer-events:none}
 .rail{fill:none;stroke:var(--rail);stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .rail.hsl{stroke-width:2.8}.rail.ml{stroke-width:2.8}.rail.regio{stroke:var(--rail-regio);stroke-width:2.8}
-.rail-under{fill:none;stroke:var(--surface);stroke-width:10;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 .route-line{fill:none;vector-effect:non-scaling-stroke;stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
 /* outline-badge trains (IC, RS; user 2026-11-24): the route is hollow like their badge, two edges in the line colour with the map
    surface between them */
