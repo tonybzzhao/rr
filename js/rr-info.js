@@ -153,16 +153,8 @@ function rrVisibleServiceAccent(color) {
  if (RR_OPEN_ACCESS.has(color)) return RR_UI_CSS_COLOR('--rr-oao-route-' + color.toLowerCase());
  const token = RR_SERVICE_TOKEN_FOR_COLOR.get(color);
  if (token) return RR_UI_CSS_COLOR(token);
- if (color === RR_TRAVELLED_C[C.Regio]) return RR_UI_CSS_COLOR('--travel-regio');
- if (color === RR_TRAVELLED_C[C.Max]) return RR_UI_CSS_COLOR('--travel-main');
- if (color === RR_TRAVELLED_C[C.VIA]) return RR_UI_CSS_COLOR('--travel-via');
- if (color === RR_TRAVELLED_C[C.Nightline]) return RR_UI_CSS_COLOR('--travel-night');
  return rrLocalAccentTokens.has(color) ? RR_UI_CSS_COLOR(rrLocalAccentTokens.get(color)) : color;
 }
-const RR_TRAVELLED_C=Object.freeze({
- [C.Max]:RR_UI_CSS_COLOR('--rr-base-travel-main'),[C.VIA]:RR_UI_CSS_COLOR('--rr-base-travel-via'),
- [C.Nightline]:RR_UI_CSS_COLOR('--rr-base-travel-night'),[C.Regio]:RR_UI_CSS_COLOR('--rr-base-travel-regio')
-});
 function serviceName(type,network=''){return ({Max:'RR Max',VIA:'RR Via',InterCity:'RR InterCity',Nightline:'RR Nightline',Regio:'RR Regio',Local:'RR Local'})[type]||('RR '+type)}
 function rrDetailsHeading(title,mark='rr-ui-more'){   // three dots on every details panel; Station information keeps its info icon (user 2026-11-21)
  $('detailsTitle').textContent=title;
@@ -1425,11 +1417,6 @@ function rrTrainProgressIndex(t){
  const index=Number.isInteger(t.hereIndex)?t.hereIndex:t.route.findIndex(([name])=>name===currentStation);
  return index>=0&&index<t.route.length?index:0;
 }
-function rrTraveledColor(color){
- // Fixed travelled-route palette, matching the actual service line.
- // RR Max and InterCity share blue, RR Via is pink, RR Nightline is purple.
- return RR_TRAVELLED_C[color]||color;
-}
 const rrFoldOpen=new Set();   // trains whose passed stops are unfolded (kept across live refreshes)
 function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusRoute').hidden=!t;if(!t){detail.innerHTML='<div class="empty">Select a train.</div>';return}const c=C[t.type],here=rrTrainProgressIndex(t),isArrival=viewMode==='arrivals';
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
@@ -1497,20 +1484,6 @@ function drawRoute(){
   routeWorld.append(se('path',{d:makePath(path),class:'route-walking-link',fill:'none',
    stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':'2.25','stroke-dasharray':'3 4','vector-effect':'non-scaling-stroke',
    'pointer-events':'none'}));
- }
- if(selectedTrain){
-  const here=rrTrainProgressIndex(selectedTrain);
-  const boundary=routeStopPathEnds.get(selectedTrain.id)?.[here];
-  if(here>0&&Number.isInteger(boundary)&&boundary>0&&boundary<selectedPath.length){
-   // The boundary is recorded at the exact calling point, not the nearest
-   // matching node elsewhere on a route that revisits the same tracks.
-   routeWorld.append(
-    se('path',{d:makePath(selectedPath.slice(0,boundary+1)),class:'route-line',stroke:RR_UI_CSS_COLOR('--passed')}),
-    se('path',{d:makePath(selectedPath.slice(boundary)),class:'route-line',stroke:rrVisibleServiceAccent(routeColor)}),
-    ...(routeOutline?[se('path',{d:makePath(selectedPath),class:'route-line-core'})]:[])
-   );
-   return;
-  }
  }
  const segments=rrHighlightedRailLegs();
  if(!selectedJourney||segments.length<2){
@@ -1934,7 +1907,6 @@ function drawMap(){
  }
  const progressIndex=selectedTrain?rrTrainProgressIndex(selectedTrain):0;
  const passedStationNames=new Set(progressIndex>0?selectedTrain.route.slice(0,progressIndex).map(([name])=>name):[]);
- const passedTrainColor=progressIndex>0?rrTraveledColor(routeColor):null;
  const legStationColors=journeyStationColors(selectedJourney);
  const selectedLabelColors=new Map();
  const interchangeMarkers=journeyInterchangeMarkers(selectedJourney);
@@ -1942,7 +1914,7 @@ function drawMap(){
  const localMarks=app.classList.contains('local-colours')?rrLocalStationMarks():null,localNet=rrLocalSystemShown();
  const focusedSystem=rrFocusSystem&&!rrFocusSystem.filter?rrFocusSystem:rrRegioFilterSystem();
  const systemCodes={mainline:'M',regio:'R',local:'L'};
- const railStrokes={mainline:'--rail',regio:'--rail-regio',local:'--rail-local',all:'--rail-neutral'};
+ const railStrokes={mainline:RR_SERVICE_TOKENS.InterCity,regio:RR_SERVICE_TOKENS.Regio,local:RR_SERVICE_TOKENS.Local,all:'--rail-neutral'};
  const rrDotGrid=new Map(),RR_DOT_GAP=mapDetail<2?12:10;
  const rrDotFree=(x,y)=>{const gx=Math.floor(x/RR_DOT_GAP),gy=Math.floor(y/RR_DOT_GAP);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [px,py] of rrDotGrid.get((gx+i)+','+(gy+j))||[])if(Math.hypot(px-x,py-y)<RR_DOT_GAP)return false;return true};
  const rrDotTake=(x,y)=>{const k=Math.floor(x/RR_DOT_GAP)+','+Math.floor(y/RR_DOT_GAP);if(!rrDotGrid.has(k))rrDotGrid.set(k,[]);rrDotGrid.get(k).push([x,y])};
@@ -1967,7 +1939,7 @@ function drawMap(){
   const selected=selectedSet.has(s.name),current=s.name===currentStation,important=RR_MAP_LABELS.has(s.name);
   const radius=selected?5.8:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});
   const colors=selectedJourney?legStationColors.get(s.name)||[]:[];
-  const activeColors=selected&&selectedPath.length?(colors.length?colors:[passedTrainColor&&!current&&passedStationNames.has(s.name)?RR_UI_CSS_COLOR('--passed'):routeColor]):[];
+  const activeColors=selected&&selectedPath.length?(colors.length?colors:[routeColor]):[];
   const transferMarker=selected&&selectedPath.length?interchangeMarkers.get(s.name):null;
   if(activeColors.length&&(selectedTrain||selectedJourney||selectedRouteLine)){
    // The dedicated interchange mark and name use neutral ink when two service colours meet.
@@ -1999,7 +1971,7 @@ function drawMap(){
   }else if(activeColors.length){
    g.append(se('circle',{cx:x,cy:y,r:radius-1.2,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent(activeColors[0]),'stroke-width':2.4,'pointer-events':'none'}));
   }else if(mark&&mark.n<=1&&mark.cols.size===1&&s.sys==='L'){
-   g.append(se('circle',{cx:x,cy:y,r:important?4.6:3.4,fill:RR_UI_CSS_COLOR('--surface'),stroke:mark.cols.values().next().value,'stroke-width':important?2.2:1.8,'pointer-events':'none'}));
+   g.append(se('circle',{cx:x,cy:y,r:important?4.6:3.4,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent(mark.cols.values().next().value),'stroke-width':important?2.2:1.8,'pointer-events':'none'}));
   }else if(mark){
    const t=important?9:7.5,len=mark.span+t;   // across every line of the bundle
    g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`,fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':important?2:1.5,'pointer-events':'none',class:'local-mark'}));
@@ -2301,7 +2273,7 @@ function rrRegioFilterSystem(){
  const close=type==='Local'&&zoom>=RR_LOCAL_COLOUR_ZOOM,key=type+'|'+currentStation+'|'+close;
  if(rrRegioFilterKey!==key){rrRegioFilterKey=key;
   const nets=rrFilterNets(type),ts=TRAINS.filter(t=>t.type===type&&nets.includes(t.network));
-  const col=type==='Local'?'var(--rail-local)':'var(--rail-regio)';  // resolved by SVG so cached overlays follow theme changes
+  const col=rrCssServiceAccent(type);  // resolved by SVG so cached overlays follow theme changes
   rrRegioFilterFocus=nets.length?{type,net:nets.join('+')+(close?'@close':''),nets,filter:true,names:new Set(ts.flatMap(t=>t.route.map(r=>r[0]))),
    lines:close?[]:[...new Map(ts.filter(t=>t.dir===1||t.ring).map(t=>[t.network+'|'+t.line+'|'+(t.pattern||'')+'|'+(t.ring||''),t])).values()].map(t=>[getTrainPath(t),col])}:null}
  return rrRegioFilterFocus}
@@ -2315,7 +2287,7 @@ function drawLocalColours(){
  const g=$('localColours');if(!g)return;
  const net=rrLocalSystemShown(),all=!net&&viewMode!=='journeys'&&serviceFilter==='local'&&zoom>=RR_LOCAL_COLOUR_ZOOM&&!selectedPath.length,only=all&&currentStation?new Set(rrFilterNets('Local')):null,onlyKey=only&&only.size?[...only].join('+'):'';
  app.classList.toggle('local-colours',!!(net||all));app.classList.toggle('local-system',!!net);
- const sc=fit*zoom,key=(net||(all?'*'+onlyKey:''))+'|'+sc;if(g.dataset.key===key)return;g.dataset.key=key;g.replaceChildren();
+ const sc=fit*zoom,key=(net||(all?'*'+onlyKey:''))+'|'+sc+'|'+document.documentElement.dataset.theme;if(g.dataset.key===key)return;g.dataset.key=key;g.replaceChildren();
  if(!net&&!all)return;
  // each line one continuous stroke (user 2026-11-20: "local colored line breaking"): a piece's lane offset used to be drawn as
  // its own short stroke, so pieces pulled apart at every bend. Now each colour's pieces are chained and the offset lines meet
@@ -2392,7 +2364,7 @@ function drawLocalColours(){
     d+='C'+f(p1[0]+t1[0])+' '+f(p1[1]+t1[1])+' '+f(p2[0]-t2[0])+' '+f(p2[1]-t2[1])+' '+f(p2[0])+' '+f(p2[1])}}
   byCol.set(c,d)}
  for(const [c,d] of byCol){
-  const path=se('path',{d,class:'local-colour',stroke:c});
+  const path=se('path',{d,class:'local-colour',stroke:rrVisibleServiceAccent(c)});
   path.style.strokeWidth=String(widths.get(c));
   g.append(path);
  }
