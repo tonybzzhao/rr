@@ -347,10 +347,27 @@ const rrRingsD=rs=>(rs||[]).map(r=>'M'+r.map(p=>p[0]+' '+p[1]).join('L')+'Z').jo
 // width in km (GRAPH.river_w, one per river; RR_RIVER_KM where the export gives none), never thinner than 1.6 px, so it is a
 // hairline at national scale and widens to its real size when zoomed in. Rivers of one width share a path.
 const RR_RIVER_KM=0.2;
-function rrDrawRivers(){const g=$('riverShape');if(!g)return;const by=new Map();
- (GRAPH.rivers||[]).forEach((r,i)=>{const w=Math.round((+(GRAPH.river_w||[])[i]||RR_RIVER_KM)*100)/100;by.set(w,(by.get(w)||'')+'M'+r.map(p=>p[0]+' '+p[1]).join('L'))});
- g.replaceChildren(...[...by].map(([w,d])=>se('path',{d,class:'river','data-km':w})));rrRiverWidths(fit*zoom)}
-function rrRiverWidths(sc){for(const p of document.querySelectorAll('#riverShape .river'))p.style.strokeWidth=Math.max(1.6,+p.dataset.km*RR_UNITS_PER_KM*sc).toFixed(2)+'px'}
+let rrRiverPaths=[],rrRiverScale=0;
+function rrDrawRivers(){
+ const g=$('riverShape'),by=new Map();
+ (GRAPH.rivers||[]).forEach((r,i)=>{
+  const w=Math.round((+(GRAPH.river_w||[])[i]||RR_RIVER_KM)*100)/100;
+  by.set(w,(by.get(w)||'')+'M'+r.map(p=>p[0]+' '+p[1]).join('L'));
+ });
+ rrRiverPaths=[...by].map(([km,d])=>({path:se('path',{d,class:'river','data-km':km}),km,width:1.6}));
+ g.replaceChildren(...rrRiverPaths.map(river=>river.path));
+ rrRiverScale=0;
+}
+function rrRiverWidths(sc){
+ if(sc===rrRiverScale)return;
+ rrRiverScale=sc;
+ for(const river of rrRiverPaths){
+  const width=Math.round(Math.max(1.6,river.km*RR_UNITS_PER_KM*sc)*100)/100;
+  if(width===river.width)continue;
+  river.width=width;
+  river.path.style.strokeWidth=width+'px';
+ }
+}
 const RR_MAP_DETAIL_ZOOMS = [1.7, 3, 5.2, 8.5];
 const rrExpressStations = new Set();
 function rrMapDetail() {
@@ -1554,10 +1571,11 @@ let rrDrawnAt={x:0,y:0,sc:1},rrRedrawTimer=0,rrRedrawFrame=0;
 // The deepest zoom (user 2026-11-20: "maximum extent of zoom in should show all station label"): a scale, not a factor - 60 px
 // to the km on any screen (halts 1.2 km apart ~70 px apart, on a phone too); there every station in view is named.
 function rrMaxZoom(){return Math.max(1,60/(RR_UNITS_PER_KM*(fit||1)))}
-function rrPlaceWorld(){clampPan();const sc=fit*zoom,detail=rrMapDetail();if(map.dataset.detail!==String(detail)){rrEnsureTrackLayers(detail);map.dataset.detail=String(detail)}rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
+function rrPlaceWorld(){clampPan();const sc=fit*zoom;rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
  const k=sc/rrDrawnAt.sc,t=Math.abs(k-1)<1e-9&&offX===rrDrawnAt.x&&offY===rrDrawnAt.y?'':`translate(${offX} ${offY}) scale(${k}) translate(${-rrDrawnAt.x} ${-rrDrawnAt.y})`;
  layer.setAttribute('transform',t);labels.setAttribute('transform',t);tooltip.style.display='none';$('zoomOut').disabled=zoom<=1.000001}
-function rrRedraw(){clearTimeout(rrRedrawTimer);cancelAnimationFrame(rrRedrawFrame);rrRedrawTimer=rrRedrawFrame=0;const sc=fit*zoom;if(selectedJourney&&selectedLegPaths.length>1&&Math.abs((rrRouteRenderedScale??0)-sc)>1e-6)drawRoute();drawMap()}
+function rrCancelMapRedraw(){clearTimeout(rrRedrawTimer);cancelAnimationFrame(rrRedrawFrame);rrRedrawTimer=rrRedrawFrame=0}
+function rrRedraw(){rrCancelMapRedraw();const sc=fit*zoom;if(selectedJourney&&selectedLegPaths.length>1&&Math.abs((rrRouteRenderedScale??0)-sc)>1e-6)drawRoute();drawMap()}
 function rrRedrawSoon(pause=0){clearTimeout(rrRedrawTimer);if(pause)rrRedrawTimer=setTimeout(rrRedraw,pause);else if(!rrRedrawFrame)rrRedrawFrame=requestAnimationFrame(rrRedraw)}
 function updateWorld(){rrPlaceWorld();rrRedraw()}
 {const drawMap0=drawMap;drawMap=function(){drawMap0();rrApplySystemFocus()}}   // every redraw keeps the network focus
@@ -1890,14 +1908,16 @@ function rrRegionLabelOverlap(a,b,pad) {
 
 function drawMap(){
  if(!W||!H)return;
- rrEnsureTrackLayers(rrMapDetail());
+ const mapDetail=rrMapDetail();
+ rrEnsureTrackLayers(mapDetail);
+ if(map.dataset.detail!==String(mapDetail))map.dataset.detail=String(mapDetail);
  rrDrawnTheme=document.documentElement.dataset.theme;
  rrDrawnAt={x:offX,y:offY,sc:fit*zoom};layer.removeAttribute('transform');labels.removeAttribute('transform');
  drawLocalColours();
  const focusedStation=document.activeElement?.classList?.contains('mapnode')?document.activeElement.getAttribute('aria-label'):rrPendingMapFocus;
  rrPendingMapFocus=null;
  layer.replaceChildren();labels.replaceChildren();tooltip.style.display='none';
- const sc=fit*zoom,visible=[],mapDetail=rrMapDetail();
+ const sc=fit*zoom,visible=[];
  const rrTrip=rrTripFocus();app.classList.toggle('trip-focus',!!rrTrip);
  const selectedSet=new Set(selectedNames);
  const callPoints=new Map(Object.entries((selectedTrain||selectedRouteLine)?.callPoints||{}));
@@ -2177,9 +2197,9 @@ function drawMap(){
   labels.append(group);
  }
 }
-function zoomAt(factor,px=W/2,py=H/2,pause=0){
+function rrSetMapScale(factor,px,py){
  const old=zoom,next=Math.max(1,Math.min(rrMaxZoom(),old*factor)); // deep zoom for dense Regio areas
- if(Math.abs(old-next)<0.000001)return;
+ if(Math.abs(old-next)<0.000001)return false;
  // Preserve the point beneath the cursor, but keep the fitted map centred on zoom-out.
  const previous=fit*old,ns=fit*next;
  const wx=(px-offX)/previous,wy=(py-offY)/previous;
@@ -2190,6 +2210,10 @@ function zoomAt(factor,px=W/2,py=H/2,pause=0){
   const defaultY=(H-graphHeight*ns)/2-minY*ns;
   panX=px-wx*ns-defaultX;panY=py-wy*ns-defaultY;
  }
+ return true;
+}
+function zoomAt(factor,px=W/2,py=H/2,pause=0){
+ if(!rrSetMapScale(factor,px,py))return;
  rrPlaceWorld();rrRedrawSoon(pause);
 }
 // Keep the map transform responsive while labels and stations are re-laid out once the zoom settles.
@@ -2434,7 +2458,7 @@ function rrSetPhoneView(showMap,scroll=true){
  btn.querySelector('use').setAttribute('href',showMap?'#rr-ui-list':'#rr-ui-map');
  btn.querySelector('.rr-phone-toggle-text').textContent=showMap?'Timetable':'Map';
  if(scroll)window.scrollTo(0,0);
- if(showMap)requestAnimationFrame(()=>{resize();drawMap()});
+ if(showMap)requestAnimationFrame(()=>resize());
 }
 $('rrPhoneToggle').addEventListener('click',()=>rrSetPhoneView(!app.classList.contains('phone-map')));
 $('focusRoute').addEventListener('click',()=>{
@@ -2473,45 +2497,66 @@ function finishPan(e){
 }
 map.addEventListener('pointerup',finishPan);
 map.addEventListener('pointercancel',finishPan);
-// On touchscreens, retain native one-finger page scrolling. Two fingers control
-// the schematic map; their midpoint anchors zoom and their motion pans.
+// One finger scrolls the page. A two-finger gesture moves the map once per
+// frame, then refreshes track detail and labels after the fingers lift.
 let touchGesture=null,blockGestureClickUntil=0;
 function gesturePoint(touches){
  const a=touches[0],b=touches[1];
  return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
   distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
 }
-map.addEventListener('touchstart',e=>{
- if(e.touches.length<2)return;
+function rrStartTouchGesture(touches){
  rrStopZoomMotion();
- touchGesture=gesturePoint(e.touches);
+ rrCancelMapRedraw();
+ const {left,top}=map.getBoundingClientRect();
+ touchGesture={point:gesturePoint(touches),left,top,next:null,frame:0};
  blockGestureClickUntil=Date.now()+900;
+}
+function rrApplyTouchGesture(){
+ const gesture=touchGesture;
+ cancelAnimationFrame(gesture.frame);
+ gesture.frame=0;
+ const {point,next,left,top}=gesture;
+ if(!next)return;
+ rrSetMapScale(next.distance/point.distance,point.x-left,point.y-top);
+ panX+=next.x-point.x;
+ panY+=next.y-point.y;
+ rrPlaceWorld();
+ gesture.point=next;
+ gesture.next=null;
+}
+map.addEventListener('touchstart',e=>{
+ if(e.touches.length<2){
+  // A fresh tap can select a station immediately after a pinch.
+  if(!touchGesture){blockGestureClickUntil=0;moved=false}
+  return;
+ }
+ if(touchGesture)rrApplyTouchGesture();
+ rrStartTouchGesture(e.touches);
  e.preventDefault();
 },{passive:false});
 map.addEventListener('touchmove',e=>{
  if(e.touches.length<2)return;
- const next=gesturePoint(e.touches);
- if(!touchGesture){touchGesture=next;blockGestureClickUntil=Date.now()+900;e.preventDefault();return}
  e.preventDefault();
- const rect=map.getBoundingClientRect();
- // Zoom at the previous midpoint, then follow the new two-finger midpoint.
- zoomAt(next.distance/touchGesture.distance,
-  touchGesture.x-rect.left,touchGesture.y-rect.top,120);
- panX+=next.x-touchGesture.x;
- panY+=next.y-touchGesture.y;
- rrPlaceWorld();rrRedrawSoon(120);
- touchGesture=next;
- blockGestureClickUntil=Date.now()+900;
+ if(!touchGesture){rrStartTouchGesture(e.touches);return}
+ touchGesture.next=gesturePoint(e.touches);
+ if(!touchGesture.frame)touchGesture.frame=requestAnimationFrame(rrApplyTouchGesture);
 },{passive:false});
 function endTouchGesture(e){
- if(e.touches.length>=2)touchGesture=gesturePoint(e.touches);
- else if(touchGesture){touchGesture=null;blockGestureClickUntil=Date.now()+900;rrRedraw()}
+ if(!touchGesture)return;
+ rrApplyTouchGesture();
+ if(e.touches.length>=2)touchGesture.point=gesturePoint(e.touches);
+ else{
+  touchGesture=null;
+  blockGestureClickUntil=Date.now()+900;
+  rrRedrawSoon();
+ }
 }
 map.addEventListener('touchend',endTouchGesture,{passive:true});
 map.addEventListener('touchcancel',endTouchGesture,{passive:true});
 // A drag must never activate the station click underneath it.
 map.addEventListener('click',e=>{
- if(moved||Date.now()<blockGestureClickUntil){e.preventDefault();e.stopImmediatePropagation()}
+ if(moved||touchGesture||Date.now()<blockGestureClickUntil){e.preventDefault();e.stopImmediatePropagation()}
 },true);
 map.addEventListener('wheel',e=>{
  if(!e.deltaY)return;
