@@ -1607,7 +1607,7 @@ function chooseTrain(t,openDrawer=true,ret=null){rrTrainReturn=ret&&{...ret,trai
 function clear(){rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;selectedTrain=null;selectedPath=[];selectedNames=currentStation?[currentStation]:[];manualTrace=false;routeWorld.replaceChildren();drawBoard();$('focusRoute').hidden=true;detail.innerHTML=`<div class="empty">Select ${viewMode==='arrivals'?'an arrival':'a departure'}.</div>`;app.classList.remove('detail-open');requestAnimationFrame(resize);drawMap()}
 // Shared schematic edges get smooth, adjacent half-width colour bands using
 // a single perpendicular gradient stroke; transfer-ring halves match these bands.
-const RR_ROUTE_WIDTH=5.5;
+const RR_ROUTE_WIDTH=5.5,RR_OUTLINED_ROUTE_WIDTH=6.5;
 const RR_ROUTE_LABEL_CLEARANCE=7;   // half the 10 px route casing, plus 2 px of space
 let rrJourneyEdges=new Map(),rrRouteRenderedScale=null;
 function rrTrackKey(a,b){return a<b?`${a}:${b}`:`${b}:${a}`}
@@ -1649,6 +1649,11 @@ function rrHighlightedWalks(){
  }
  return paths;
 }
+function rrRouteStroke(d,stroke,outline,attributes={}){
+ const path=se('path',{d,class:'route-line',stroke,...attributes});
+ if(outline)path.style.strokeWidth=String(RR_OUTLINED_ROUTE_WIDTH);
+ return path;
+}
 function drawRoute(){
  routeWorld.replaceChildren();rrRouteRenderedScale=fit*zoom;
  rrJourneyEdges=new Map();
@@ -1665,8 +1670,8 @@ function drawRoute(){
    // The boundary is recorded at the exact calling point, not the nearest
    // matching node elsewhere on a route that revisits the same tracks.
    routeWorld.append(
-    se('path',{d:makePath(selectedPath.slice(0,boundary+1)),class:'route-line',stroke:RR_UI_CSS_COLOR('--passed')}),
-    se('path',{d:makePath(selectedPath.slice(boundary)),class:'route-line',stroke:rrVisibleServiceAccent(routeColor)}),
+    rrRouteStroke(makePath(selectedPath.slice(0,boundary+1)),RR_UI_CSS_COLOR('--passed'),routeOutline),
+    rrRouteStroke(makePath(selectedPath.slice(boundary)),rrVisibleServiceAccent(routeColor),routeOutline),
     ...(routeOutline?[se('path',{d:makePath(selectedPath),class:'route-line-core'})]:[])
    );
    return;
@@ -1676,7 +1681,7 @@ function drawRoute(){
  if(!selectedJourney||segments.length<2){
   const cores=[];
   for(const {path,color,outline} of segments){if(path.length<2)continue;
-   routeWorld.append(se('path',{d:makePath(path),class:'route-line',stroke:rrVisibleServiceAccent(color)}));
+   routeWorld.append(rrRouteStroke(makePath(path),rrVisibleServiceAccent(color),outline??routeOutline));
    if(outline??routeOutline)cores.push(se('path',{d:makePath(path),class:'route-line-core'}));}
   routeWorld.append(...cores);   // after every coloured stroke, so branches of one hollow line join without seams
   return;
@@ -1688,11 +1693,11 @@ function drawRoute(){
   const a=P[edge.a],b=P[edge.b],d=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
   const n=edge.colors.length;
   if(edge.outline)cores.push(se('path',{d,class:'route-line-core'}));
-  if(n===1){coloured.push(se('path',{d,class:'route-line',stroke:rrVisibleServiceAccent(edge.colors[0])}));continue;}
+  if(n===1){coloured.push(rrRouteStroke(d,rrVisibleServiceAccent(edge.colors[0]),edge.outline));continue;}
   // One full-width stroke, split into adjacent, equal-width colour bands.
   // Unlike independently offset short segments, a perpendicular hard-stop
   // gradient has no overlapping round caps or zigzag seams at graph nodes.
-  const normal=rrTrackNormal(edge.a,edge.b),halfWidth=RR_ROUTE_WIDTH/(2*sc);
+  const normal=rrTrackNormal(edge.a,edge.b),halfWidth=(edge.outline?RR_OUTLINED_ROUTE_WIDTH:RR_ROUTE_WIDTH)/(2*sc);
   const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
   const id=`rr-shared-track-${gradientIndex++}`;
   const gradient=se('linearGradient',{id,gradientUnits:'userSpaceOnUse',
@@ -1705,7 +1710,7 @@ function drawRoute(){
     se('stop',{offset:`${end}%`,'stop-color':rrVisibleServiceAccent(color)}));
   }
   gradients.append(gradient);
-  coloured.push(se('path',{d,class:'route-line',stroke:`url(#${id})`,
+  coloured.push(rrRouteStroke(d,`url(#${id})`,edge.outline,{
    'data-shared-colors':edge.colors.map(rrVisibleServiceAccent).join(',')}));
  }
  routeWorld.append(gradients,...coloured,...cores);
@@ -2190,14 +2195,19 @@ function drawMap(){
    g.append(se('circle',{cx:x,cy:y,r:radius-1.2,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent(activeColors[0]),'stroke-width':2.4,'pointer-events':'none'}));
   }else if(mark&&mark.n<=1&&mark.cols.size===1&&s.sys==='L'){
    g.append(se('circle',{cx:x,cy:y,r:important?4.6:3.4,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent([...mark.cols][0]),'stroke-width':important?2.2:1.8,'pointer-events':'none'}));
-  }else if(mark){
-   const t=important?9:7.5,len=mark.span+t;   // across every line of the bundle
-   g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`,fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':important?2:1.5,'pointer-events':'none',class:'local-mark'}));
+  }else if(crossing||mark){
+   const t=important?9:7.5;
+   const ink={fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),
+    'stroke-width':important?2:1.5,'pointer-events':'none',class:'local-mark'};
+   if(crossing){
+    g.append(se('circle',{cx:x,cy:y,r:t/2,...ink}));
+   }else{
+    const len=mark.span+t;
+    g.append(se('rect',{x:-t/2,y:-len/2,width:t,height:len,rx:t/2,transform:`translate(${x} ${y}) rotate(${mark.ang*180/Math.PI})`,...ink}));
+   }
   }else{
-   // under All the lines are one neutral system, so a one-network station's ring is the neutral line colour too; interchanges keep
-   // theirs; a network filter keeps each network's colour (user 2026-11-22)
-   // The overview crossing joins two Local lines, even though its system code is only L.
-   const ring=crossing?RR_UI_CSS_COLOR('--ink'):s.sys.length>1?RR_UI_CSS_COLOR('--muted-slate'):focus==='all'?RR_UI_CSS_COLOR('--rail-neutral'):s.sys==='R'?RR_UI_CSS_COLOR('--rail-regio'):s.sys==='L'?RR_UI_CSS_COLOR('--rail-local'):RR_UI_CSS_COLOR('--rail');
+   // The network filter controls the ring colour for ordinary stations.
+   const ring=s.sys.length>1?RR_UI_CSS_COLOR('--muted-slate'):focus==='all'?RR_UI_CSS_COLOR('--rail-neutral'):s.sys==='R'?RR_UI_CSS_COLOR('--rail-regio'):s.sys==='L'?RR_UI_CSS_COLOR('--rail-local'):RR_UI_CSS_COLOR('--rail');
    const r=important?5:s.sys.length>1?3.9:s.regio?2.7:3.4;
    g.append(se('circle',{cx:x,cy:y,r,fill:RR_UI_CSS_COLOR('--surface'),stroke:ring,'stroke-width':important?2.2:s.regio?1.4:1.7,'pointer-events':'none'}));
   }
