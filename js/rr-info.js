@@ -1690,8 +1690,6 @@ function drawRoute(){
    routeWorld.append(rrRouteStroke(makePath(path),rrVisibleServiceAccent(color),outline??routeOutline));
    if(outline??routeOutline)cores.push(se('path',{d:makePath(path),class:'route-line-core'}));}
   routeWorld.append(...cores);   // after every coloured stroke, so branches of one hollow line join without seams
-  if(!selectedTrain&&selectedRouteLine?.network==='Peiting'&&rrLocalLetter(selectedRouteLine)==='J')
-   rrDrawPeitingJLabels(routeWorld,fit*zoom);
   return;
  }
  rrJourneyEdges=rrJourneyEdgeIndex(segments);
@@ -2541,42 +2539,9 @@ function rrPeitingJParts(){
  while(shared<Math.min(...paths.map(path=>path.length))&&paths[0][shared]===paths[1][shared])shared++;
  if(shared<2||paths.some(path=>path.length<=shared))return null;
  const trunk=paths[0].slice(0,shared);
- const branches=paths.map((path,i)=>{
-  const exclusive=path.slice(shared-1);
-  let km=0;
-  let point=P[exclusive[1]];
-  for(let j=1;j<exclusive.length;j++){
-   const a=P[exclusive[j-1]],b=P[exclusive[j]],segment=Math.hypot(b[0]-a[0],b[1]-a[1]);
-   const goal=2.7*RR_UNITS_PER_KM;
-   if(km+segment>=goal&&segment>0){
-    const f=(goal-km)/segment;
-    point=[a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])];
-    break;
-   }
-   km+=segment;
-  }
-  return {path:exclusive,point,train:trains[i]};
- });
+ const branches=paths.map(path=>({path:path.slice(shared-1)}));
  rrPeitingJ={trunk,branches};
  return rrPeitingJ;
-}
-function rrDrawPeitingJLabels(layer,scale){
- const parts=rrPeitingJParts();
- if(!parts||!Number.isFinite(scale)||scale<=0)return;
- const points=parts.branches.map(branch=>branch.point);
- const pixels=Math.hypot(points[0][0]-points[1][0],points[0][1]-points[1][1])*scale;
- if(pixels<12)return;
- for(let i=0;i<parts.branches.length;i++){
-  const {point,train}=parts.branches[i];
-  const other=points[1-i];
-  const length=Math.hypot(point[0]-other[0],point[1]-other[1]);
-  const x=(point[0]-other[0])/length,y=(point[1]-other[1])/length;
-  const text=se('text',{x:7*x,y:7*y,'dominant-baseline':'central','text-anchor':x<0?'end':'start',
-   transform:`translate(${point.join(' ')}) scale(${1/scale})`,class:'peiting-j-branch-label',
-   'data-branch':train.line,fill:rrVisibleServiceAccent(rrMapColor(train))});
-  text.textContent=`${train.line} · ${train.dest}`;
-  layer.append(text);
- }
 }
 function drawLocalColours(){
  const g=$('localColours');if(!g)return;
@@ -2670,7 +2635,6 @@ function drawLocalColours(){
   path.style.strokeWidth=String(widths.get(c));
   g.append(path);
  }
- if(net==='Peiting'||(!net&&(!onlyKey||only.has('Peiting'))))rrDrawPeitingJLabels(g,sc);
 }
 // Choosing a station brings it into view, close enough to see its neighbours (about 50 km across the map's shorter side);
 // a map already zoomed in further stays at its zoom.
