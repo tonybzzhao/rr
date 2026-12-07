@@ -2524,3 +2524,13 @@ body{font-size:14px}
 
 
 .label[data-route-label]{stroke:none}
+
+.peiting-j-branch-label {
+ font-size: 11px;
+ font-weight: 650;
+ paint-order: stroke;
+ stroke: var(--map-land);
+ stroke-width: 3px;
+ stroke-linejoin: round;
+ pointer-events: none;
+}
