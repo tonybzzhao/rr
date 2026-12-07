@@ -2083,49 +2083,6 @@ function rrRegionLabelOverlap(a,b,pad) {
   Math.abs((a.cx-other.cx)*x+(a.cy-other.cy)*y) < radius(a,x,y)+radius(other,x,y)+pad);
 }
 
-function rrDrawRiverNames(placedGrid, dotGrid, segGrid, overlays) {
- if (!GRAPH.riverLabels?.length || fit*zoom*RR_UNITS_PER_KM < .45) return;
- ctx.font = "italic 400 12px 'RR Glyphs',Frutiger,Arial";
- for (const {label, state, systemId, anchors} of GRAPH.riverLabels) {
-  const halfWidth = ctx.measureText(label).width/2, halfHeight = 7;
-  const visible = anchors.map(([x,y,angle]) => ({...rrProjectScreenPoint(x,y),angle}))
-   .filter(({x,y}) => x > 5 && x < W-5 && y > 5 && y < H-5)
-   .sort((a,b) => Math.hypot(a.x-W/2,a.y-H/2)-Math.hypot(b.x-W/2,b.y-H/2));
-  place: for (const keepOffTrack of [true,false]) for (const {x,y,angle} of visible) {
-   const radians = angle*Math.PI/180, tx = Math.cos(radians), ty = Math.sin(radians);
-   const nx = -ty, ny = tx;
-   const w = 2*(Math.abs(tx)*halfWidth+Math.abs(nx)*halfHeight);
-   const h = 2*(Math.abs(ty)*halfWidth+Math.abs(ny)*halfHeight);
-   for (const offset of [-10,10,-16,16]) {
-    const cx = x+offset*nx, cy = y+offset*ny;
-    const box = {x:cx-w/2,y:cy-h/2,w,h,cx,cy,tx,ty,nx,ny,halfWidth,halfHeight};
-    const right = box.x+w, bottom = box.y+h;
-    if (box.x < 5 || right > W-5 || box.y < 5 || bottom > H-5 ||
-        overlays.some(p => rrRegionLabelOverlap(box,p,5))) continue;
-    if (placedGrid.some(box.x-5,box.y-5,right+5,bottom+5,p =>
-      !p.dead && rrRegionLabelOverlap(box,p,4))) continue;
-    const local = (px,py) => [(px-cx)*tx+(py-cy)*ty,(px-cx)*nx+(py-cy)*ny];
-    const rect = {x:-halfWidth,y:-halfHeight,w:2*halfWidth,h:2*halfHeight};
-    if (dotGrid.some(box.x-5,box.y-5,right+5,bottom+5,v => {
-     if (v.hidden) return false;
-     const {x1,y1,x2,y2,r} = v.m;
-     const [a,b] = local(x1,y1), [c,d] = local(x2,y2);
-     return rrMarkGap(rect,{x1:a,y1:b,x2:c,y2:d,r}) < 2;
-    })) continue;
-    if (keepOffTrack && segGrid.some(box.x,box.y,right,bottom,([a,b,c,d]) =>
-      lineRect(...local(a,b),...local(c,d),rect))) continue;
-    const text = se('text',{transform:`translate(${cx} ${cy}) rotate(${angle})`,
-     class:'river-name','text-anchor':'middle','dominant-baseline':'central',
-     'data-river-system':systemId,'data-river-state':state});
-    text.textContent = label;
-    labels.append(text);
-    placedGrid.add(box.x,box.y,right,bottom,box);
-    break place;
-   }
-  }
- }
-}
-
 // Treat the surveyed platforms of one interchange as stops of the same station.
 const rrLinkedLocalStations=new Set((GRAPH.platformConnections||[]).map(link=>link.station));
 
@@ -2446,7 +2403,6 @@ function drawMap(){
  for(const v of visible)if(v.hidden)v.g.remove();
  const regionNames = rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlayRects);
  if (regionNames?.result.childElementCount) labels.append(regionNames.result);
- rrDrawRiverNames(placedGrid, dotGrid, segGrid, overlayRects);
  for(const {name,chosen,important,mixedServiceInterchange,tripHub,fontSize} of plan){
   if (regionNames?.displaced.has(chosen)) continue;
   const group=se('g',{class:'station-label',role:'button',tabindex:0,'aria-label':`Show departures at ${name}`,'data-station':name});
