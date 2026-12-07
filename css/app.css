@@ -2362,15 +2362,6 @@ body{font-size:14px}
  stroke-linejoin:round;
  pointer-events:none
 }
-.river-name{
- fill:var(--muted);
- font:italic 400 12px 'RR Glyphs',Frutiger,Arial,sans-serif;
- paint-order:stroke;
- stroke:var(--map-land);
- stroke-width:2.5px;
- stroke-linejoin:round;
- pointer-events:none
-}
 /* lakes and rivers (geographic map): the sea colour; a river keeps a hairline at every zoom */
 .water{fill:var(--map);stroke:var(--map);stroke-width:.6px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 /* major rivers (tools/HYDROLOGY_FORMAT.md): water-coloured lines; lakes are drawn as .water */
