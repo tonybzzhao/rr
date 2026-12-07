@@ -220,7 +220,6 @@ body,.app{background:var(--rr-canvas)}
    (white fill on the canvas, 10px corners, soft shadow, neutral text),
    spaced from the cards above and below by the standard 10px gap. */
 .details-body .back-to-train{display:inline-flex!important;align-items:center;gap:8px!important;height:36px;box-sizing:border-box;margin:0 0 var(--rr-gap)!important;padding:0 14px 0 12px!important;border:0!important;border-radius:var(--rr-radius-control)!important;background:var(--surface)!important;box-shadow:var(--rr-card-shadow);color:var(--ink-strong)!important;font-size:13px!important;font-weight:500!important;line-height:1!important}
-.details-body .back-to-train:hover{background:var(--control-hover)!important;color:var(--ui)!important}
 .details-body .back-to-train span[aria-hidden]{font-size:16px!important;line-height:1}
 .details-body .back-to-train .service{margin-left:2px;font-size:11px;font-weight:500;line-height:normal;align-self:center!important}   /* the square badge (A, S1) too: centred in the button, not pinned to its top */
 
@@ -1211,11 +1210,12 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
   overflow-wrap:normal!important;word-break:normal;white-space:normal
  }
 }
-/* back buttons (back to train / back to journey; user 2026-11-22 "slightly more prominent", "blue is not neutral!", "do not create
-   new colors. use unified colour palette"): the canvas fill of the cards below it (--rr-canvas), flat like them; hover adds the grey
-   stroke outline */
+/* Match the station detail actions, keeping the keyboard focus outline separate. */
 .details-body .back-to-train{background:var(--rr-canvas)!important;box-shadow:none!important}
-.details-body .back-to-train:hover{background:var(--rr-canvas)!important;box-shadow:inset 0 0 0 1px var(--stroke)!important}
+@media (hover:hover){
+ .details-body .back-to-train:hover{background:var(--hover)!important}
+}
+.details-body .back-to-train:active{background:var(--pressed)!important}
 /* RR Services mark (user 2026-11-22 "rr symbol slightly smaller"): it filled its icon box edge to edge; inset it so it reads at the
    weight of the other pictograms, box and row alignment unchanged */
 .fac-rr{box-sizing:border-box!important;padding:0 2.5px!important}
