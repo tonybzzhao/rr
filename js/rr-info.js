@@ -2586,7 +2586,7 @@ function drawLocalColours(){
  // each line one continuous stroke (user 2026-11-20: "local colored line breaking"): a piece's lane offset used to be drawn as
  // its own short stroke, so pieces pulled apart at every bend. Now each colour's pieces are chained and the offset lines meet
  // at a mitre point (or halfway, where the lane changes or the bend is too sharp).
- const byCol=new Map(),f=v=>v.toFixed(2);
+ const byCol=new Map(),f=v=>v.toFixed(2),stationPoints=rrLocalStationMarks();
  const widths=new Map();
  const lanes=new Map(),rrLocalEdgeCount=new Map();   // colour -> Map(edge key -> offset along the edge's lane frame normal); lines per piece
  // One lane frame per piece of track, the same way along the whole bundle (user 2026-11-20 "what is this?": the frame came
@@ -2641,9 +2641,16 @@ function drawLocalColours(){
     if(Math.abs(cr)>0.02){const t=((b0[0]-a0[0])*B.d[1]-(b0[1]-a0[1])*B.d[0])/cr,q=[a0[0]+A.d[0]*t,a0[1]+A.d[1]*t];if(Math.hypot(q[0]-v[0],q[1]-v[1])<=4*gap+1e-9)m=q}
     pts.push(m)}
    const z=seg.at(-1);pts.push(fork(ch.at(-1))||[z.q[0]+z.off[0],z.q[1]+z.off[1]]);
-   // a lane step on a very short piece of track left two points almost on top of each other, and the line doubled back
-   // between them (a hook); points closer than half a lane gap to the last kept point are dropped (ends always kept)
-   for(let i=pts.length-2;i>0;i--)if(Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])<gap/2)pts.splice(i,1);
+   // Lane offsets can introduce a short backward step at a junction. Keep forward track vertices and station points.
+   let last=0,kept=1;
+   for(let i=1;i+1<pts.length;i++){
+    const [x,y]=pts[i],[lastX,lastY]=pts[kept-1],dx=x-lastX,dy=y-lastY;
+    const [railX,railY]=P[ch[i]],[lastRailX,lastRailY]=P[ch[last]];
+    const reverses=dx*(railX-lastRailX)+dy*(railY-lastRailY)<0;
+    if(reverses&&Math.hypot(dx,dy)<gap/2&&!stationPoints.has(ch[i]))continue;
+    pts[kept++]=pts[i];last=i;
+   }
+   pts[kept++]=pts.at(-1);pts.length=kept;
    // a smooth curve through every point (Catmull-Rom as Bezier; user 2026-11-20 "curve, not zig zag"): it still passes
    // through each station's point, so the markers stay on the line
    d+='M'+f(pts[0][0])+' '+f(pts[0][1]);
