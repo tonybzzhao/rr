@@ -2475,12 +2475,20 @@ function rrZoomStep(now){
    "RR Local <network>" (train, route and station details) opens that network's page and fits the map to it. */
 const RR_LOCAL_COLOUR_ZOOM=5,RR_UNITS_PER_KM=GRAPH.unitsPerKilometre??(1.93/0.857);
 let rrLocalEdges=null;
+const rrLocalOverviewTermini=new Map();
 function rrLocalLetter(t){return t.network==='Havenbolme'?t.line:String(t.line).replace(/\d+/g,'')}   // passengers see the letter only (S-lines are lines of their own)
 function rrLocalNetworkEdges(){   // network -> Map('a_b' (a<b) -> line colours on that track, in letter order)
  if(rrLocalEdges)return rrLocalEdges;rrLocalEdges=new Map();const seen=new Set();
  const L=TRAINS.filter(t=>t.type==='Local').sort((a,b)=>String(a.line).localeCompare(String(b.line),undefined,{numeric:true}));
  for(const t of L){const col=rrMapColor(t),k0=t.network+'|'+t.mp+'|'+col;if(seen.has(k0))continue;seen.add(k0);
   if(!rrLocalEdges.has(t.network))rrLocalEdges.set(t.network,new Map());const m=rrLocalEdges.get(t.network),r=getTrainPath(t);
+  for(const [name,point] of [[t.route[0]?.[0],r[0]],[t.route.at(-1)?.[0],r.at(-1)]]){
+   const crossing=rrLocalPlatformCrossings.get(name);
+   if(crossing&&point!=null&&point===rrCallMapPoint(t,name)){
+    if(!rrLocalOverviewTermini.has(col))rrLocalOverviewTermini.set(col,new Map());
+    rrLocalOverviewTermini.get(col).set(point,crossing);
+   }
+  }
   for(let i=1;i<r.length;i++){const a=Math.min(r[i-1],r[i]),b=Math.max(r[i-1],r[i]);if(a===b)continue;const k=a+'_'+b;if(!m.has(k))m.set(k,[]);if(!m.get(k).includes(col))m.get(k).push(col)}}
  return rrLocalEdges}
 // Limit the width of the largest bundle in each city without combining its route colours.
@@ -2542,6 +2550,31 @@ function rrPeitingJParts(){
  const branches=paths.map(path=>({path:path.slice(shared-1)}));
  rrPeitingJ={trunk,branches};
  return rrPeitingJ;
+}
+// A linked interchange has one overview dot at its track crossing. If a
+// terminating service reaches that crossing before its own boarding point,
+// end its overview stroke there. Individual train paths use the platforms.
+function rrLocalTerminusTrim(chain,termini,fromStart){
+ const step=fromStart?1:-1,first=fromStart?0:chain.length-1;
+ const crossing=termini?.get(chain[first]);
+ if(!crossing)return null;
+ const limit=RR_UNITS_PER_KM,tolerance=limit*.015;
+ let distance=0,best=null;
+ for(let i=first;i+step>=0&&i+step<chain.length&&distance<=limit;i+=step){
+  const a=P[chain[i]],b=P[chain[i+step]],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+  if(!length)continue;
+  const t=((crossing[0]-a[0])*dx+(crossing[1]-a[1])*dy)/(length*length);
+  if(t>=-1e-6&&t<=1+1e-6&&distance+t*length<=limit){
+   const error=Math.hypot(crossing[0]-a[0]-t*dx,crossing[1]-a[1]-t*dy);
+   if(error<=tolerance&&(!best||error<best.error)){
+    const next=i+step;
+    const edge=t>=1-1e-6&&next+step>=0&&next+step<chain.length?Math.min(next,next+step):Math.min(i,next);
+    best={edge,point:crossing,error};
+   }
+  }
+  distance+=length;
+ }
+ return best;
 }
 function drawLocalColours(){
  const g=$('localColours');if(!g)return;
@@ -2625,25 +2658,29 @@ function drawLocalColours(){
    const [lo,hi]=FR.get(best)||best.split('_').map(Number),L=Math.hypot(P[hi][0]-P[lo][0],P[hi][1]-P[lo][1])||1,o=em.get(best)||0;
    return [P[u][0]-(P[hi][1]-P[lo][1])/L*o,P[u][1]+(P[hi][0]-P[lo][0])/L*o]};
   let d='';
-  for(const ch of chains){
+  const termini=rrLocalOverviewTermini.get(c);
+  for(const chain of chains){
+   const first=adj.get(chain[0]).length===1?rrLocalTerminusTrim(chain,termini,true):null;
+   const last=adj.get(chain.at(-1)).length===1?rrLocalTerminusTrim(chain,termini,false):null;
+   const ch=chain.slice(first?.edge??0,(last?.edge??chain.length-2)+2);
    const seg=[];for(let i=0;i+1<ch.length;i++){const a=ch[i],b=ch[i+1],[x1,y1]=P[a],[x2,y2]=P[b],L=Math.hypot(x2-x1,y2-y1)||1;
     const [lo,hi]=FR.get(key(a,b))||[Math.min(a,b),Math.max(a,b)],[cx1,cy1]=P[lo],[cx2,cy2]=P[hi],Lc=Math.hypot(cx2-cx1,cy2-cy1)||1,o=em.get(key(a,b))||0;
     seg.push({p:[x1,y1],q:[x2,y2],d:[(x2-x1)/L,(y2-y1)/L],off:[-(cy2-cy1)/Lc*o,(cx2-cx1)/Lc*o]})}
    if(!seg.length)continue;
-   const pts=[fork(ch[0])||[seg[0].p[0]+seg[0].off[0],seg[0].p[1]+seg[0].off[1]]];
+   const pts=[first?.point||fork(ch[0])||[seg[0].p[0]+seg[0].off[0],seg[0].p[1]+seg[0].off[1]]];
    for(let i=1;i<seg.length;i++){const A=seg[i-1],B=seg[i],v=B.p,a0=[v[0]+A.off[0],v[1]+A.off[1]],b0=[v[0]+B.off[0],v[1]+B.off[1]];
     const cr=A.d[0]*B.d[1]-A.d[1]*B.d[0];let m=[(a0[0]+b0[0])/2,(a0[1]+b0[1])/2];
     if(Math.abs(cr)>0.02){const t=((b0[0]-a0[0])*B.d[1]-(b0[1]-a0[1])*B.d[0])/cr,q=[a0[0]+A.d[0]*t,a0[1]+A.d[1]*t];if(Math.hypot(q[0]-v[0],q[1]-v[1])<=4*gap+1e-9)m=q}
     pts.push(m)}
-   const z=seg.at(-1);pts.push(fork(ch.at(-1))||[z.q[0]+z.off[0],z.q[1]+z.off[1]]);
+   const z=seg.at(-1);pts.push(last?.point||fork(ch.at(-1))||[z.q[0]+z.off[0],z.q[1]+z.off[1]]);
    // Lane offsets can introduce a short backward step at a junction. Keep forward track vertices and station points.
-   let last=0,kept=1;
+   let lastKept=0,kept=1;
    for(let i=1;i+1<pts.length;i++){
     const [x,y]=pts[i],[lastX,lastY]=pts[kept-1],dx=x-lastX,dy=y-lastY;
-    const [railX,railY]=P[ch[i]],[lastRailX,lastRailY]=P[ch[last]];
+    const [railX,railY]=P[ch[i]],[lastRailX,lastRailY]=P[ch[lastKept]];
     const reverses=dx*(railX-lastRailX)+dy*(railY-lastRailY)<0;
     if(reverses&&Math.hypot(dx,dy)<gap/2&&!stationPoints.has(ch[i]))continue;
-    pts[kept++]=pts[i];last=i;
+    pts[kept++]=pts[i];lastKept=i;
    }
    pts[kept++]=pts.at(-1);pts.length=kept;
    // a smooth curve through every point (Catmull-Rom as Bezier; user 2026-11-20 "curve, not zig zag"): it still passes
