@@ -2558,14 +2558,43 @@ function drawLocalColours(){
  // One lane frame per piece of track, the same way along the whole bundle (user 2026-11-20 "what is this?": the frame came
  // from the order of the end points' numbers, so neighbouring pieces could face opposite ways and the lanes swapped sides -
  // the lines crossed between stations in fans). Walked piece to piece: a neighbour faces the way that turns least.
- const FR=new Map(),kOf=(a,b)=>a<b?a+'_'+b:b+'_'+a,nbr=new Map();
- for(const [n,m] of rrLocalNetworkEdges()){if(net&&n!==net)continue;if(onlyKey&&!only.has(n))continue;for(const k of m.keys()){const [a,b]=k.split('_').map(Number);for(const u of [a,b]){if(!nbr.has(u))nbr.set(u,[]);nbr.get(u).push(k)}}}
- for(const k0 of new Set([...nbr.values()].flat())){if(FR.has(k0))continue;
-  const [a0,b0]=k0.split('_').map(Number),east=P[b0][0]-P[a0][0]>0||(P[b0][0]===P[a0][0]&&P[b0][1]>P[a0][1]);FR.set(k0,east?[a0,b0]:[b0,a0]);
-  const queue=[k0];while(queue.length){const k=queue.pop(),[u,v]=FR.get(k),du=[P[v][0]-P[u][0],P[v][1]-P[u][1]];
-   for(const [end,dir] of [[v,1],[u,-1]])for(const k2 of nbr.get(end)||[]){if(FR.has(k2))continue;const [c,d]=k2.split('_').map(Number),w=c===end?d:c;
-    const dw=[(P[w][0]-P[end][0])*dir,(P[w][1]-P[end][1])*dir],fwd=du[0]*dw[0]+du[1]*dw[1]>=0;   // continue the way we came
-    FR.set(k2,(dir===1)===fwd?[end,w]:[w,end]);queue.push(k2)}}}
+ const FR=new Map(),kOf=(a,b)=>a<b?a+'_'+b:b+'_'+a,nbr=new Map(),bundles=new Map();
+ for(const [n,m] of rrLocalNetworkEdges()){
+  if((net&&n!==net)||(onlyKey&&!only.has(n)))continue;
+  for(const [k,colours] of m){
+   const [a,b]=k.split('_').map(Number);
+   bundles.set(k,colours.join(','));
+   for(const u of [a,b]){if(!nbr.has(u))nbr.set(u,[]);nbr.get(u).push(k)}
+  }
+ }
+ // Finish orienting a shared corridor before crossing into a different
+ // bundle. Otherwise an intersecting loop can orient each half from
+ // opposite directions and make the colours swap sides at the junction.
+ const orient=(first,direction)=>{
+  const front=[[first,direction]];
+  for(let i=0;i<front.length;i++){
+   const [start,heading]=front[i];
+   if(FR.has(start))continue;
+   const bundle=bundles.get(start),queue=[start];
+   FR.set(start,heading);
+   while(queue.length){
+    const k=queue.pop(),[u,v]=FR.get(k),du=[P[v][0]-P[u][0],P[v][1]-P[u][1]];
+    for(const end of [u,v])for(const next of nbr.get(end)||[]){
+     if(FR.has(next))continue;
+     const [a,b]=next.split('_').map(Number),w=a===end?b:a;
+     const towards=(P[w][0]-P[end][0])*du[0]+(P[w][1]-P[end][1])*du[1];
+     const heading=(towards>=0)?[end,w]:[w,end];
+     if(bundles.get(next)!==bundle){front.push([next,heading]);continue}
+     FR.set(next,heading);queue.push(next);
+    }
+   }
+  }
+ };
+ for(const k of bundles.keys()){
+  if(FR.has(k))continue;
+  const [a,b]=k.split('_').map(Number),east=P[b][0]>P[a][0]||(P[b][0]===P[a][0]&&P[b][1]>P[a][1]);
+  orient(k,east?[a,b]:[b,a]);
+ }
  // The line order comes from the published line list and stays fixed on consecutive pieces.
  // A branch can change sides at a junction, but shared lanes never exchange places mid-corridor.
  for(const [n,m] of rrLocalNetworkEdges()){
