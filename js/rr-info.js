@@ -3765,16 +3765,15 @@ function rrJourneyDepartureDate(j){
 function rrJourneyConnectionList(journey){
  const list=document.createElement('ol');
  list.className='journey-via';list.setAttribute('role','list');list.hidden=true;
- const add=(label,station,minutes)=>{
+ const add=(label,station,minutes,icon)=>{
   const item=document.createElement('li'),place=document.createElement('span');
-  if(label==='Walk to'){
-   place.className='journey-walking-place';
-   place.innerHTML=RR_WALK_ICON;
-   const prefix=document.createElement('span');
-   prefix.className='rr-sr-only';
-   prefix.textContent='Walk to ';
-   prefix.dataset.rrFr='Marcher jusqu’à ';
-   place.append(prefix,station);
+  if(icon){
+   place.className='journey-transfer-place';
+   place.innerHTML=`<svg class="rr-action-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#rr-ui-${icon}"></use></svg><span class="rr-sr-only"></span><span></span>`;
+   const prefix=place.children[1];
+   prefix.textContent=label+' ';
+   prefix.dataset.rrFr=icon==='change'?'Marcher de ':'Correspondance à ';
+   place.lastElementChild.textContent=station;
   }else place.textContent=label+' '+station;
   item.append(place);
   if(minutes!==undefined){
@@ -3787,11 +3786,12 @@ function rrJourneyConnectionList(journey){
  for(let i=0;i<=journey.legs.length;i++){
   const walk=journey.walks?.find(part=>part.before===i);
   const stop=journey.stopovers.find(stop=>stop.index===i-1&&stop.minutes);
+  const next=journey.legs[i];
   if(stop)add('Stopover at',stop.station,stop.minutes);
-  else if(walk)add('Walk to',walk.to,walk.minutes);
-  else if(i>0&&i<journey.legs.length){
+  else if(walk)add('Walk from',`${walk.from} → ${walk.to}`,(next?.dep??walk.arr)-walk.dep,'change');
+  else if(i>0&&next){
    const previous=journey.legs[i-1];
-   add('Change at',previous.to,journey.legs[i].dep-previous.arr);
+   add('Change at',previous.to,next.dep-previous.arr,'change-trains');
   }
   for(const via of journey.stopovers){
    if(via.index===i&&!via.minutes)add('Via',via.station);

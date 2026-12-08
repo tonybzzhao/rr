@@ -438,8 +438,9 @@ button{transition:background-color .12s ease,border-color .12s ease}
 }
 .journey-via[hidden]{display:none}
 .journey-via li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px;overflow-wrap:anywhere}
-.journey-walking-place{display:flex;align-items:center;gap:4px}
-.journey-walking-place .rr-walk-icon{width:16px;height:16px;flex:none}
+.journey-via li:has(.journey-transfer-place){align-items:start}
+.journey-transfer-place{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:6px}
+.journey-transfer-place .rr-action-icon{width:16px;height:16px;margin-block-start:1px}
 .journey-transfer-duration{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 .journey-more{width:calc(100% - 26px);margin:14px 13px 18px;border:1px solid var(--stroke);background:var(--surface);color:var(--ui-deep);border-radius:3px;padding:10px;font-size:12px;font-weight:500}
 .journey-more:hover{background:var(--control-hover)}
