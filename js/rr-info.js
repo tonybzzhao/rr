@@ -41,7 +41,7 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const isRing=p.ring===1||p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net==='Havenbolme'&&/^S1[12]$/.test(p.line));   // ring = 1: the builder's closed loop, any label or tier (2026-11-29)
  const ring=isRing?rrRingWay(p.mp):null;
  if(ring&&p.net==='Havenbolme')p.line=ring==='cw'?'S11':'S12';
- const label=ring&&p.type==='Local'&&p.net!=='Havenbolme'?'O':p.type==='Local'?(p.net==='Peiting'&&p.line==='J2'?p.line:p.line.replace(/\d+/g,'')):p.pat==='AX'?'AX':p.pat+' '+p.line,defaultPlatform=String(p.dir);
+ const label=ring&&p.type==='Local'&&p.net!=='Havenbolme'?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,defaultPlatform=String(p.dir);
  const platforms=Object.assign(Object.fromEntries(p.stops.map(n=>[n,defaultPlatform])),p.platforms);
  const plat=platforms[p.stops[0]]||defaultPlatform;
  for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
@@ -1193,10 +1193,7 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
  const legend=type==='Regio'&&many?`<div class="route-legend">${lanes.map(k=>`<span>${rrBadge(sample[k])} ${k==='RS'?'all stations':'main stations only'}</span>`).join('')}<span class="route-legend-map"><span class="map-key-rx" aria-hidden="true"></span>RX stop<span class="map-key-rs" aria-hidden="true"></span>RS only</span></div>`
   :'';
  const firstLast=type==='Local'?rrLocalFirstLast(trains,from):'';
- const peitingJ=type==='Local'&&net==='Peiting'&&lanes.includes('J')&&lanes.includes('J2');
- const branchLegend=peitingJ?'<div class="route-legend" data-peiting-j-branches>'+
-  ['J','J2'].map(k=>'<span>'+rrBadge(sample[k])+' '+rrStnText(dir1(k).dest)+'</span>').join('')+'</div>':'';
- detail.innerHTML=`<div class="train-hero route-hero" data-route="${type}|${net}|${line}"><div class="route-badges">${(type==='Regio'?lanes:[lanes[0]]).map(k=>rrBadge(sample[k])).join('')}</div><div class="route-op">${rrSystemLink(type,net,sample[lanes[0]])}</div>${rrLineEnds(ends[0],ends[1],rrTrainCss(sample[lanes[0]]),true)}</div>${deps}${firstLast}<section class="rr-card" style="--route:${rrTrainCss(sample[lanes[0]])}"><h3 class="rr-card-title">Route</h3>${pattern?`${pKey}<div class="route-pattern" style="--route:${rrTrainCss(sample[lanes[0]])}">${pRows}</div>`:localLayout?branchLegend+rrLocalRouteMarkup(localLayout,from):`${legend}<div class="route-diagram" style="--route:${rrTrainCss(sample[lanes[0]])};--lanes:${lanes.length}">${rows}</div>`}</section>`;
+ detail.innerHTML=`<div class="train-hero route-hero" data-route="${type}|${net}|${line}"><div class="route-badges">${(type==='Regio'?lanes:[lanes[0]]).map(k=>rrBadge(sample[k])).join('')}</div><div class="route-op">${rrSystemLink(type,net,sample[lanes[0]])}</div>${rrLineEnds(ends[0],ends[1],rrTrainCss(sample[lanes[0]]),true)}</div>${deps}${firstLast}<section class="rr-card" style="--route:${rrTrainCss(sample[lanes[0]])}"><h3 class="rr-card-title">Route</h3>${pattern?`${pKey}<div class="route-pattern" style="--route:${rrTrainCss(sample[lanes[0]])}">${pRows}</div>`:localLayout?rrLocalRouteMarkup(localLayout,from):`${legend}<div class="route-diagram" style="--route:${rrTrainCss(sample[lanes[0]])};--lanes:${lanes.length}">${rows}</div>`}</section>`;
  detail.querySelectorAll('.route-dep').forEach(b=>b.addEventListener('click',()=>{const row=upcoming(from).find(t=>t.id===b.dataset.train);if(row){setCurrentStation(from);chooseTrain(row)}}));
  detail.querySelectorAll('.route-stn').forEach(b=>b.addEventListener('click',()=>{setCurrentStation(b.dataset.station);fillStationInfo(b.dataset.station)}));
  if(localLayout){
@@ -1208,8 +1205,8 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
  // the map shows the whole line: every branch, in the line colour; RS-only stops get a small dot, RX stops a ring
  const full=lanes.map(dir1).sort((a,b)=>b.route.length-a.route.length)[0];
  selectedJourney=null;selectedLegPaths=[];selectedTrain=null;manualTrace=false;routeColor=rrMapColor(full);routeOutline=lanes.every(k=>rrOutline(dir1(k)));
- if(branched&&many){const parts=peitingJ?rrPeitingJParts():null;
-  const paths=parts?[parts.trunk,...parts.branches.map(branch=>branch.path)]:lanes.map(k=>getTrainPath(dir1(k)));
+ if(branched&&many){
+  const paths=lanes.map(k=>getTrainPath(dir1(k)));
   selectedLegPaths=paths.map(path=>({path,color:routeColor}));selectedPath=selectedLegPaths.flatMap(leg=>leg.path)}
  else selectedPath=getTrainPath(full);
  selectedNames=all;selectedRouteLine=full;
@@ -2579,20 +2576,6 @@ function rrApplySystemFocus(){if(!rrFocusSystem||rrFocusSystem.filter)rrFocusSys
   if(f)for(const [ids,col] of f.lines){if(ids.length<2)continue;const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M'+ids.map(i=>P[i][0]+' '+P[i][1]).join('L'));p.setAttribute('class','system-overlay-line');p.style.stroke=col;g.append(p)}}
  for(const el of layer.querySelectorAll('g[data-station]'))el.classList.toggle('off-system',!!f&&!f.names.has(el.dataset.station));
  for(const el of labels.querySelectorAll('.station-label'))el.classList.toggle('off-system',!!f&&!f.names.has((el.getAttribute('aria-label')||'').replace(/^Show departures at /,'')))}
-let rrPeitingJ=null;
-function rrPeitingJParts(){
- if(rrPeitingJ)return rrPeitingJ;
- const trains=['J','J2'].map(line=>TRAINS.find(t=>t.type==='Local'&&t.network==='Peiting'&&t.line===line&&t.dir===1&&!t.fast));
- if(trains.some(t=>!t))return null;
- const paths=trains.map(getTrainPath);
- let shared=0;
- while(shared<Math.min(...paths.map(path=>path.length))&&paths[0][shared]===paths[1][shared])shared++;
- if(shared<2||paths.some(path=>path.length<=shared))return null;
- const trunk=paths[0].slice(0,shared);
- const branches=paths.map(path=>({path:path.slice(shared-1)}));
- rrPeitingJ={trunk,branches};
- return rrPeitingJ;
-}
 // A linked interchange has one overview dot at its track crossing. If a
 // terminating service reaches that crossing before its own boarding point,
 // end its overview stroke there. Individual train paths use the platforms.
