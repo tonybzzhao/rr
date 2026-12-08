@@ -16,6 +16,11 @@ const rrRegioLineKey = (network, line) => `${network}|${line}`;
 const rrPublicRegioLine = (network, line) => rrPublicRegioLines.get(rrRegioLineKey(network,line)) ?? line;
 const rrWorkingRegioLine = (network, line) => rrWorkingRegioLines.get(rrRegioLineKey(network,line));
 function rrScheduledTrainId(pattern, label, minute) {
+ const assigned = pattern.trainIds?.[minute];
+ if (assigned) {
+  rrScheduledTrainIds.add(assigned);
+  return assigned;
+ }
  const time = String(Math.floor(minute / 60) % 24).padStart(2, '0');
  const minutes = String(minute % 60).padStart(2, '0');
  const prefix = pattern.type === 'Local' ? pattern.line
@@ -46,7 +51,7 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const plat=platforms[p.stops[0]]||defaultPlatform;
  for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
   const id=rrScheduledTrainId(p,label,s0);
-  TRAINS.push({id,workingKey:isNumberedRegio?'r-'+id:undefined,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platforms,callPoints:p.callPoints,ring})}}
+  TRAINS.push({id,formerIds:p.formerIds?.[s0],workingKey:isNumberedRegio?'r-'+id:undefined,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platforms,callPoints:p.callPoints,ring})}}
 /* Daily operations. The timetable is identical every day; what changes is
    the day's running: delays, cancellations and platform alterations. They are
    drawn from a seed made of Radeland's date, so every visitor sees the
@@ -2568,7 +2573,7 @@ function rrRegioFilterSystem(){
  if(rrRegioFilterKey!==key){rrRegioFilterKey=key;
   const nets=rrFilterNets(type),ts=TRAINS.filter(t=>t.type===type&&nets.includes(t.network)),col=RR_UI_CSS_COLOR(type==='Local'?'--rail-local':'--rail-regio');   /* the same colour as single-network station rings (user 2026-11-22) */
   rrRegioFilterFocus=nets.length?{type,net:nets.join('+')+(close?'@close':''),nets,filter:true,names:new Set(ts.flatMap(t=>t.route.map(r=>r[0]))),
-   lines:close?[]:[...new Map(ts.filter(t=>t.dir===1||t.ring).map(t=>[t.network+'|'+t.line+'|'+(t.pattern||'')+'|'+(t.ring||''),t])).values()].map(t=>[getTrainPath(t),col])}:null}
+   lines:close?[]:[...new Map(ts.filter(t=>t.dir===1||t.ring).map(t=>[t.network+'|'+t.line+'|'+(t.pattern||'')+'|'+(t.ring||'')+'|'+t.mp,t])).values()].map(t=>[getTrainPath(t),col])}:null}
  return rrRegioFilterFocus}
 function rrApplySystemFocus(){if(!rrFocusSystem||rrFocusSystem.filter)rrFocusSystem=rrRegioFilterSystem();const f=rrFocusSystem;app.classList.toggle('system-focus',!!f);
  let g=$('systemOverlay');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='systemOverlay';g.setAttribute('aria-hidden','true');routeWorld.before(g)}
@@ -2763,7 +2768,7 @@ function fillLocalSystem(net,from=currentStation,type='Local'){
    return `<button type="button" class="system-line system-line-tile${String(ts[0].line).length>2?' system-line-wide':''}" data-line="${ts[0].line}" title="Route details" aria-label="Line ${ts[0].line}: ${pats.map(t=>t.pattern+' '+t.line).join(', ')}"><span class="system-line-badges">${pats.map(t_=>rrBadge(t_)).join('')}</span></button>`}   // a compact tile per line, RX and RS side by side (user 2026-11-22: "more compact way to present")
   return `<button type="button" class="system-line" data-line="${ts[0].line}" title="Route details"><span class="system-line-badge">${rrBadge(ts[0])}</span>${rrLineEnds(a,z,rrTrainCss(ts[0]))}<svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`}).join('');
  rrDetailsHeading('Network details','rr-ui-more');$('focusRoute').hidden=false;rrLocalSystem=regio?null:net;
- rrFocusSystem={type,net,names:stations,lines:regio?[...new Map(trains.filter(t=>t.dir===1).map(t=>[t.line+'|'+t.pattern,t])).values()].map(t=>[getTrainPath(t),rrMapColor(t)]):[]};
+ rrFocusSystem={type,net,names:stations,lines:regio?[...new Map(trains.filter(t=>t.dir===1).map(t=>[t.line+'|'+t.pattern+'|'+t.mp,t])).values()].map(t=>[getTrainPath(t),rrMapColor(t)]):[]};
  detail.innerHTML=`<div class="train-hero system-hero" data-system="${net}" data-type="${type}"><div class="system-name">${rrServiceLabel(type,net)}</div></div>
  <section class="rr-card"><h3 class="rr-card-title">Lines</h3><div class="system-lines${regio?' system-lines-tiles':' system-lines-local'}">${lines}</div></section>
  <!-- no change-station list: which trains call where is on each station's page (user 2026-11-21: "is this really useful?") -->
@@ -4700,6 +4705,12 @@ rrSetLanguage(rrInitialLanguage);
    restores that view. */
 let rrApplyingHash=false;
 const rrMainlineByLink = new Map(TRAINS.filter(train=>train.workingKey).map(train=>[train.workingKey,train.id]));
+for (const train of TRAINS) {
+ for (const id of train.formerIds || []) {
+  rrMainlineByLink.set(id,train.id);
+  rrMainlineByLink.set('r-'+id,train.id);
+ }
+}
 const rrLegacyMainlineLinks = new Map(TRAINS.filter(train=>train.legacyNumber).map(train=>[train.legacyNumber,train.workingKey]));
 function rrTrainLink(train){return train.workingKey||train.id}
 function rrLinkedTrainId(id){
