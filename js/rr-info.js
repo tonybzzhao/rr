@@ -208,7 +208,7 @@ const RR_LOCAL_COLORS={O:'#5A6B7B',A:'#D3141E',B:'#C25500',C:'#00803A',D:'#005EA
 // Letters I-Z for the bigger run-8 networks (user 2026-11-25 "color coding stopped for local": they all fell back to the Local
 // red); a ring labelled "Ring" takes the ring grey O.
 const rrLocalKey=t=>{const l=String(t.label||t.line);return l==='Ring'?'O':l[0]};
-const RR_LOCAL_NETWORK_COLORS={Peiting:RR_PEITING_COLORS,Mapleriver:{R:RR_LOCAL_COLORS.L},Prinsburg:{R:RR_LOCAL_COLORS.N}};
+const RR_LOCAL_NETWORK_COLORS={Peiting:RR_PEITING_COLORS,Mapleriver:{R:RR_LOCAL_COLORS.L},Prinsburg:{N:RR_LOCAL_COLORS.R,R:RR_LOCAL_COLORS.N}};
 function rrLineColor(t) {
  if (t?.type !== 'Local') return null;
  const line = rrLocalKey(t);
