@@ -420,7 +420,7 @@ button{transition:background-color .12s ease,border-color .12s ease}
 .journey-route{display:flex;align-items:center;height:18px}
 .journey-route-ring{box-sizing:border-box;flex:0 1 8px;min-width:4px;aspect-ratio:1;border:1.5px solid var(--text-faint);border-radius:50%}
 .journey-route-rail{flex:1 1 12px;height:2px;background:var(--text-faint)}
-.journey-route-walk{flex:0 1 20px;height:2px;background:radial-gradient(circle,var(--text-faint) .85px,transparent 1.1px) left center/5px 2px round no-repeat}
+.journey-route-walk{flex:0 1 14px;height:2px;background:radial-gradient(circle,var(--text-faint) .85px,transparent 1.1px) left center/3.5px 2px round no-repeat}
 .journey-row-meta{margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--muted-slate)}
 .journey-row-meta .service{--service-color:var(--journey-color);font-size:11px}
 .journey-row-meta .duration{color:var(--ink-strong);font-weight:700;font-variant-numeric:tabular-nums}
