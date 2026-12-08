@@ -2290,8 +2290,7 @@ function drawMap(){
   const tripKey=!!rrTrip&&(rrTrip.key.has(name)||rrTrip.changes.has(name)),tripHub=!!rrTrip&&!rrTrip.calls.has(name)&&name!==currentStation;
   const important=rrTrip?tripKey:RR_MAP_LABELS.has(name);
   const mixedServiceInterchange=!!(selectedJourney&&selectedPath.length&&selectedSet.has(name)&&interchangeMarkers.get(name)?.colors.length>1);
-  const minor=(!!byVisible.get(name)?.regio&&!important)||tripHub;
-  const fontSize=minor?12.5:15.625,weight=important||mixedServiceInterchange?700:500,lh=minor?14.5:18.125;
+  const fontSize=important?16:13,weight=important||mixedServiceInterchange?700:500,lh=fontSize*1.15;
   ctx.font=`${weight} ${fontSize}px 'RR Glyphs',Frutiger,Arial`;
   const splits=splitName(name);
   const standardSplits=splits.length;
@@ -2508,14 +2507,53 @@ function rrLocalLaneGap(net){
 // Station marks on the coloured Local map, as on RER maps: a station on one line is a ring in that line's colour; where lines
 // run side by side (or meet Mainline / Regio) the station is a white capsule across all of them.
 let rrLocalStations=null;
-function rrLocalStationMarks(){   // station point -> {net, cols (lines stopping), n, span, ang (the widest bundle and its direction)}
- if(rrLocalStations)return rrLocalStations;rrLocalStations=new Map();const stop=new Map();
- for(const t of TRAINS)if(t.type==='Local'){const c=rrMapColor(t);for(const [n] of t.route){const station=S.get(n),p=rrLinkedLocalStations.has(station?.station_id)?rrCallMapPoint(t,n):station?.point;if(p==null)continue;if(!stop.has(p))stop.set(p,{net:t.network,cols:new Set()});stop.get(p).cols.add(c)}}
- for(const [net,m] of rrLocalNetworkEdges())for(const [k,cols] of m){
-  const span=(cols.length-1)*rrLocalLaneGap(net);const [a,b]=k.split('_').map(Number);
-  for(const p of [a,b]){const st=stop.get(p);if(!st)continue;const cur=rrLocalStations.get(p)||{net:st.net,cols:st.cols,n:0,span:0,ang:0};
-   if(cur.n===0||span>cur.span){cur.n=cols.length;cur.span=span;cur.ang=Math.atan2(P[b][1]-P[a][1],P[b][0]-P[a][0])}rrLocalStations.set(p,cur)}}
- return rrLocalStations}
+function rrLocalStationMarks(){
+ if(rrLocalStations)return rrLocalStations;
+ const stops=new Map(),boardingAliases=new Map();
+ rrLocalStations=new Map();
+ for(const train of TRAINS){
+  if(train.type!=='Local')continue;
+  const color=rrMapColor(train);
+  for(const [name] of train.route){
+   const station=S.get(name);
+   if(!station)continue;
+   const boarding=rrCallMapPoint(train,name);
+   const separatePlatforms=rrLinkedLocalStations.has(station.station_id);
+   const point=separatePlatforms?boarding:station.point;
+   if(point==null)continue;
+   if(!separatePlatforms&&boarding!=null&&boarding!==point){
+    const [x,y]=station.gisPoint??P[point],[bx,by]=P[boarding];
+    // Separate graph vertices can represent the same mapped station position.
+    if(Math.hypot(x-bx,y-by)<=RR_UNITS_PER_KM*.001)boardingAliases.set(boarding,point);
+   }
+   if(!stops.has(point))stops.set(point,{net:train.network,cols:new Set()});
+   stops.get(point).cols.add(color);
+  }
+ }
+ for(const [net,edges] of rrLocalNetworkEdges())for(const [key,colors] of edges){
+  const span=(colors.length-1)*rrLocalLaneGap(net);
+  const [a,b]=key.split('_').map(Number);
+  for(const vertex of [a,b]){
+   const point=boardingAliases.get(vertex)??vertex;
+   const stop=stops.get(point);
+   if(!stop)continue;
+   const mark=rrLocalStations.get(point)||{net:stop.net,cols:stop.cols,n:0,span:0,ang:0};
+   if(mark.n===0||span>mark.span){
+    mark.n=colors.length;
+    mark.span=span;
+    mark.ang=Math.atan2(P[b][1]-P[a][1],P[b][0]-P[a][0]);
+   }
+   rrLocalStations.set(point,mark);
+  }
+ }
+ // Keep actual boarding vertices in the smoothed track as well as their
+ // public station markers.
+ for(const [boarding,point] of boardingAliases){
+  const mark=rrLocalStations.get(point);
+  if(mark&&!rrLocalStations.has(boarding))rrLocalStations.set(boarding,mark);
+ }
+ return rrLocalStations;
+}
 function rrLocalSystemShown(){return rrLocalSystem}
 function rrLocalSystemPoints(){const net=rrLocalSystemShown(),m=net&&rrLocalNetworkEdges().get(net);return m?[...new Set([...m.keys()].flatMap(k=>k.split('_').map(Number)))]:[]}
 // Network focus: other stations and labels fade, the base track fades, a Regio network's lines are drawn in colour on top
