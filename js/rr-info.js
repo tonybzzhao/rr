@@ -2159,7 +2159,6 @@ function drawMap(){
  const legStationColors=journeyStationColors(selectedJourney);
  const selectedLabelColors=new Map();
  const interchangeMarkers=journeyInterchangeMarkers(selectedJourney);
- const walkStations=new Set((selectedJourney?.walks||[]).flatMap(({from,to})=>[from,to]));
  if(!window.RR_DOT_ORDER){const rank=s=>RR_MAP_LABELS.has(s.name)?0:s.sys.length>1?1:!s.regio?2:3;window.RR_DOT_ORDER=[...STATIONS].sort((a,b)=>rank(a)-rank(b))}
  const localMarks=app.classList.contains('local-colours')?rrLocalStationMarks():null,localNet=rrLocalSystemShown();
  const rrDotGrid=new Map(),RR_DOT_GAP=mapDetail<2?12:10;
@@ -2188,9 +2187,8 @@ function drawMap(){
   const colors=selectedJourney?legStationColors.get(s.name)||[]:[];
   const activeColors=selected&&selectedPath.length?(colors.length?colors:[passedTrainColor&&!current&&passedStationNames.has(s.name)?RR_UI_CSS_COLOR('--passed'):routeColor]):[];
   const transferMarker=selected&&selectedPath.length?interchangeMarkers.get(s.name):null;
-  const walkingTransfer=walkStations.has(s.name);
   if(activeColors.length&&(selectedTrain||selectedJourney||selectedRouteLine)){
-   const neutral=walkingTransfer||transferMarker?.colors.length>1;
+   const neutral=transferMarker?.colors.length>1;
    selectedLabelColors.set(s.name,neutral?RR_UI_CSS_COLOR('--ink'):rrVisibleServiceAccent(activeColors.at(-1)));
   }
   if(activeColors.length)g.setAttribute('data-service-colors',activeColors.map(rrVisibleServiceAccent).join(','));
@@ -2198,7 +2196,7 @@ function drawMap(){
   // Interchange stroke and current-station halo meet their actual leg's line.
   if(current){
    const markerColors=activeColors.length?activeColors:[RR_UI_CSS_COLOR('--ui')];
-   if(transferMarker||walkingTransfer){
+   if(transferMarker){
     appendStationDisc(g,x,y,radius*5/3,[RR_UI_CSS_COLOR('--ink')],0.18);   // the halo of the station you are at: neutral at a change too
     appendInterchangeDot(g,x,y,radius);
    }else if(!activeColors.length&&mark&&!(mark.n<=1&&mark.cols.size===1&&s.sys==='L')){
@@ -2211,7 +2209,7 @@ function drawMap(){
     appendStationDisc(g,x,y,radius*5/3,[markerColors[0]],0.29);
     appendStationDisc(g,x,y,radius,[markerColors[0]]);
    }
-  }else if(transferMarker||walkingTransfer){
+  }else if(transferMarker){
    appendInterchangeDot(g,x,y,radius);
   }else if(activeColors.length&&selectedRouteLine&&rrRouteMinor.has(s.name)){
    g.append(se('circle',{cx:x,cy:y,r:2.3,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent(activeColors[0]),'stroke-width':1.2,'pointer-events':'none'}));   // RS only: a small white dot in the line
