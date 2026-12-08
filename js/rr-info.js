@@ -3977,7 +3977,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
    const next=j.legs[index+1],station=leg.to;
    const stopover=j.stopovers.some(stop=>stop.index===index&&stop.minutes);
    const label=stopover?'Stopover':'Change',fullLabel=stopover?'Stopover at':'Change at';
-   rows+=`<li class="jt-row jt-transfer"><div class="jt-time"></div><div class="jt-spine jt-in-dot jt-out-dot" aria-hidden="true"></div><div class="jt-transfer-box"><strong><svg class="rr-action-icon jt-change-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg><span aria-hidden="true">${label}</span><span class="rr-sr-only">${fullLabel} ${station}</span></strong><span class="transfer-detail">${fmtDuration(next.dep-leg.arr)}</span></div></li>`;
+   rows+=`<li class="jt-row jt-transfer"><div class="jt-time"></div><div class="jt-spine jt-in-dot jt-out-dot" aria-hidden="true"></div><div class="jt-transfer-box${stopover?'':' jt-change-box'}"><strong><svg class="rr-action-icon jt-change-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg><span aria-hidden="true">${label}</span><span class="rr-sr-only">${fullLabel} ${station}</span></strong><span class="transfer-detail">${fmtDuration(next.dep-leg.arr)}</span></div></li>`;
   }
  });
  const lastWalk=j.walks?.find(w=>w.before===j.legs.length);
