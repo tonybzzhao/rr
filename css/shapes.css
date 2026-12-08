@@ -607,9 +607,6 @@ body,.app{background:var(--rr-canvas)}
 .rr-plat-delayed{justify-content:flex-end;position:relative;inset-inline-start:7px}
 .route-dep-plat .rr-plat-delayed{inset-inline-start:6px}
 
-/* Dotted lines (walks, waits, folded stops) use dots exactly as wide as the solid 3px line */
-.jt-in-dot::before,.jt-out-dot::after{background:radial-gradient(circle,var(--jt-dot-color) 1.5px,transparent 1.6px) center top/3px 6px repeat-y!important}
-
 /* RR Local: red track and key; filter and trip focus treat it like the other systems */
 .rail.local{stroke:var(--rail-local);stroke-width:2.8}
 .keymark.local{border-top-color:var(--rail-local);border-top-width:2.8px}

@@ -1893,7 +1893,7 @@ function journeyInterchangeMarkers(journey){
 // Both strokes sit within the existing station-dot outer diameter.
 // A journey's change station: one ring in the neutral ink, like the map's interchange dots (user 2026-11-20: not the two lines'
 // colours); the lines arriving and leaving carry the colours.
-function appendInterchangeDot(group,x,y,r,marker){
+function appendInterchangeDot(group,x,y,r){
  const edge=2.4,innerRadius=r-edge/2;
  group.append(se('circle',{cx:x,cy:y,r:innerRadius,fill:RR_UI_CSS_COLOR('--surface'),stroke:RR_UI_CSS_COLOR('--ink'),'stroke-width':edge,'pointer-events':'none','class':'rr-change-ring'}));
 }
@@ -1950,7 +1950,12 @@ function rrTripFocus(){
   const L=selectedJourney.legs;
   key.set(L[0].from,tm(L[0].train,L[0].fromIdx));
   key.set(L[L.length-1].to,tm(L[L.length-1].train,L[L.length-1].toIdx));
-  for(let i=0;i<L.length-1;i++){changes.add(L[i].to);key.set(L[i].to,tm(L[i].train,L[i].toIdx)+' – '+tm(L[i+1].train,L[i+1].fromIdx))}
+  for(let i=0;i<L.length-1;i++){
+   if(L[i].to!==L[i+1].from)continue;
+   changes.add(L[i].to);
+   key.set(L[i].to,tm(L[i].train,L[i].toIdx)+' – '+tm(L[i+1].train,L[i+1].fromIdx));
+  }
+  for(const {from,to} of selectedJourney.walks||[]){changes.add(from);changes.add(to)}
  }else{
   const t=selectedTrain||selectedRouteLine,r=t.route;
   if(!selectedTrain){key.set(r[0][0],'');key.set(r[r.length-1][0],'')}   // a whole line: termini named, no times
@@ -2154,6 +2159,7 @@ function drawMap(){
  const legStationColors=journeyStationColors(selectedJourney);
  const selectedLabelColors=new Map();
  const interchangeMarkers=journeyInterchangeMarkers(selectedJourney);
+ const walkStations=new Set((selectedJourney?.walks||[]).flatMap(({from,to})=>[from,to]));
  if(!window.RR_DOT_ORDER){const rank=s=>RR_MAP_LABELS.has(s.name)?0:s.sys.length>1?1:!s.regio?2:3;window.RR_DOT_ORDER=[...STATIONS].sort((a,b)=>rank(a)-rank(b))}
  const localMarks=app.classList.contains('local-colours')?rrLocalStationMarks():null,localNet=rrLocalSystemShown();
  const rrDotGrid=new Map(),RR_DOT_GAP=mapDetail<2?12:10;
@@ -2182,19 +2188,19 @@ function drawMap(){
   const colors=selectedJourney?legStationColors.get(s.name)||[]:[];
   const activeColors=selected&&selectedPath.length?(colors.length?colors:[passedTrainColor&&!current&&passedStationNames.has(s.name)?RR_UI_CSS_COLOR('--passed'):routeColor]):[];
   const transferMarker=selected&&selectedPath.length?interchangeMarkers.get(s.name):null;
+  const walkingTransfer=walkStations.has(s.name);
   if(activeColors.length&&(selectedTrain||selectedJourney||selectedRouteLine)){
-   // The dedicated interchange mark and name use neutral ink when two service colours meet.
-   const mixedServiceInterchange=transferMarker?.colors.length>1;
-   selectedLabelColors.set(s.name,mixedServiceInterchange?RR_UI_CSS_COLOR('--ink'):rrVisibleServiceAccent(activeColors.at(-1)));
+   const neutral=walkingTransfer||transferMarker?.colors.length>1;
+   selectedLabelColors.set(s.name,neutral?RR_UI_CSS_COLOR('--ink'):rrVisibleServiceAccent(activeColors.at(-1)));
   }
   if(activeColors.length)g.setAttribute('data-service-colors',activeColors.map(rrVisibleServiceAccent).join(','));
   if(transferMarker)g.setAttribute('data-interchange-colors',transferMarker.colors.map(rrVisibleServiceAccent).join(','));
   // Interchange stroke and current-station halo meet their actual leg's line.
   if(current){
    const markerColors=activeColors.length?activeColors:[RR_UI_CSS_COLOR('--ui')];
-   if(transferMarker){
+   if(transferMarker||walkingTransfer){
     appendStationDisc(g,x,y,radius*5/3,[RR_UI_CSS_COLOR('--ink')],0.18);   // the halo of the station you are at: neutral at a change too
-    appendInterchangeDot(g,x,y,radius,transferMarker);
+    appendInterchangeDot(g,x,y,radius);
    }else if(!activeColors.length&&mark&&!(mark.n<=1&&mark.cols.size===1&&s.sys==='L')){
     // where the other stations are capsules across a bundle of lines, the station you are at is one too: a filled capsule in the
     // current-station colour with the same halo as the dot (user 2026-11-22)
@@ -2205,8 +2211,8 @@ function drawMap(){
     appendStationDisc(g,x,y,radius*5/3,[markerColors[0]],0.29);
     appendStationDisc(g,x,y,radius,[markerColors[0]]);
    }
-  }else if(transferMarker){
-   appendInterchangeDot(g,x,y,radius,transferMarker);
+  }else if(transferMarker||walkingTransfer){
+   appendInterchangeDot(g,x,y,radius);
   }else if(activeColors.length&&selectedRouteLine&&rrRouteMinor.has(s.name)){
    g.append(se('circle',{cx:x,cy:y,r:2.3,fill:RR_UI_CSS_COLOR('--surface'),stroke:rrVisibleServiceAccent(activeColors[0]),'stroke-width':1.2,'pointer-events':'none'}));   // RS only: a small white dot in the line
   }else if(activeColors.length){
@@ -2969,8 +2975,12 @@ function rrFootTitle(w){
  const en=`Walk to ${w.to}`,fr=`Marcher jusqu’à ${w.to}`;
  return `<span data-rr-fr="${fr}">${en}</span>`;
 }
-function rrWalkTimeline(w,base){
- return `<li class="jt-row jt-transfer" data-rr-walking><div class="jt-time">${rrWalkClock(w.dep,base)}</div><div class="jt-spine jt-in-dot jt-out-dot" aria-hidden="true"></div><div class="jt-transfer-box"><strong>${rrFootTitle(w)}</strong><span class="transfer-detail">${w.minutes} min · ${w.meters} m</span></div></li>`;
+const RR_WALK_ICON='<svg class="rr-action-icon rr-walk-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-change"></use></svg>';
+function rrWalkTimeline(w,base,nextLeg){
+ const beforeDeparture=nextLeg?nextLeg.dep-w.arr:0;
+ const waiting=beforeDeparture>0
+  ?`<span class="transfer-detail" data-rr-fr="${beforeDeparture} min avant le départ">${beforeDeparture} min before departure</span>`:'';
+ return `<li class="jt-row jt-transfer" data-rr-walking><div class="jt-time">${w.before===0?rrWalkClock(w.dep,base):''}</div><div class="jt-spine jt-in-${w.before===0?'none':'dot'} jt-out-${nextLeg?'dot':'none'}" aria-hidden="true"></div><div class="jt-transfer-box"><strong>${RR_WALK_ICON}${rrFootTitle(w)}</strong><span class="transfer-detail">${w.minutes} min · ${w.meters} m</span>${waiting}</div></li>`;
 }
 function rrWalkClock(n,base){
  const days=Math.floor(n/1440),within=((n%1440)+1440)%1440;
@@ -2991,9 +3001,7 @@ function rrJourneyTimeEnds(j,base){
  ];
 }
 function rrJourneySummary(j){
- const changes=j.change?`${j.change} ${j.change===1?'change':'changes'}`:'';
- const walking=j.walks?.length?`<span data-rr-fr="À pied">Walk</span>`:'';
- return changes&&walking?`${changes} · ${walking}`:changes||walking||'Direct';
+ return j.change||j.walks?.length?`${j.change} ${j.change===1?'change':'changes'}`:'Direct';
 }
 function rrJourneyOptions(value={}){
  if(typeof value==='boolean')value={trainType:value?'high-speed':'all'};
@@ -3537,16 +3545,24 @@ $('journeyWhenTime')?.addEventListener('click',e=>{try{e.currentTarget.showPicke
 const rrCoarsePointer=()=>window.rrForceCoarsePointer??matchMedia('(pointer: coarse)').matches;
 $('journeyEdit')?.addEventListener('click',()=>{journeyEditing=true;$('sidebarContent').classList.remove('jp-collapsed');document.querySelector('.journey-results-head').hidden=true;$('sidebarContent').scrollTop=0;
  {/* focus now, not on the next frame: a frame can be late or never come in a background tab */const panel=$('journeyPanel');if(rrCoarsePointer()){panel.tabIndex=-1;panel.focus({preventScroll:true})}else panel.querySelector('input,select,button')?.focus()}});
-/* change marks on a result's timeline (user 2026-11-22): illustrative, evenly spaced, one change-trains icon per change up to three;
-   four or more show one icon with the count so the line never crowds */
+/* Journey cards use one mark per connection when space allows. The compact mark keeps any walking connection visible. */
 function rrJourneyChangeMarks(journey){
- const n=journey.change;
+ const walking=new Set(journey.walks?.map(walk=>walk.before));
+ const timed=new Set(journey.stopovers.filter(stop=>stop.minutes).map(stop=>stop.index+1));
+ const icons=[];
+ for(let i=0;i<=journey.legs.length;i++){
+  if(walking.has(i))icons.push('change');
+  else if(i>0&&i<journey.legs.length)icons.push(timed.has(i)?'clock':'change-trains');
+ }
+ const n=icons.length;
  if(!n)return '';
- const timed=new Set(journey.stopovers.filter(stop=>stop.minutes).map(stop=>stop.index));
- const mark=(at,stopover,count=0,compact=false)=>`<span class="journey-change${count?' journey-change-many':''}${compact?' journey-change-compact':''}" style="left:${at}%" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg>${count?`<span>×${count}</span>`:''}</span>`;
- if(n>3)return mark(50,timed.size===n,n);
- const individual=Array.from({length:n},(_,i)=>mark((i+1)/(n+1)*100,timed.has(i))).join('');
- return individual+(n>1?mark(50,timed.size===n,n,true):'');
+ const mark=(at,icon,count=0,compact=false)=>`<span class="journey-change${count?' journey-change-many':''}${compact?' journey-change-compact':''}" style="left:${at}%" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><use href="#rr-ui-${icon}"></use></svg>${count?`<span>×${count}</span>`:''}</span>`;
+ const summary=walking.size?'change':icons.every(icon=>icon==='clock')?'clock':'change-trains';
+ const count=walking.size?0:n;
+ const label=walking.size?'<span class="rr-sr-only" data-rr-fr="Avec une correspondance à pied">Includes a walking connection</span>':'';
+ if(n>3)return mark(50,summary,count)+label;
+ const individual=icons.map((icon,i)=>mark((i+1)/(n+1)*100,icon)).join('');
+ return individual+(n>1?mark(50,summary,count,true):'')+label;
 }
 const rrStopoverFields=$('journeyViaFields');
 let rrStopoverId=0;
@@ -3753,8 +3769,15 @@ function rrJourneyConnectionList(journey){
  list.className='journey-via';list.setAttribute('role','list');list.hidden=true;
  const add=(label,station,minutes)=>{
   const item=document.createElement('li'),place=document.createElement('span');
-  place.textContent=label+' '+station;
-  if(label==='Walk to')place.dataset.rrFr='Marcher jusqu’à '+station;
+  if(label==='Walk to'){
+   place.className='journey-walking-place';
+   place.innerHTML=RR_WALK_ICON;
+   const prefix=document.createElement('span');
+   prefix.className='rr-sr-only';
+   prefix.textContent='Walk to ';
+   prefix.dataset.rrFr='Marcher jusqu’à ';
+   place.append(prefix,station);
+  }else place.textContent=label+' '+station;
   item.append(place);
   if(minutes!==undefined){
    const time=document.createElement('span');
@@ -3948,9 +3971,10 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
  rrDetailsHeading('Journey details','rr-ui-more');$('focusRoute').hidden=false;
  const [from,to]=rrJourneyEndpoints(j),[depDisplay,arrDisplay]=rrJourneyTimeEnds(j,rrJourneyDay);
  let rows='';
+ const lastWalk=j.walks?.find(w=>w.before===j.legs.length);
  j.legs.forEach((leg,index)=>{
   const walking=j.walks?.find(w=>w.before===index);
-  if(walking)rows+=rrWalkTimeline(walking,rrJourneyDay);
+  if(walking)rows+=rrWalkTimeline(walking,rrJourneyDay,leg);
   const t=rrJourneyDisplayTrain(leg),last=index===j.legs.length-1;
   const accent=`--leg:${rrTrainCss(t)}`;
   const calls=t.route.slice(leg.fromIdx+1,leg.toIdx);
@@ -3958,7 +3982,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   const waypoints=j.stopovers.filter(stop=>stop.index===index&&!stop.minutes);
   const stopsLabel=calls.length?`${calls.length} ${calls.length===1?'stop':'stops'}`:'Non-stop';
   rows+=`<li class="jt-leg" style="${accent}"><ol class="jt-leg-list">`;
-  rows+=rrJourneyNode(leg,t,leg.fromIdx,leg.from,'board',index?'dot':'none','solid',index,leg.toIdx,rrJourneyBoardDay(leg));
+  rows+=rrJourneyNode(leg,t,leg.fromIdx,leg.from,'board',index||walking?'dot':'none','solid',index,leg.toIdx,rrJourneyBoardDay(leg));
   rows+=`<li class="jt-row jt-ride"><div class="jt-time"></div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"></div><div class="jt-card">
    <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span><span class="jt-status">${statusTag(stopStatus(t,leg.fromIdx))}${rrAlertTip(t,'jt-alert-'+index)}</span></h3>
    <div class="jt-towards">${t.ring?`<span>${rrDestText(t)}</span>${rrRingTag(t)}`:`<span class="jt-towards-label">towards</span> <span>${t.dest}</span>${rrFastTag(t)}`}</div>
@@ -3971,7 +3995,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
     return `<li class="jt-row jt-call"><div class="jt-time">${rrJourneyStopTime(leg,k,rrJourneyDay,t)}</div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"><span class="jt-tick"></span></div><button type="button" class="jt-station stop-station" data-leg="${index}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${rrPlatformMarkup(t.platforms?.[name]||'',rrPlatformChangedFrom(t,name))}</li>`;
    }).join('')}</ol></li>`;
   }
-  rows+=rrJourneyNode(leg,t,leg.toIdx,leg.to,'alight','solid',last?'none':'dot',index);
+  rows+=rrJourneyNode(leg,t,leg.toIdx,leg.to,'alight','solid',last&&!lastWalk?'none':'dot',index);
   rows+=`</ol></li>`;
   if(!last&&!j.walks?.some(w=>w.before===index+1)){
    const next=j.legs[index+1],station=leg.to;
@@ -3980,7 +4004,6 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
    rows+=`<li class="jt-row jt-transfer"><div class="jt-time"></div><div class="jt-spine jt-in-dot jt-out-dot" aria-hidden="true"></div><div class="jt-transfer-box"><strong><svg class="rr-action-icon jt-change-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-${stopover?'clock':'change-trains'}"></use></svg><span aria-hidden="true">${label}</span><span class="rr-sr-only">${fullLabel} ${station}</span></strong><span class="transfer-detail">${fmtDuration(next.dep-leg.arr)}</span></div></li>`;
   }
  });
- const lastWalk=j.walks?.find(w=>w.before===j.legs.length);
  if(lastWalk)rows+=rrWalkTimeline(lastWalk,rrJourneyDay);
  detail.innerHTML=`<div class="journey-hero"><div class="journey-summary-time"><div><strong>${depDisplay}</strong><small>Departs</small>${rrJourneyDepartureDate(j)}<span class="station">${from}</span></div><span class="arrow" aria-hidden="true"><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-right"></use></svg></span><div class="journey-arrival"><strong>${arrDisplay}</strong><small>Arrives</small><span class="station">${to}</span></div></div><div class="journey-summary-sub">${fmtDuration(j.arr-j.dep)} · ${rrJourneySummary(j)}</div></div><ol class="jt-timeline" aria-label="Journey route">${rows}</ol>`;
  detail.querySelectorAll('.jt-calls-toggle').forEach(btn=>btn.addEventListener('click',()=>{
