@@ -441,6 +441,7 @@ button{transition:background-color .12s ease,border-color .12s ease}
 .journey-via li:has(.journey-transfer-place){align-items:start}
 .journey-transfer-place{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:6px}
 .journey-transfer-place .rr-action-icon{width:16px;height:16px;margin-block-start:1px}
+.journey-transfer-place .rr-arrow-icon{width:.82em;height:.82em;vertical-align:-.07em}
 .journey-transfer-duration{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 .journey-more{width:calc(100% - 26px);margin:14px 13px 18px;border:1px solid var(--stroke);background:var(--surface);color:var(--ui-deep);border-radius:3px;padding:10px;font-size:12px;font-weight:500}
 .journey-more:hover{background:var(--control-hover)}
