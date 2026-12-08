@@ -756,7 +756,13 @@
   if(city){rrSelectValue($('from'),city);rrSelectValue($('to'),'Victoria Central');searchJourneys();const rows=[...board.querySelectorAll('.journey-row')];
    if(!rows.length)bad('whole-city journey search found nothing to check',city);out.counts['whole-city journeys checked']=rows.length;
    for(const r of rows){const st=r.querySelector('.journey-from-station')?.textContent;if(!st||!rrPlace(city).has(st))bad('whole-city journey without its departure station',city+': '+(st||'none'))}
-   for(const r of rows){const n=r.querySelectorAll('.journey-change').length,ch=r.querySelector('.change')?.textContent||'';const want0=/^(\d+)/.test(ch)?+ch.match(/^(\d+)/)[1]:0,want=want0>3?1:want0;if(n!==want)bad('journey timeline dots do not match its changes',city+': '+n+' vs '+ch)}
+   for(const r of rows){
+    const line=r.querySelector('.journey-route'),ch=r.querySelector('.change')?.textContent||'';
+    const expectedRail=Number(ch.match(/^\d+/)?.[0]||0)+1;
+    const rail=line?.querySelectorAll('.journey-route-rail').length,walk=line?.querySelectorAll('.journey-route-walk').length;
+    const rings=line?.querySelectorAll('.journey-route-ring').length;
+    if(rail!==expectedRail||rings!==rail+walk+1||line.querySelector('svg'))bad('journey mini route does not match its connections',city+': '+ch);
+   }
    rrSelectValue($('from'),'Peiting Central');searchJourneys();if(board.querySelector('.journey-stations'))bad('station-to-station journey shows a station line','Peiting Central')}
   rrSelectValue($('from'),f0);rrSelectValue($('to'),t0);appliedJourneyQuery=q0;journeyResults=q0?findJourneys(q0.from,q0.to):[];renderJourneyResults()}
  /* City check-in available (user 2026-11-22): on a train's stop list and a journey's boarding stop exactly where that train reaches,
