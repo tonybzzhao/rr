@@ -438,6 +438,8 @@ button{transition:background-color .12s ease,border-color .12s ease}
 }
 .journey-via[hidden]{display:none}
 .journey-via li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px;overflow-wrap:anywhere}
+.journey-walking-place{display:flex;align-items:center;gap:4px}
+.journey-walking-place .rr-walk-icon{width:16px;height:16px;flex:none}
 .journey-transfer-duration{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 .journey-more{width:calc(100% - 26px);margin:14px 13px 18px;border:1px solid var(--stroke);background:var(--surface);color:var(--ui-deep);border-radius:3px;padding:10px;font-size:12px;font-weight:500}
 .journey-more:hover{background:var(--control-hover)}
@@ -2184,7 +2186,11 @@ body{font-size:14px}
 .jt-spine::before{top:0;height:50%}
 .jt-spine::after{top:50%;bottom:0}
 .jt-in-solid::before,.jt-out-solid::after{background:var(--leg)}
-.jt-in-dot::before,.jt-out-dot::after{background:radial-gradient(circle,var(--jt-dot-color) 1.6px,transparent 2px) center top/4px 8px repeat-y}
+/* Fit whole dots to each segment so row boundaries cannot clip or double a dot. */
+.jt-in-dot::before,.jt-out-dot::after{background:radial-gradient(circle,var(--jt-dot-color) 1.4px,transparent 1.6px) center top/3px 6px no-repeat round}
+.jt-transfer .jt-in-dot.jt-out-dot::before{height:100%}
+.jt-transfer .jt-in-dot.jt-out-dot::after{content:none}
+.jt-transfer .rr-walk-icon{width:20px;height:20px;flex:none}
 .jt-dot{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--surface);border:3px solid var(--leg);box-sizing:border-box;z-index:1}
 .jt-tick{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--surface);border:2px solid var(--leg);box-sizing:border-box;z-index:1}
 .jt-node{min-height:48px}
