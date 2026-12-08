@@ -3543,24 +3543,16 @@ $('journeyWhenTime')?.addEventListener('click',e=>{try{e.currentTarget.showPicke
 const rrCoarsePointer=()=>window.rrForceCoarsePointer??matchMedia('(pointer: coarse)').matches;
 $('journeyEdit')?.addEventListener('click',()=>{journeyEditing=true;$('sidebarContent').classList.remove('jp-collapsed');document.querySelector('.journey-results-head').hidden=true;$('sidebarContent').scrollTop=0;
  {/* focus now, not on the next frame: a frame can be late or never come in a background tab */const panel=$('journeyPanel');if(rrCoarsePointer()){panel.tabIndex=-1;panel.focus({preventScroll:true})}else panel.querySelector('input,select,button')?.focus()}});
-/* Journey cards use one mark per connection when space allows. The compact mark keeps any walking connection visible. */
-function rrJourneyChangeMarks(journey){
+function rrJourneyMiniRoute(journey){
  const walking=new Set(journey.walks?.map(walk=>walk.before));
- const timed=new Set(journey.stopovers.filter(stop=>stop.minutes).map(stop=>stop.index+1));
- const icons=[];
+ const ring='<span class="journey-route-ring"></span>';
+ let diagram=ring;
  for(let i=0;i<=journey.legs.length;i++){
-  if(walking.has(i))icons.push('change');
-  else if(i>0&&i<journey.legs.length)icons.push(timed.has(i)?'clock':'change-trains');
+  if(i)diagram+='<span class="journey-route-rail"></span>'+ring;
+  if(walking.has(i))diagram+='<span class="journey-route-walk"></span>'+ring;
  }
- const n=icons.length;
- if(!n)return '';
- const mark=(at,icon,count=0,compact=false)=>`<span class="journey-change${count?' journey-change-many':''}${compact?' journey-change-compact':''}" style="left:${at}%" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><use href="#rr-ui-${icon}"></use></svg>${count?`<span>×${count}</span>`:''}</span>`;
- const summary=walking.size?'change':icons.every(icon=>icon==='clock')?'clock':'change-trains';
- const count=walking.size?0:n;
  const label=walking.size?'<span class="rr-sr-only" data-rr-fr="Avec une correspondance à pied">Includes a walking connection</span>':'';
- if(n>3)return mark(50,summary,count)+label;
- const individual=icons.map((icon,i)=>mark((i+1)/(n+1)*100,icon)).join('');
- return individual+(n>1?mark(50,summary,count,true):'')+label;
+ return `<span class="journey-line"><span class="journey-route" aria-hidden="true">${diagram}</span>${label}</span>`;
 }
 const rrStopoverFields=$('journeyViaFields');
 let rrStopoverId=0;
@@ -3900,7 +3892,7 @@ function renderJourneyResults(){
   const badges=j.legs.map(l=>rrBadge(l.train,l.from)).join('');
   const jb=rrJourneyBase(j),[depMarkup,arrMarkup]=rrJourneyTimeEnds(j,jb),[origin,destination]=rrJourneyEndpoints(j);
   // the open button covers the card (::after); the train badges are buttons of their own above it (a button holds no button)
-  el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span><span class="journey-line">${rrJourneyChangeMarks(j)}</span><span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="duration">${fmtDuration(j.arr-j.dep)}</span><span class="change">${rrJourneySummary(j)}</span></div>`;
+  el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span>${rrJourneyMiniRoute(j)}<span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="duration">${fmtDuration(j.arr-j.dep)}</span><span class="change">${rrJourneySummary(j)}</span></div>`;
   const transfers=rrJourneyConnectionList(j);
   if(transfers)rrJourneyConnectionToggle(el,transfers,'journey-connections-'+index);
   el.querySelector('.journey-row-open').addEventListener('click',()=>selectedJourney?.key===j.key?clear():chooseJourney(j));rrWireTrainLinks(el,j);board.append(el);
