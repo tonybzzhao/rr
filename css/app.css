@@ -2198,7 +2198,6 @@ body{font-size:14px}
 .jt-transfer .rr-walk-icon{width:20px;height:20px;flex:none}
 .jt-dot{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--surface);border:3px solid var(--leg);box-sizing:border-box;z-index:1}
 .jt-tick{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--surface);border:2px solid var(--leg);box-sizing:border-box;z-index:1}
-.jt-node{min-height:48px}
 .jt-node .jt-station{font-size:16px;font-weight:700;color:var(--ink-strong)}
 .jt-station{font:inherit;background:none;border:0;padding:6px 0;text-align:left;cursor:pointer;color:var(--ink-strong);min-width:0;line-height:1.3}
 .jt-station:hover{color:var(--ui-deep);text-decoration:underline;text-underline-offset:3px}
