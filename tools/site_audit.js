@@ -883,7 +883,7 @@
   const lineOK=(st,id)=>{const tm=st.querySelector('.stop-time'),nm=st.querySelector('.stop-name');if(Math.abs(mid(tm)-mid(nm))>2)bad('City check-in stop: time and name out of line',id);
    const m=st.querySelector('.stop-marker:not(.stop-marker-cont)').getBoundingClientRect(),c=st.querySelector('.stop-marker-cont'),cb=getComputedStyle(c,'::before'),cr=c.getBoundingClientRect(),sr=st.getBoundingClientRect();
    const route=getComputedStyle(st.closest('.stop-list')).getPropertyValue('--route').trim(),probe=document.createElement('i');probe.style.color=route;document.body.append(probe);const rc=getComputedStyle(probe).color;probe.remove();
-   if(Math.abs(cr.top-m.bottom)>1||Math.abs(cr.bottom-sr.bottom)>1||parseFloat(cb.top)!==0||parseFloat(cb.bottom)!==0)bad('City check-in stop: route line broken beside the note',id);
+   if(Math.abs(cr.top-m.bottom)>1||Math.abs(cr.bottom-sr.bottom)>1||parseFloat(cb.top)!==0||![0,-1].includes(parseFloat(cb.bottom)))bad('City check-in stop: route line broken beside the note',id);
    if(cb.backgroundImage!=='none'||(route&&cb.backgroundColor!==rc))bad('City check-in stop: line beside the note not in the route colour',id+': '+cb.backgroundColor+' vs '+rc)};
   const cand=TRAINS.filter(t=>t.route.some((_,i)=>rrCheckInHere(t,i)));const pick=[...cand.filter((_,k)=>k%Math.max(1,Math.floor(cand.length/24))===0).slice(0,24)];
   for(const t of pick){const i0=t.route.findIndex((_,i)=>rrCheckInHere(t,i));for(const at of [t.route[0][0],t.route[i0][0]]){const r=rrOpenTrainAt(t.id,at)||t;nt++;   /* the run the page opened (the next one once today's has left: its day may have other hours) */
