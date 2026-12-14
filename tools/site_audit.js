@@ -848,10 +848,20 @@
   for(const [t,lab] of left)bad('English left on the French site',lab+': '+t);
   for(const [t,lab] of mixed)bad('English city name on the French site',lab+': '+t);
   rrApplyLocale(loc0);clear();setViewMode(vm0==='journeys'?'departures':vm0);serviceFilter=f0;setCurrentStation(st0||LABELS[0]);out.counts['French pages checked']=1}
- // City check-in (user 2026-11-22): every major station with a direct train within 90 min to a major airport (Mainline or Airport
- // Express served) lists City check-in under Help and services with its own icon and a note naming the airport(s); no other station
- // does; French "Enregistrement en ville".
- {const st0=currentStation,air=new Set();let nc=0;for(const t of TRAINS)if(RR_MAINLINE_TYPES.has(t.type)||t.pattern==='AX')for(const [n] of t.route)if(rrIsAirport(n))air.add(n);
+ // City check-in requires a large airport in the station's metropolitan area.
+ // Independently verify the launch list and each eligible origin, including airports
+ // with ordinary trains and regional airports with AX trains.
+ {const st0=currentStation,air=new Set(),largeCodes=new Set('MCR MWP PST PFE PME VCR SFI ALK'.split(' '));let nc=0;
+  for(const s of STATIONS){
+   const link=s.conn?.find(c=>c[0]==='airport');
+   if(!link)continue;
+   const large=largeCodes.has(link[2]);
+   if(s.airportSize!==(large?'large':'regional'))bad('Wrong airport classification',s.name);
+   if(large)air.add(s.name);
+  }
+  if(air.size!==largeCodes.size)bad('Missing large airports',air.size);
+  for(const s of STATIONS)for(const n of rrCityCheckIn(s.name)||[])if(!air.has(n))bad('City check-in at a regional airport',s.name+' to '+n);
+  out.counts['large airports checked']=air.size;
   for(const x of STATIONS){const n=x.name;let want=false;if(MAJOR_STATIONS.has(n)&&!rrIsAirport(n))for(const t of TRAINS){const i=t.route.findIndex(r=>r[0]===n);if(i<0)continue;
     for(let k=i+1;k<t.route.length&&!want;k++)if(air.has(t.route[k][0])&&timeOrdinal(t.route[k][1])-timeOrdinal(t.route[i][1])<=90&&rrMetro(S.get(n)?.city).includes(rrAirportCity(t.route[k][0])))want=true;if(want)break}
    if(!want&&!MAJOR_STATIONS.has(n))continue;nc++;fillStationInfo(n);const tile=detail.querySelector('.facility[data-fac="City check-in"]');
