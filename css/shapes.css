@@ -1293,6 +1293,11 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 
 .stop>.rr-ferry-call{grid-column:2/-1;grid-row:2;justify-self:start;margin:0 0 6px}
 
+/* Keep adjacent solid sections joined at fractional zoom. The ferry and
+   terminal half-lines retain their own ends. Keep the fold centred. */
+.stop-list .stop:not(:last-child,.stop-fold,:has(>.rr-ferry-call))>.stop-marker:first-child::before{bottom:-1px}
+.stop-list .stop:has(>.rr-checkin-hint)>.stop-marker-cont::before{bottom:-1px!important}
+.stop-list:not(.show-passed) .stop-folded + .stop:not(.stop-folded)>.stop-marker:first-child::before{top:-1px}
 .stop:has(>.rr-ferry-call)>.stop-marker:first-child::before{bottom:50%}
 .stop:has(>.rr-ferry-call)+.stop>.stop-marker:first-child::before{top:50%}
 .stop-list:not(.show-passed) .stop-folded:has(>.rr-ferry-call)+.stop>.stop-marker:first-child::before{top:0}
