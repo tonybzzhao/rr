@@ -1296,6 +1296,11 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .stop:has(>.rr-ferry-call)>.stop-marker:first-child::before{bottom:50%}
 .stop:has(>.rr-ferry-call)+.stop>.stop-marker:first-child::before{top:50%}
 .stop-list:not(.show-passed) .stop-folded:has(>.rr-ferry-call)+.stop>.stop-marker:first-child::before{top:0}
+/* A ferry leaves just one land half of the line. Paint it in one
+   colour so the normal midpoint split stays under the current dot. */
+.stop-list.is-en-route .stop.current:has(>.rr-ferry-call)>.stop-marker:first-child::before{background:var(--route-travelled)}
+.stop-list.is-en-route .stop:has(>.rr-ferry-call)+.stop.current:not(:last-child)>.stop-marker:first-child::before{background:var(--route)}
+.stop-list.is-en-route:not(.show-passed) .stop-folded:has(>.rr-ferry-call)+.stop.current:not(:last-child)>.stop-marker:first-child::before{background:linear-gradient(var(--route-travelled) 50%,var(--route) 50%)}
 .stop:has(>.rr-ferry-call)>.stop-marker-cont::before{display:none}
 .rr-ferry-spine{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;stroke:var(--route);stroke-linecap:butt}
 .stop.travelled .rr-ferry-spine{stroke:var(--route-travelled)}
