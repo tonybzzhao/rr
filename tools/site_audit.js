@@ -355,24 +355,70 @@
  // a Connections row never repeats the plane after the airport name: its pictogram says it (user 2026-11-22: "why tf icon in connections")
  {let nc=0;for(const x of STATIONS.filter(x=>(x.conn||[]).some(c=>c[0]==='airport')).slice(0,20)){fillStationInfo(x.name);for(const r of document.querySelectorAll('#detailsBody .station-conn')){nc++;if(r.textContent.includes('✈'))bad('plane glyph in a Connections row',x.name+': '+r.textContent.trim())}}
   out.counts['connection rows without plane checked']=nc}
- // one unified rail system (user 2026-11-22): under All only the neutral layer shows; each network filter shows its own track in colour
- {const vis=id=>getComputedStyle($(id)).display!=='none',vis_legend=()=>getComputedStyle(document.querySelector('.map-legend')).display!=='none',f0=serviceFilter,st0=currentStation;setViewMode('departures');setCurrentStation(LABELS[0]);
-  for(const [f,id] of [['all',null],['mainline','sysMainline'],['regio','sysRegio'],['local','sysLocal']]){serviceFilter=f;app.dataset.sysFocus=f;rrRegioFilterKey='';drawMap();
-   if(!vis('allTrack')||!$('allTrack').getAttribute('d'))bad('unified track missing',f);
-   if(vis_legend()!==(f==='mainline'))bad('legend '+(f==='mainline'?'missing':'shown')+' under the '+f+' filter','');
-   if(f==='mainline'&&!(parseFloat(getComputedStyle($('sysMainlineHs')).strokeWidth)>parseFloat(getComputedStyle($('sysMainline')).strokeWidth)))bad('Mainline + high-speed not drawn thicker than Mainline-only','');
-   for(const x of ['sysMainline','sysRegio','sysLocal']){const want=x===id&&!app.classList.contains('system-focus');if(vis(x)!==want)bad('network track '+(want?'hidden':'shown')+' under the '+f+' filter',x)}
-   for(const x of ['mlTrack','regioTrack','localTrack','hslTrack','mlShared','regioShared','localShared'])if(vis(x))bad('typed track layer shown',x);
-   if(f==='all'&&vis('allTrack')&&getComputedStyle($('allTrack')).stroke!==getComputedStyle(document.documentElement).getPropertyValue('--rail-neutral').trim()&&!/rgb/.test(getComputedStyle($('allTrack')).stroke))bad('unified track not neutral','')}
-  serviceFilter=f0;app.dataset.sysFocus=f0;rrRegioFilterKey='';setCurrentStation(st0||LABELS[0]);drawMap();out.counts['unified track checked']=4}
+ // The neutral overview is drawn progressively. A filter adds coloured paths over it.
+ const auditZooms=[1,...RR_MAP_DETAIL_ZOOMS];
+ {
+  const view={zoom,panX,panY},f0=serviceFilter,st0=currentStation,key0=rrRegioFilterKey;
+  const visible=el=>!!el&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
+  const legend=document.querySelector('.map-legend');
+  const openPhoneMap=matchMedia('(max-width:750px)').matches&&!app.classList.contains('phone-map');
+  const colour=document.createElement('i');
+  colour.style.color='var(--rail-neutral)';
+  document.body.appendChild(colour);
+  const neutral=getComputedStyle(colour).color;
+  colour.remove();
+  let layers=0,filters=0;
+  const overview=label=>{
+   const detail=rrMapDetail();
+   if(map.dataset.detail!==String(detail))bad('wrong map detail',label);
+   for(const [level,id] of rrOverviewLayers.entries()){
+    const el=$(id),want=level<=detail;
+    layers++;
+    if(!el){bad('missing overview layer',label+' '+id);continue}
+    if(visible(el)!==want)bad('overview layer at wrong zoom',label+' '+id);
+    if(want&&!el.getAttribute('d')?.trim())bad('empty overview track',label+' '+id);
+    if(want&&getComputedStyle(el).stroke!==neutral)bad('unified track not neutral',label+' '+id);
+   }
+  };
+  try{
+   clear();setViewMode('departures');setCurrentStation(LABELS[0]);rrRegioFilterKey='';
+   if(openPhoneMap){rrSetPhoneView(true,false);resize()}
+   serviceFilter='all';app.dataset.sysFocus='all';
+   for(const z of auditZooms){zoom=z;updateWorld();drawMap();overview('zoom '+z)}
+   for(const f of ['all','mainline','regio','local']){
+    serviceFilter=f;app.dataset.sysFocus=f;drawMap();filters++;
+    overview(f);
+    const focused=app.classList.contains('system-focus')||app.classList.contains('trip-focus');
+    const legendFits=container.clientWidth>400;
+    if(!legend||visible(legend)!==(f==='mainline'&&!focused&&legendFits))bad('wrong map legend visibility',f);
+    for(const [network,ids] of Object.entries(rrSystemLayers))for(const id of ids){
+     const el=$(id),want=network===f&&!focused;
+     if(!el){bad('missing network layer',id);continue}
+     if(visible(el)!==want)bad('network track '+(want?'hidden':'shown')+' under the '+f+' filter',id);
+     if(want&&!el.getAttribute('d')?.trim())bad('empty network track',id);
+    }
+    if(f==='mainline'&&$('sysMainlineHs')&&$('sysMainline')&&
+       !(parseFloat(getComputedStyle($('sysMainlineHs')).strokeWidth)>parseFloat(getComputedStyle($('sysMainline')).strokeWidth)))
+     bad('Mainline + high-speed not drawn thicker than Mainline-only','');
+    for(const id of ['mlTrack','regioTrack','localTrack','hslTrack','mlShared','regioShared','localShared'])
+     if(visible($(id)))bad('typed track layer shown',id);
+   }
+  }finally{
+   serviceFilter=f0;app.dataset.sysFocus=f0;rrRegioFilterKey=key0;
+   zoom=view.zoom;panX=view.panX;panY=view.panY;updateWorld();setCurrentStation(st0);drawMap();
+   if(openPhoneMap)rrSetPhoneView(false,false);
+  }
+  out.counts['unified track checked']=filters;
+  out.counts['overview layer states checked']=layers;
+ }
  // zoom tiers (user 2026-11-22): zoomed out only major stations; each tier appears at its zoom; the selected station always shows
  {const v0={zoom,panX,panY},st0=currentStation;clear();setCurrentStation(null);let nz=0;
-  for(const z of [1,RR_TIER_ZOOM[1],RR_TIER_ZOOM[2],RR_TIER_ZOOM[3]]){zoom=z;updateWorld();drawMap();nz++;
-   for(const g of document.querySelectorAll('#stationLayer g[data-station]')){const s=S.get(g.dataset.station);if(s&&RR_TIER_ZOOM[rrZoomTier(s)]>z+1e-9){bad('station shown before its zoom tier',s.name+' at zoom '+z);break}}}
+  for(const z of auditZooms){zoom=z;updateWorld();drawMap();nz++;
+   for(const g of document.querySelectorAll('#stationLayer g[data-station]')){const s=S.get(g.dataset.station);if(s&&rrZoomTier(s)>rrMapDetail()){bad('station shown before its zoom tier',s.name+' at zoom '+z);break}}}
   zoom=1;updateWorld();const minor=STATIONS.find(s=>rrZoomTier(s)===3);setCurrentStation(minor.name);drawMap();if(!document.querySelector(`#stationLayer g[data-station="${CSS.escape(minor.name)}"]`)&&(()=>{const q=rrProjectScreenPoint(...(P[minor.point]||[minor.x,minor.y]));return q.x>=0&&q.y>=0&&q.x<=W&&q.y<=H})())bad('selected station hidden when zoomed out',minor.name);
   zoom=v0.zoom;panX=v0.panX;panY=v0.panY;updateWorld();setCurrentStation(st0||LABELS[0]);drawMap();out.counts['zoom tiers checked']=nz}
  // under All, a one-network station's ring is the neutral line colour; interchanges keep theirs (user 2026-11-22)
- {const v0={zoom,panX,panY},f0=serviceFilter,st0=currentStation,c0=LABELS[0];clear();setViewMode('departures');setCurrentStation(c0);serviceFilter='all';app.dataset.sysFocus='all';zoom=RR_TIER_ZOOM[3];updateWorld();if(W&&H){const q=P[S.get(c0).point],sc_=rrProjectScreenPoint(q[0],q[1]);panX+=W/2-sc_.x;panY+=H/2-sc_.y;updateWorld()}drawMap();
+ {const v0={zoom,panX,panY},f0=serviceFilter,st0=currentStation,c0=LABELS[0];clear();setViewMode('departures');setCurrentStation(c0);serviceFilter='all';app.dataset.sysFocus='all';zoom=auditZooms[3];updateWorld();if(W&&H){const q=P[S.get(c0).point],sc_=rrProjectScreenPoint(q[0],q[1]);panX+=W/2-sc_.x;panY+=H/2-sc_.y;updateWorld()}drawMap();
   const neu=RR_UI_CSS_COLOR('--rail-neutral'),mut=RR_UI_CSS_COLOR('--muted-slate');let nn=0;
   for(const g of [...document.querySelectorAll('#stationLayer g[data-station]')].slice(0,60)){const s=S.get(g.dataset.station),c=g.querySelector('circle');if(!s||!c||g.querySelector('.local-mark')||s.name===currentStation||LABELS.includes(s.name))continue;nn++;
    const want=s.sys.length>1?mut:neu;if(c.getAttribute('stroke')!==want){bad('station ring not '+(s.sys.length>1?'the interchange colour':'neutral')+' under All',s.name+' '+c.getAttribute('stroke'));break}}
@@ -499,9 +545,18 @@
  // system run (2026-11-20: Local lanes were drawn on a stretch only Regio trains use)
  {const key=(a,b)=>a<b?a+'_'+b:b+'_'+a,runs=new Map(),seenP=new Set(),sysOf=t=>t.type==='Regio'?'R':t.type==='Local'?'L':'M';
   for(const t of TRAINS){const k=t.mp+'|'+sysOf(t);if(seenP.has(k))continue;seenP.add(k);const r=getTrainPath(t);for(let i=1;i<r.length;i++){const k2=key(r[i-1],r[i]);if(!runs.has(k2))runs.set(k2,new Set());runs.get(k2).add(sysOf(t))}}
-  let ne=0;for(const [a,b,t,sh] of E){ne++;const d=((sh?{1:'MR',2:'RL',3:'MRL',4:'ML'}[sh]:'')+({0:'M',1:'M',2:'R',3:'L'}[t]||'')),u=runs.get(key(a,b))||new Set();
-   for(const s of 'RL')if(d.includes(s)&&!u.has(s)){bad('track drawn for a system with no trains on it',(s==='R'?'Regio':'Local')+' at '+P[a]);break}
-   for(const s of 'MRL')if(u.has(s)&&!d.includes(s)){bad('trains run on track not drawn in their colour (the line looks broken)',({M:'Mainline',R:'Regio',L:'Local'})[s]+' at '+P[a]);break}}
+  // Check the actual layer memberships, including type 4 in the high-speed Mainline layer.
+  const drawn=new Map();
+  for(const [system,ids] of Object.entries(rrSystemLayers))for(const id of ids){
+   for(const [a,b] of rrTrackLayerEdges.get(id)||[]){
+    const k=key(a,b);
+    if(!drawn.has(k))drawn.set(k,new Set());
+    drawn.get(k).add(system[0].toUpperCase());
+   }
+  }
+  let ne=0;for(const [a,b] of E){ne++;const d=drawn.get(key(a,b))||new Set(),u=runs.get(key(a,b))||new Set();
+   for(const s of 'RL')if(d.has(s)&&!u.has(s)){bad('track drawn for a system with no trains on it',(s==='R'?'Regio':'Local')+' at '+P[a]);break}
+   for(const s of 'MRL')if(u.has(s)&&!d.has(s)){bad('trains run on track not drawn in their colour (the line looks broken)',({M:'Mainline',R:'Regio',L:'Local'})[s]+' at '+P[a]);break}}
   out.counts['drawn track pieces checked']=ne}
  // thick = high-speed available (user 2026-11-24: "If high-speed use thick line, if not high-speed use thin. very simple."): a
  // Mainline segment is drawn thick if and only if a Max / VIA train is drawn on it, and the legend says so
@@ -515,7 +570,7 @@
   out.counts['thick / thin segments checked']=nt}
  // a Mainline line never looks broken: no run of track without the Mainline lane, through plain points (no junction), with Mainline
  // track at both ends (2026-11-20, user: "last two broken lines" - a Regional / Local twin standing for the main line lost its lane)
- {const hasM=e=>e[2]===0||e[2]===1||[1,3,4].includes(e[3]),dg=new Map(),inc=new Map();E.forEach((e,i)=>{for(const v of [e[0],e[1]]){dg.set(v,(dg.get(v)||0)+1);if(!inc.has(v))inc.set(v,[]);inc.get(v).push(i)}});
+ {const hasM=e=>e[2]===0||e[2]===1||e[2]===4||[1,3,4].includes(e[3]),dg=new Map(),inc=new Map();E.forEach((e,i)=>{for(const v of [e[0],e[1]]){dg.set(v,(dg.get(v)||0)+1);if(!inc.has(v))inc.set(v,[]);inc.get(v).push(i)}});
   const seenE=new Set();let nr=0;
   E.forEach((e,i)=>{if(hasM(e)||seenE.has(i))return;seenE.add(i);nr++;let both=0;
    for(const start of [e[0],e[1]]){let v=start,prev=i;while(dg.get(v)===2){const nx=inc.get(v).find(j=>j!==prev);if(hasM(E[nx])){both++;break}if(seenE.has(nx))break;seenE.add(nx);prev=nx;v=E[nx][0]===v?E[nx][1]:E[nx][0]}}
@@ -528,11 +583,13 @@
  let nj=0;
  for(const [a,b] of pairs){if(a===b)continue;let js;try{js=findJourneys(a,b,false)}catch(e){bad('journey search error',a+' -> '+b+': '+e.message);continue}
   for(const j of js.slice(0,3)){nj++;
-   j.legs.forEach((l,i)=>{const r=getSegmentPath(l.train,l.from,l.to),lab=`${a} -> ${b} leg ${i+1} ${rrTrainLabel(l.train)} ${l.from} - ${l.to}`;
+   // The selected journey uses booked call indices and each train's platform at a shared complex.
+   j.legs.forEach((l,i)=>{const point=name=>S.has(name)?rrCallMapPoint(l.train,name):undefined;
+    const r=getSegmentPath(l.train,l.from,l.to,l.fromIdx,l.toIdx),lab=`${a} -> ${b} leg ${i+1} ${rrTrainLabel(l.train)} ${l.from} - ${l.to}`;
     if(!r.length){bad('journey leg not drawn',lab);return}
-    if(r[0]!==S.get(l.from)?.point||r.at(-1)!==S.get(l.to)?.point)bad('journey leg does not start / end at its stations',lab);
+    if(r[0]!==point(l.from)||r.at(-1)!==point(l.to))bad('journey leg does not start / end at its stations',lab);
     const calls=l.train.route.slice(l.fromIdx,l.toIdx+1).map(x=>x[0]);let k=0;
-    for(const c of calls){const q=r.indexOf(S.get(c)?.point,k);if(q<0){bad('journey call not on the drawn leg',lab+': '+c);break}k=q}
+    for(const c of calls){const q=r.indexOf(point(c),k);if(q<0){bad('journey call not on the drawn leg',lab+': '+c);break}k=q}
     for(let m=1;m<r.length;m++)if(r[m]!==r[m-1]&&!edge.has(r[m-1]+'_'+r[m])){bad('journey leg jumps between unjoined points',lab);break}
     if(i&&j.legs[i-1].to!==l.from)bad('change between different stations',lab);
     if(l.arr<l.dep)bad('journey leg arrives before it departs',lab);
@@ -579,10 +636,10 @@
     for(const q of names)if(q!==n&&n.b.x<q.b.x+q.b.w&&q.b.x<n.b.x+n.b.w&&n.b.y<q.b.y+q.b.h&&q.b.y<n.b.y+n.b.h){bad('names overlap',lab+': '+n.name+' / '+q.name);break}
     if(segs.some(s=>segBox(...s,n.b))){if(n.halo)nh++;else bad('name covers a line',lab+': '+n.name)}}};
   const centre=(z,s)=>{zoom=z;const sc=fit*zoom,[px,py]=P[s.point];panX=W/2-px*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-py*sc-((H-graphHeight*sc)/2-minY*sc);updateWorld()};
-  const majors=LABELS.filter(n=>S.has(n)).map(n=>S.get(n)),zs=[RR_TIER_ZOOM[1],RR_TIER_ZOOM[2],RR_TIER_ZOOM[3],14,rrMaxZoom()];
+  const majors=LABELS.filter(n=>S.has(n)).map(n=>S.get(n)),zs=[...RR_MAP_DETAIL_ZOOMS,14,rrMaxZoom()];
   setCurrentStation(null);zoom=1;panX=panY=0;updateWorld();look('fitted map');
   for(const s of majors)for(const z of zs){centre(z,s);look('zoom '+z.toFixed(1)+' at '+s.name)}
-  for(const s of majors.slice(0,8)){setCurrentStation(s.name);for(const z of [1,RR_TIER_ZOOM[2],14]){centre(z,s);look('chosen '+s.name+', zoom '+z)}}
+  for(const s of majors.slice(0,8)){setCurrentStation(s.name);for(const z of [1,auditZooms[2],14]){centre(z,s);look('chosen '+s.name+', zoom '+z)}}
   clear();setCurrentStation(null);zoom=v0.zoom;panX=v0.panX;panY=v0.panY;updateWorld();if(phone)rrSetPhoneView(false,false);setCurrentStation(st0||null);drawMap();
   out.counts['map name views checked']=nv;out.counts['map names checked']=nn;out.counts['halo names across lines checked']=nh}
  // Local networks in colour (each network's page, fitted and zoomed in): every Local station is on its coloured line;
@@ -691,7 +748,7 @@
  // network's track and the Mainline legend use the same colour as that network's single-network station rings.
  {const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),f0=app.dataset.sysFocus;let nc=0;
   for(const [f,id,v] of [['mainline','sysMainline','--rail'],['regio','sysRegio','--rail-regio'],['local','sysLocal','--rail-local']]){
-   app.dataset.sysFocus=f;const el=document.getElementById(id),want=RR_UI_CSS_COLOR(v),got=getComputedStyle(el).stroke;nc++;
+   app.dataset.sysFocus=f;const el=document.getElementById(id),want=RR_UI_CSS_COLOR(v),got=el&&getComputedStyle(el).stroke;nc++;if(!el){bad("missing filter colour layer",id);continue}
    const norm=c=>{const d=document.createElement('i');d.style.color=c;document.body.appendChild(d);const r=getComputedStyle(d).color;d.remove();return r};
    if(norm(got)!==norm(want))bad('filter track colour differs from its station rings',f+': '+got+' vs '+want)}
   app.dataset.sysFocus='mainline';for(const k of document.querySelectorAll('.keymark.ml-hs,.keymark.ml-only')){nc++;
