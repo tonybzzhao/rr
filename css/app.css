@@ -1012,6 +1012,10 @@ body{font-size:14px}
  font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--rr-ink);
  white-space:nowrap;text-align:center
 }
+/* Count numbered coaches only. Compensate for the extra trailing tracking. */
+.rr-car:nth-child(n+10 of .rr-car:not(.rr-unpowered)) .rr-car-number{
+ letter-spacing:-.065em;margin-inline-end:.045em
+}
 .rr-car-function{display:block;flex:0 0 25px;width:25px;height:25px;color:var(--rr-ink)}
 .rr-class-first .rr-car-content{height:25px}
 /* Power cars are unnumbered, unpictogrammed silhouettes in the formation. */
