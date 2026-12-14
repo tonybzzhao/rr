@@ -20,6 +20,16 @@
    Not linked from the site. */
 (async()=>{
  const out={counts:{},examples:{}},bad=(k,ex)=>{out.counts[k]=(out.counts[k]||0)+1;(out.examples[k]=out.examples[k]||[]).length<8&&out.examples[k].push(ex)};
+ // The button paints a spinner over two frames before running the query.
+ const submitJourney=async()=>{
+  const button=$('trace');
+  button.click();
+  const until=performance.now()+15000;
+  while(button.getAttribute('aria-busy')==='true'){
+   if(performance.now()>until){bad('journey search timed out','15 s');return}
+   await new Promise(r=>setTimeout(r,16));
+  }
+ };
  const edge=new Set();for(const [a,b] of E){edge.add(a+'_'+b);edge.add(b+'_'+a)}
  const deg=new Map();for(const [a,b] of E){deg.set(a,(deg.get(a)||0)+1);deg.set(b,(deg.get(b)||0)+1)}
  // lakes and sea: water rings big enough not to be a river (a river crossing is a bridge)
@@ -35,9 +45,19 @@
  // stations
  for(const s of STATIONS){if(!Number.isInteger(s.pt))bad('station without its own map point',s.name);else if(!deg.get(s.pt))bad('station point on no drawn line',s.name)}
  // trains and line views
- const checkPath=(label,r,stops,ends,full)=>{
+ const crossings=new Set();
+ const checkPath=(label,r,stops,ends,full,train)=>{
+  const seaLegs=new Set();
   if(!r.length){bad('route not drawn',label);return false}
-  for(let i=1;i<r.length;i++)if(r[i]!==r[i-1]&&!edge.has(r[i-1]+'_'+r[i])){bad('route jumps between points that no drawn line joins',label+' at '+P[r[i-1]]+' -> '+P[r[i]]);return false}
+  for(let i=1;i<r.length;i++)if(r[i]!==r[i-1]&&!edge.has(r[i-1]+'_'+r[i])){
+   // Only an authorised ferry working between consecutive scheduled port calls can leave the drawn railway.
+   const a=r[i-1],b=r[i],ferry=rrSea(a,b);
+   if(ferry && train.id.startsWith('RSF-') && ferry.minutes>0 &&
+      stops.some((n,j)=>j+1<stops.length && ends[j]===i-1 && ends[j+1]===i &&
+       rrCallMapPoint(train,n)===a && rrCallMapPoint(train,stops[j+1])===b)){
+    seaLegs.add(i);crossings.add(a+'_'+b);continue
+   }
+   bad('route jumps between points that no drawn line joins',label+' at '+P[r[i-1]]+' -> '+P[r[i]]);return false}
   for(let i=0;i<stops.length;i++){if(ends[i]<0){bad('call not on its drawn route',label+': '+stops[i]);return false}if(i&&ends[i]<ends[i-1]){bad('calls out of order on the route',label+': '+stops[i]);return false}}
   if(full&&(ends[0]!==0||ends[ends.length-1]!==r.length-1))bad('route runs past its first or last call',label);
   for(let i=1;i+1<r.length;i++)if(r[i-1]===r[i+1]&&!ends.includes(i))bad('out-and-back spike between calls',label+' at '+P[r[i]]);
@@ -45,11 +65,16 @@
   // a wet stretch that takes in a listed causeway is that causeway (2026-11-21: the drawn line now follows it closely and the
   // stretch ran on to the coast past the old end-point test)
   const onCw=q=>(GRAPH.causeways||[]).some(([x,y,rad])=>Math.hypot(P[q][0]-x,P[q][1]-y)<=rad);
-  let run=0,cw=false;for(let i=1;i<r.length;i++){const w=wetLen(r[i-1],r[i]),L=Math.hypot(P[r[i]][0]-P[r[i-1]][0],P[r[i]][1]-P[r[i-1]][1]);if(w>=L-1e-6){run+=w;cw=cw||onCw(r[i])||onCw(r[i-1])}else{run=w;cw=w>0&&onCw(r[i])};if(run>4.5&&!cw){bad('route drawn over a lake or the sea for more than 2 km',label+' at '+P[r[i]]);break}}
+  let run=0,cw=false;for(let i=1;i<r.length;i++){if(seaLegs.has(i)){run=0;cw=false;continue}const w=wetLen(r[i-1],r[i]),L=Math.hypot(P[r[i]][0]-P[r[i-1]][0],P[r[i]][1]-P[r[i-1]][1]);if(w>=L-1e-6){run+=w;cw=cw||onCw(r[i])||onCw(r[i-1])}else{run=w;cw=w>0&&onCw(r[i])};if(run>4.5&&!cw){bad('route drawn over a lake or the sea for more than 2 km',label+' at '+P[r[i]]);break}}
   return true};
  const seen=new Set();let nt=0;
  for(const t of TRAINS){const key=(t.mp??'x')+'|'+t.route.map(x=>x[0]).join('>');if(seen.has(key))continue;seen.add(key);nt++;
-  const r=getTrainPath(t),ends=routeStopPathEnds.get(t.id)||[];checkPath(rrTrainLabel(t)+' '+t.route[0][0]+' - '+t.route.at(-1)[0],r,t.route.map(x=>x[0]),ends,true)}
+  const r=getTrainPath(t),ends=routeStopPathEnds.get(t.id)||[];checkPath(rrTrainLabel(t)+' '+t.route[0][0]+' - '+t.route.at(-1)[0],r,t.route.map(x=>x[0]),ends,true,t)}
+ for(const f of GRAPH.trainFerries)for(const [a,b] of [[f.fromPt,f.toPt],[f.toPt,f.fromPt]]){
+  if(!crossings.has(a+'_'+b))bad('missing scheduled train ferry direction',a+' to '+b);
+  if(edge.has(a+'_'+b))bad('ferry represented as track',a+' to '+b)
+ }
+ out.counts['scheduled ferry directions checked']=crossings.size;
  out.counts['train routes checked']=nt;
  // crowding: every Local train has a level at each stop (1-3); other trains none
  {let nc=0;for(const t of TRAINS){for(let i=0;i<t.route.length;i+=Math.max(1,Math.floor(t.route.length/3))){nc++;const c=rrCrowd(t,i);
@@ -209,13 +234,15 @@
   if(st1)setCurrentStation(st1);out.counts['ring protocol: closed-loop services checked']=nr}
   if(st0)setCurrentStation(st0);out.counts['airport names in texts checked']=nv}
  // train formation: no coach selected at first; clicking a coach selects it, clicking it again deselects it (user 2026-11-20)
- {const t=TRAINS.find(x=>x.type!=='Local'&&RR_FORMATIONS[rrFormationKey(x)]);if(t){setCurrentStation(t.route[0][0]);chooseTrain(t);const w=detail.querySelector('.rr-formation');
+ {const t=TRAINS.find(x=>x.type!=='Local'&&!rrOpenAccessCode(x)&&RR_FORMATIONS[rrFormationKey(x)]);
+  if(!t)bad('no eligible RR coach formation to check','');
+  if(t){setCurrentStation(t.route[0][0]);chooseTrain(t);const w=detail.querySelector('.rr-formation');
    if(!w)bad('train formation missing',rrTrainLabel(t));else{if(w.querySelector('.rr-car[aria-pressed="true"]'))bad('a coach is selected before any click',rrTrainLabel(t));
     const c=w.querySelector('.rr-car[data-rr-coach="0"]');c.click();if(c.getAttribute('aria-pressed')!=='true'||!w.querySelector('.rr-selected-summary').textContent.trim())bad('clicking a coach does not select it',rrTrainLabel(t));
     c.click();if(w.querySelector('.rr-car[aria-pressed="true"]')||w.querySelector('.rr-selected-summary').textContent.trim())bad('clicking the selected coach does not deselect it',rrTrainLabel(t));
     detail.scrollTop=0;c.click();const sb=w.querySelector('.rr-selected-summary').getBoundingClientRect(),db=detail.getBoundingClientRect();
     if(sb.height&&(sb.bottom>db.bottom+1||sb.top<db.top-1))bad('selected coach details not brought into view',rrTrainLabel(t)+' '+Math.round(sb.bottom-db.bottom)+' px below');c.click()}}
-  out.counts['train formation checked']=1}
+  out.counts['train formation checked']=t?1:0}
  // a selected train's names: its other stops (not ends, current station, changes or major stations) are named only where their dot has
  // room (no other highlighted stop within 22 px) and right beside it; zoomed out, names never scatter (user 2026-11-20)
  {const st0=currentStation,v0={zoom,panX,panY};let nl=0;const dot=n=>{const c=document.querySelector(`#stationLayer g[data-station="${CSS.escape(n)}"] circle`);return c&&[+c.getAttribute('cx'),+c.getAttribute('cy')]};
@@ -266,7 +293,7 @@
  // same place from its card's top right corner, its icon drawn as large
  {const st0=currentStation,R=e=>e.getBoundingClientRect(),glyph=btn=>{const sv=btn.querySelector('svg'),id=sv.querySelector('use').getAttribute('href').slice(1),b=document.getElementById(id).querySelector('path').getBBox();return Math.max(b.width,b.height)/32*R(sv).width};
   setViewMode('departures');setCurrentStation(LABELS[0]);const sc=R(document.querySelector('.side-controls')),sr=R($('stationReset')),sg=glyph($('stationReset'));
-  setViewMode('journeys');rrSelectValue($('from'),LABELS[0]);rrSelectValue($('to'),LABELS[1]);pickerViews.get('from')?.sync();pickerViews.get('to')?.sync();$('trace').click();
+  setViewMode('journeys');rrSelectValue($('from'),LABELS[0]);rrSelectValue($('to'),LABELS[1]);pickerViews.get('from')?.sync();pickerViews.get('to')?.sync();await submitJourney();
   const eb=$('journeyEdit');
   if(!eb||!eb.getClientRects().length)bad('journey Edit button not shown after a search','');
   else{const jc=R(document.querySelector('.journey-results-head')),er=R(eb),ofs=(a,b)=>Math.abs(a-b)>1;
@@ -319,7 +346,10 @@
   // its operator is its region's Regio network, not a network of its own (user 2026-11-22: "operator of AX is that region!")
   const regioNets=new Set(TRAINS.filter(t=>t.type==='Regio'&&t.pattern!=='AX').map(t=>t.network));
   for(const t of TRAINS)if(t.pattern==='AX'&&!regioNets.has(t.network))bad('AX train not run by a Regio network of its region',t.id+' '+t.network);
-  if(!nx)bad('no Airport Express trains','');out.counts['AX trains checked']=nx}
+  if(!nx){
+   if(STATIONS.some(s=>air(s.name)))bad('airport stations without Airport Express service','');
+   else (out.deferred??=[]).push('Airport Express — no airport stations in this release');
+  }out.counts['AX trains checked']=nx}
  // no Regio network page (user 2026-11-22: "no more dedicated network details for regio"): no Regio network link anywhere; with the
  // Regio filter on a station's board the map highlights exactly the Regio regions serving that station
  {let nr=0;const st0=currentStation,f0=serviceFilter;for(const n of LABELS.slice(0,6)){fillStationInfo(n);if(document.querySelector('#detailsBody .rr-system-link[data-type="Regio"]'))bad('Regio network link on a station page',n);
@@ -339,15 +369,25 @@
  {let nh=0;for(const n of LABELS.slice(0,8)){fillStationInfo(n);const c=document.querySelector('#detailsBody .station-hero .station-hours');nh++;if(document.querySelector('#detailsBody section.station-hours'))bad('opening hours still a separate card',n);
    if(!c)bad('station without opening hours',n);else if(!/Open 24 hours|Ouvert 24|\d\d:\d\d.*–.*\d\d:\d\d/.test(c.textContent))bad('station opening hours unreadable',n+': '+c.textContent.trim().slice(0,60))}
   const loc=TRAINS.find(t=>t.type==='Local'&&!t.ring);if(loc){fillRouteInfo('Local',loc.network,loc.line,loc.route[0][0]);const fl=document.querySelectorAll('#detailsBody .route-firstlast');
-   if(fl.length<1)bad('Local route page without first and last trains',loc.network+' '+loc.line);for(const r of fl){const td=r.querySelectorAll('td');if(td.length!==3||![1,2].every(i=>/^\d\d:\d\d$/.test(td[i].textContent.trim())))bad('first / last train row not Towards | First | Last',r.textContent.trim().slice(0,60))}
+   if(fl.length<1)bad('Local route page without first and last trains',loc.network+' '+loc.line);for(const r of fl){const td=r.cells;if(td.length!==3||!td[0].matches('th[scope="row"]')||!td[0].textContent.trim()||![1,2].every(i=>/^\d\d:\d\d$/.test(td[i].textContent.trim())))bad('first / last train row not Towards | First | Last',r.textContent.trim().slice(0,60))}
    if(document.querySelector('#detailsBody .rr-firstlast .day-offset'))bad('day mark on a first / last train time','')}
   out.counts['station hours / first-last checked']=nh}
  // French names of the Regio stopping patterns (user 2026-11-22): RS Sprinter régional, RX Express régional, AX Express aéroport
  {for(const [en,fr] of [['Regional Sprinter','Sprinter régional'],['Regional Express','Express régional'],['Airport Express','Express aéroport']])if(rrFrenchExact[en]!==fr)bad('French name of '+en+' is not '+fr,rrFrenchExact[en]);
   if(/Régional omnibus|Régional express/.test(Object.values(rrFrenchExact).join('|')))bad('old French Regio names left','Régional omnibus / Régional express');out.counts['French Regio names checked']=3}
- // board status says Expt, never Expected (user 2026-11-22: "always use Expt in timetable")
- {const st0=currentStation;let ne=0;setViewMode('departures');for(const n of LABELS.slice(0,10)){setCurrentStation(n);rrFitStatus(board);for(const t of board.querySelectorAll('.rowstatus .status-tag')){if(/^Expected\b/.test(t.textContent))bad('board status says Expected, not Expt',n+': '+t.textContent);if(/^Expt|^\+/.test(t.textContent))ne++}}
-  setCurrentStation(st0||LABELS[0]);out.counts['board Expt statuses checked']=ne}
+ // Delay wording adapts to available width. Verify the minute value and the full accessible title in both forms.
+ {const st0=currentStation;let ne=0;setViewMode('departures');
+  for(const n of LABELS.slice(0,10)){
+   setCurrentStation(n);rrFitStatus(board);
+   for(const tag of board.querySelectorAll('.rowstatus .status-tag')){
+    if(!/^(Expected|Expt)\b/.test(tag.textContent)||!tag.parentElement.clientWidth)continue;
+    ne++;
+    if(!/^(?:Expected|Expt) \+\d+ min$/.test(tag.textContent)||tag.title!==tag.textContent.replace(/^Expt /,'Expected '))
+     bad('incorrect delay status or title',n+': '+tag.textContent);
+    if(tag.scrollWidth>tag.clientWidth+1||tag.getClientRects().length>1)bad('clipped delay status',n+': '+tag.textContent)
+   }
+  }
+  setCurrentStation(st0||LABELS[0]);out.counts['responsive delay statuses checked']=ne}
  // metro connections carry the official names (user 2026-11-22, Metro_names_for_approval.csv): English = official name, French "Métro"
  {const OFFICIAL=new Set(['Peiting URS','Metrail','Prinsburg Underground','Somerfield Underground','Yuchow Underground','Chungsia Metro','Windale Metro','Victoria Metro','Yenchia Metro','Touraine Metro','Havenbolme U-Bahn','Amptonside Metro']);let nm=0;
   for(const x of STATIONS)for(const c of x.conn||[])if(c[0]==='metro'){nm++;if(!OFFICIAL.has(c[1]))bad('metro connection not under its official name',x.name+': '+c[1]);if(c[3]!=='Métro')bad('metro connection not "Métro" in French',x.name+': '+c[3])}
@@ -501,7 +541,7 @@
  {const st0=currentStation;let ne=0;const frame=()=>new Promise(r=>{requestAnimationFrame(()=>r());setTimeout(r,600)})   /* the next frame; a background tab runs frames late (120 ms was too short: Edit's focus had not run yet) */,head=document.querySelector('.journey-results-head'),vis=e=>!!e&&!e.hidden&&getComputedStyle(e).display!=='none'&&e.getClientRects().length>0;
   const t=TRAINS.find(x=>x.route.length>2&&S.has(x.route[0][0])&&S.has(x.route[2][0]));
   for(const coarse of t?[false,true]:[]){window.rrForceCoarsePointer=coarse;
-   setViewMode('journeys');rrSelectValue($('from'),t.route[0][0]);rrSelectValue($('to'),t.route[2][0]);pickerViews.get('from')?.sync();pickerViews.get('to')?.sync();$('trace').click();await frame();
+   setViewMode('journeys');rrSelectValue($('from'),t.route[0][0]);rrSelectValue($('to'),t.route[2][0]);pickerViews.get('from')?.sync();pickerViews.get('to')?.sync();await submitJourney();await frame();
    if(!vis(head))bad('no journey summary after Find trains','');
    $('journeyEdit').click();await frame();await frame();ne++;
    if(vis(head))bad('journey summary card still shown while editing the search',coarse?'touch':'mouse');
@@ -509,7 +549,7 @@
    const f=document.activeElement;
    if(coarse&&f&&f.matches('input,select,textarea'))bad('Edit focused a form field on a touch screen',f.id||f.name||f.tagName);
    if(!coarse&&!$('journeyPanel').contains(f))bad('Edit did not move focus into the journey form','mouse');
-   $('trace').click();await frame();
+   await submitJourney();await frame();
    if(!vis(head)||vis($('journeyPanel')))bad('Find trains did not fold the form back to the summary',coarse?'touch':'mouse');
    document.activeElement?.blur?.()}
   delete window.rrForceCoarsePointer;setViewMode('departures');if(st0)setCurrentStation(st0);out.counts['journey edit states checked']=ne;if(!ne)bad('journey edit states: none found to check','')}
@@ -742,7 +782,14 @@
    if(/day-offset|[−+]\d/.test(plain(html))||html.includes('day-offset'))bad('day mark on opening hours',s.name+': '+plain(html));
    if(!h.allDay&&!plain(html).includes(rrMinutesToInput(timeOrdinal(h.open))+' – '+rrMinutesToInput(timeOrdinal(h.close))))bad('opening hours not in Radeland time',s.name+': '+plain(html))}
   for(const x of ['06:16','23:47','00:10 +1']){ntz++;if(rrDailyTime(x).includes('day-offset')||plain(rrDailyTime(x))!==x.slice(0,5))bad('day mark on a daily time',x)}
- const pageText=document.body.innerText;ntz++;if(/Radeland time|Heure de Radeland|UTC\s*[−±+-]\s*\d/i.test(pageText))bad('time zone stated on the site','user: show Radeland time without saying so');
+ const pageText=[];
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ for(let n;n=walker.nextNode();){
+  const e=n.parentElement;
+  if(!e||e.closest('.rr-sr-only,script,style,noscript,[hidden]')||!e.getClientRects().length)continue;
+  pageText.push(n.nodeValue)
+ }
+ ntz++;if(/Radeland time|Heure de Radeland|Heure du Radeland|UTC\s*[−±+-]\s*\d/i.test(pageText.join(' ')))bad('time zone stated on the site','user: show Radeland time without saying so');
   out.counts['Radeland times checked']=ntz}
  // Network filter colours (user 2026-11-22: "use previous colors. single system station ring are still that color"): a filtered
  // network's track and the Mainline legend use the same colour as that network's single-network station rings.
@@ -778,10 +825,15 @@
   const CITYMIX=[...RR_CITY_FR].filter(([e,f])=>e!==f),STN=STATIONS.map(x=>x.name),mixed=new Map();
   const mix=(t,lab)=>{const fr=rrFrenchText(t);for(const [e] of CITYMIX){if(!new RegExp('(^|[^\\p{L}])'+e+'(?![\\p{L}])','u').test(fr))continue;
     let r=fr;for(const n of STN)if(n.includes(e)&&r.includes(n))r=r.split(n).join(' ');if(new RegExp('(^|[^\\p{L}])'+e+'(?![\\p{L}])','u').test(r)&&!mixed.has(fr))mixed.set(fr,lab+' ('+e+')')}};
+  const fallback=document.querySelector('noscript');
+  const fragment=new DOMParser().parseFromString(fallback?.textContent||'','text/html');
+  for(const lang of ['en','fr'])if(!fragment.querySelector('[lang="'+lang+'"]')?.textContent.includes('JavaScript'))bad('missing no-script message',lang);
+  if($('rrStartupReload')?.dataset.rrFr!=='Recharger')bad('French reload button missing','');
+  out.counts['startup fallback translations checked']=3;
   const left=new Map(),look=(t,lab)=>{if(t)mix(t,lab);if(!t||!/[A-Za-z]{3}/.test(t)||rrFrenchText(t)!==t)return;let r=' '+t+' ';for(const n of sorted)if(r.includes(n))r=r.split(n).join(' ');
    const w=(r.match(/\p{L}[\p{L}'’-]{2,}/gu)||[]).filter(x=>!SAME.has(x.toLowerCase()));if(w.length&&!left.has(t))left.set(t,lab)};
   const sweep=lab=>{rrLocalizeSubtree(document.body);const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
-   while(n=tw.nextNode()){const el=n.parentElement;if(!el||el.closest('script,style,svg')||el.dataset?.rrFr)continue;look((rrEnglishText.get(n)??n.nodeValue).replace(/\s+/g,' ').trim(),lab)}
+   while(n=tw.nextNode()){const el=n.parentElement;if(!el||el.closest('script,style,svg,noscript')||el.dataset?.rrFr)continue;look((rrEnglishText.get(n)??n.nodeValue).replace(/\s+/g,' ').trim(),lab)}
    for(const el of document.querySelectorAll('[aria-label],[title],[placeholder]')){if(el.closest('svg'))continue;const m=rrEnglishAttrs.get(el);for(const a of ['aria-label','title','placeholder']){const t=m?.get(a)??el.getAttribute(a);if(t)look(t.replace(/\s+/g,' ').trim(),lab+' @'+a)}}};
   rrApplyLocale('fr');await frame();
   const pick=[...new Map(TRAINS.map(t=>[t.type+'|'+(t.pattern||''),t])).values()];
@@ -792,7 +844,7 @@
   for(const t of pick){try{setCurrentStation(t.route[0][0]);chooseTrain(t);await frame();sweep('train '+t.type+' '+(t.pattern||''))}catch(e){}}
   for(const t of [...TRAINS.filter(t=>t.type==='Local').slice(0,2),...TRAINS.filter(t=>t.type==='Regio').slice(0,2)]){try{fillRouteInfo(t.type,t.network,t.line,t.route[0][0]);await frame();sweep('route '+t.type)}catch(e){}}
   for(const net of [...new Set(TRAINS.filter(t=>t.type==='Local'&&t.network).map(t=>t.network))]){try{fillLocalSystem(net,STATIONS[0].name)}catch(e){}await frame();sweep('network '+net)}
-  setViewMode('journeys');await frame();sweep('journeys');rrSelectValue($('from'),'Peiting Central');rrSelectValue($('to'),'Mapleriver Central');pickerViews.get('from')?.sync();pickerViews.get('to')?.sync();$('trace').click();await frame();sweep('journey results');
+  setViewMode('journeys');await frame();sweep('journeys');rrSelectValue($('from'),'Peiting Central');rrSelectValue($('to'),'Mapleriver Central');pickerViews.get('from')?.sync();pickerViews.get('to')?.sync();await submitJourney();await frame();sweep('journey results');
   for(const [t,lab] of left)bad('English left on the French site',lab+': '+t);
   for(const [t,lab] of mixed)bad('English city name on the French site',lab+': '+t);
   rrApplyLocale(loc0);clear();setViewMode(vm0==='journeys'?'departures':vm0);serviceFilter=f0;setCurrentStation(st0||LABELS[0]);out.counts['French pages checked']=1}

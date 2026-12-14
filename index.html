@@ -61,9 +61,9 @@
 <script>
 window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').content).catch(() => null);
 </script>
-<link rel="stylesheet" href="css/app.css?v=7377fb6f"><link rel="stylesheet" href="css/shapes.css?v=393f9051348d">
+<link rel="stylesheet" href="css/app.css?v=b0ff01bc87ec"><link rel="stylesheet" href="css/shapes.css?v=393f9051348d">
 <link rel="preload" as="script" href="js/trains.js?v=83c2f270e562" id="rrTimetableAsset">
-<link rel="preload" as="script" href="js/rr-info.js?v=52827ac66d3e" id="rrApplicationAsset">
+<link rel="preload" as="script" href="js/rr-info.js?v=26d90a63836d" id="rrApplicationAsset">
 <meta name="rr-preview" content="full-site, unpublished concept">
 </head>
 <body>
@@ -372,9 +372,9 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
       <div id="rrStartup" class="rr-card rr-startup" hidden>
         <p id="rrStartupMessage" role="status"></p>
         <p id="rrStartupDetails" hidden></p>
-        <button type="button" id="rrStartupReload" hidden>Reload</button>
+        <button type="button" id="rrStartupReload" hidden data-rr-fr="Recharger">Reload</button>
       </div>
-      <noscript><div class="rr-card">Enable JavaScript to use RR Info.</div></noscript>
+      <noscript><div class="rr-card"><p lang="en">Enable JavaScript to use RR Info.</p><p lang="fr">Activez JavaScript pour utiliser RR Info.</p></div></noscript>
       <div class="board" id="board"></div>
     </div>
   </aside>
@@ -463,6 +463,12 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
   const message = document.getElementById('rrStartupMessage');
   const reload = document.getElementById('rrStartupReload');
   const details = document.getElementById('rrStartupDetails');
+  // The app translator may itself fail to load. Use the same saved preference here.
+  let french = false;
+  try { french = localStorage.getItem('rr-info-language') === 'fr'; } catch (_) {}
+  status.lang = french ? 'fr' : 'en';
+  if (french) reload.textContent = reload.dataset.rrFr;
+  const text = (en, fr) => french ? fr : en;
   let scriptError = '';
   let loading = 'data';
   reload.onclick = () => location.reload();
@@ -515,7 +521,7 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
   }
 
   const slow = setTimeout(()=>{
-    message.textContent = 'Still loading the timetable…';
+    message.textContent = text('Still loading the timetable…', 'Chargement des horaires en cours…');
     status.hidden = false;
   }, 3000);
   try {
@@ -531,8 +537,11 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
     status.hidden = true;
   } catch (error) {
     console.error(error);
-    message.textContent = 'RR Info couldn’t load.';
-    details.textContent = scriptError || (loading === 'app' ? 'The site could not start.' : 'The timetable or map data could not load.');
+    message.textContent = text('RR Info couldn’t load.', 'Impossible de charger RR Info.');
+    if (scriptError) console.error(scriptError);
+    details.textContent = loading === 'app'
+      ? text('The site could not start.', 'Le site n’a pas pu démarrer.')
+      : text('The timetable or map data could not load.', 'Impossible de charger les horaires ou la carte.');
     details.hidden = false;
     reload.hidden = false;
     status.hidden = false;
