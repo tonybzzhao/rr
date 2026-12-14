@@ -668,7 +668,7 @@ body,.app{background:var(--rr-canvas)}
 button.train-number.train-route-link,button.service.rr-train-link{border:0;font:inherit;font-weight:700;cursor:pointer}
 button.train-number.train-route-link:hover,button.service.rr-train-link:hover{text-decoration:underline}
 /* journey result card: its open button covers the card, the train badges (links to that train) sit above it */
-.journey-row{position:relative}
+.journey-row{position:relative;padding-block:12.5px 9.5px}
 .journey-row-open{display:block;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
 .journey-row-open::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .journey-row-open:focus-visible{outline:0}
@@ -822,12 +822,12 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .journey-via,.journey-summary-time small,.jt-meta>span:not(.time-value,.time-delayed,.time-cancelled){font-weight:var(--fw-regular)!important}
 .route-legend span,.route-legend-map,.station-svc-foot,.station-picto-grid .facility span,.journey-count span:not(.jr-time){font-weight:var(--fw-regular)!important}
 .status-tag,.status-tag.status-tag{font-size:var(--fs-small)!important;font-weight:var(--fw-regular)!important}
-.route-dep-dest,.route-stn,.journey-row-meta .change,.journey-row-meta .duration,.journey-summary-sub,.board .journey-more,.keylabel,.stop-name,
+.route-dep-dest,.route-stn,.journey-summary-sub,.board .journey-more,.keylabel,.stop-name,
 .station-action span,.le-side li,.system-stn-name,.board-tab,.infoval,.infoval .rr-service-identity>span,.station-svc-name,
 .jt-towards span,.rr-alert-text,.route-dep-plat,.route-dep-time .time-primary,.stop-time .time-primary{font-size:var(--fs-body)!important}
 .rr-alert-text,.route-dep-dest,.route-stn:not(.is-here .route-stn),.journey-row-meta .change,.journey-summary-sub{font-weight:var(--fw-regular)}
 .rr-card-title,.details-body .rr-formation h3,.details .details-body .stops-heading{font-size:var(--fs-body)!important;font-weight:var(--fw-bold)!important}
-.row-time .time-primary,.trainrow .dest,.board .trainrow .platform,.journey-pair strong,.journey-clock .time-primary,.jt-leg-list .jt-station,
+.row-time .time-primary,.trainrow .dest,.board .trainrow .platform,.journey-pair strong,.jt-leg-list .jt-station,
 .details-head .details-heading h2,.line-ends.le-lg .le-side li{font-size:var(--fs-primary)!important}
 .route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary,.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
 .journey-summary-time strong .time-primary{font-size:var(--fs-display)!important}
@@ -918,16 +918,15 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rl-row .route-stn{padding:4px 0}
 .rl-row.rl-major .route-stn,.rl-row.is-here .route-stn{font-weight:var(--fw-bold)!important}
 /* Ring route: a narrow long oval in the middle, stations evenly down both sides (clockwise down the right, up the left) */
-.ring-oval{position:relative;display:grid;padding:16px 0}
-.ring-oval::before{content:"";position:absolute;left:calc(50% - 22px);width:44px;top:10px;bottom:10px;box-sizing:border-box;border:3px solid var(--route);border-radius:22px}
-.ro-row{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center;min-height:32px}
-.ro-row .route-stn{padding:4px 0;line-height:1.2}
-.ro-row .route-stn.ro-l{text-align:right;padding-right:10px}
-.ro-row .route-stn.ro-r{text-align:left;padding-left:10px}
-.ro-row .route-stn.ro-major,.ro-row .route-stn.is-here{font-weight:var(--fw-bold)!important}
+/* Same station hierarchy and marker gap as the single-pattern route diagram. */
+.ring-oval{position:relative;display:grid;padding:17px 0;--loop-width:44px;--loop-radius:calc(var(--loop-width) / 2)}
+.ring-oval::before{content:"";position:absolute;left:calc(50% - var(--loop-radius));width:var(--loop-width);top:10px;bottom:10px;box-sizing:border-box;border:3px solid var(--route);border-radius:var(--loop-radius);pointer-events:none}
+.ro-row{display:grid;grid-template-columns:minmax(0,1fr) var(--loop-width) minmax(0,1fr);align-items:center;min-height:30px}
+.ro-row .route-stn.ro-l{text-align:right;padding:4px 12px 4px 0}
+.ro-row .route-stn.ro-r{text-align:left;padding:4px 0 4px 12px}
+.ro-row .route-stn.is-here{font-weight:var(--fw-bold)}
 .ro-mid{position:relative;align-self:stretch}
-.ro-mark{position:absolute;top:50%;width:8px;height:8px;border-radius:50%;box-sizing:border-box;border:2px solid var(--route);background:var(--rr-canvas);transform:translate(-50%,-50%)}
-.ro-mark.ro-major{width:13px;height:13px;border-width:3px}
+.ro-mark{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;box-sizing:border-box;border:3px solid var(--route);background:var(--rr-canvas);transform:translate(-50%,-50%)}
 .ro-mark.is-here{box-shadow:0 0 0 4px color-mix(in srgb,var(--route) 30%,transparent)}
 .ro-mark-l{left:1.5px}.ro-mark-r{left:calc(100% - 1.5px)}
 /* Crowding (Local): three figures, the filled ones say how busy the train is */
@@ -1233,7 +1232,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-checkin-icon,.rr-ferry-icon{width:18px;height:18px;flex:none;color:var(--ink-soft)}
 /* journey results for a whole-city From / To (user 2026-11-22, option B): each station name under its time, both ends, no label; the
    name a step stronger than the meta text */
-.journey-stations{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px;font-size:12px;font-weight:600;line-height:1.3;color:var(--ink-soft)}
+.journey-stations{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px;font-size:var(--fs-body);font-weight:var(--fw-bold);line-height:1.3;color:var(--ink-soft);overflow-wrap:anywhere}
 .journey-to-station{text-align:right}
 /* each change on its own line (user 2026-11-22 "if two changes, break to two lines instead of · between changes") */
 
@@ -1335,3 +1334,12 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
   background:linear-gradient(transparent 25%,var(--leg) 25% 75%,transparent 75%) center/3px 6px no-repeat round
 }
 .jt-ferry>.jt-spine::before{height:100%}
+
+/* Journey cards keep the transfer control and duration together when the badges wrap. */
+.journey-clock,.journey-clock .time-primary{font-size:20px}
+.journey-clock .time-value>.day-offset{font-size:11px}
+.journey-row-meta{margin-top:9px;row-gap:6px}
+.journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:11px}
+.journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 auto;max-width:100%;font-size:15px}
+.journey-row-summary .journey-change-toggle{padding-inline-start:0}
+.journey-row-summary .duration{white-space:nowrap}
