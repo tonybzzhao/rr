@@ -1,6 +1,9 @@
 'use strict';
 const {STATIONS, GRAPH, LABELS, LABEL_HINTS}=window.rrNetworkData;
 delete window.rrNetworkData;
+const rrReviewNames={station:v=>v,city:v=>v,names:new Map(),cities:new Map()};
+
+
 /* Regio and Local trains arrive as timetable patterns (stops, minutes from the start, start times); expand them into
    one train per departure. Labels: "RS 37" / "RX 37" for Regio, the line letter ("A1") for Local. */
 // Ring trains (user 2026-11-20): which way round, from the drawn route (screen y points down: a positive turn is clockwise).
@@ -43,10 +46,10 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
   rrPublicRegioLines.set(rrRegioLineKey(p.net,working),p.line);
   rrWorkingRegioLines.set(rrRegioLineKey(p.net,p.line),working);
  }
- const isRing=p.ring===1||p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net==='Havenbolme'&&/^S1[12]$/.test(p.line));   // ring = 1: the builder's closed loop, any label or tier (2026-11-29)
+ const isRing=p.ring===1||p.type==='Local'&&(/^Ring\d+$/.test(p.line)||p.net===rrReviewNames.city('Havenbolme')&&/^S1[12]$/.test(p.line));   // ring = 1: the builder's closed loop, any label or tier (2026-11-29)
  const ring=isRing?rrRingWay(p.mp):null;
- if(ring&&p.net==='Havenbolme')p.line=ring==='cw'?'S11':'S12';
- const label=ring&&p.type==='Local'&&p.net!=='Havenbolme'?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,defaultPlatform=String(p.dir);
+ if(ring&&p.net===rrReviewNames.city('Havenbolme'))p.line=ring==='cw'?'S11':'S12';
+ const label=ring&&p.type==='Local'&&p.net!==rrReviewNames.city('Havenbolme')?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,defaultPlatform=String(p.dir);
  const platforms=Object.assign(Object.fromEntries(p.stops.map(n=>[n,defaultPlatform])),p.platforms);
  const plat=platforms[p.stops[0]]||defaultPlatform;
  for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
@@ -214,7 +217,7 @@ const RR_LOCAL_COLORS={O:'#5A6B7B',A:'#D3141E',B:'#C25500',C:'#00803A',D:'#005EA
 // Letters I-Z for the bigger run-8 networks (user 2026-11-25 "color coding stopped for local": they all fell back to the Local
 // red); a ring labelled "Ring" takes the ring grey O.
 const rrLocalKey=t=>{const l=String(t.label||t.line);return l==='Ring'?'O':l[0]};
-const RR_LOCAL_NETWORK_COLORS={Peiting:RR_PEITING_COLORS,Mapleriver:{R:RR_LOCAL_COLORS.L},Prinsburg:{N:RR_LOCAL_COLORS.R,R:RR_LOCAL_COLORS.N}};
+const RR_LOCAL_NETWORK_COLORS={[rrReviewNames.city('Peiting')]:RR_PEITING_COLORS,[rrReviewNames.city('Mapleriver')]:{R:RR_LOCAL_COLORS.L},[rrReviewNames.city('Prinsburg')]:{N:RR_LOCAL_COLORS.R,R:RR_LOCAL_COLORS.N}};
 function rrLineColor(t) {
  if (t?.type !== 'Local') return null;
  const line = rrLocalKey(t);
@@ -704,20 +707,10 @@ function facilityLabel(name){return mapFacilityName[name]||name;}
 // Facilities reflect the relative scale of RR stations: large city terminals
 // offer substantially more than small stops. Airport symbols are shown only
 // where a station serves an airport.
-const NATIONAL_HUBS=new Set([
- 'Mapleriver Central','Peiting Central','Prinsburg Central','Vindelle-Central',
- 'Victoria Central','Yenchia Main','Somerfield St John','Touraine-Central',
- 'Amptonside Central','Havenbolme Hbf'
-]);
+const NATIONAL_HUBS=new Set(["Mapleriver Central","Peiting Central","Somerfield St John","Prinsburg Central","Amptonside Central","Hiltsbury","Windale Vindelle","Yenchia Central","Havenbolme","Penhaven"].map(rrReviewNames.station));
 // Share the PDF's exact major-station category with the schematic and facilities.
 const MAJOR_STATIONS=new Set(LABELS);
-const REGIONAL_INTERCHANGES=new Set([
- 'Peiting New Town','Chankow','Chungsia','Yungang',
- 'Canterbury','Chatham','Norbourne','Hiltsbury','Königstadt',
- 'Medway Airport','Springford','Netherwood','Newport','Hervilly','Cartier',
- 'Aéroport Parnay','Yuchow Airport','Songqiao Airport','Alderford Airport',
- 'Atlantic Airport','Medway Central','Cosgrove'
-]);
+const REGIONAL_INTERCHANGES=new Set(["Heathworth","Peiting Chingma","Mapleriver Eastbank Green","Mapleriver Sound Quays","Sound Quays Green","Peiting Meijing","Wuma","Kunming","Chaiping","Yujing","Jiamei"].map(rrReviewNames.station));
 // Airport pictograms on the PDF, including the two unlabelled airport links.
 // airport stations: one rule everywhere (rrIsAirport: 'Airport' in the name, or linked to an airport on the old Mainline map);
 // a hand list here went stale with renames and new airports
@@ -738,6 +731,7 @@ const STATION_HELP=['RR Services','City check-in','Police','First aid','Mobility
 // Express trains) within 90 minutes lets you check in your bags for your flight; open like RR Services there.
 let rrCheckInMemo = null;
 const RR_METROS = [['Farinport', 'Hiltsbury', 'Amptonside'], ['Somerfield', 'Grafton']];
+for(const m of RR_METROS)m.forEach((v,i)=>m[i]=rrReviewNames.city(v));
 const rrMetro = city => RR_METROS.find(metro => metro.includes(city)) || [city];
 
 function rrCheckInTimetables() {
@@ -1166,7 +1160,7 @@ function rrLocalFirstLast(trains,from){
 function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrFocusSystem=null;
  // Lanes: RX and RS for a Regio line; every branch of a Local letter line (A1, A2…); otherwise the line itself.
  // (Havenbolme S-lines are separate lines, not branches.)
- const branchOf=l=>String(l).replace(/\d+/g,''),branched=type==='Local'&&net!=='Havenbolme';
+ const branchOf=l=>String(l).replace(/\d+/g,''),branched=type==='Local'&&net!==rrReviewNames.city('Havenbolme');
  const trains=TRAINS.filter(t=>t.type===type&&t.network===net&&(branched?branchOf(t.line)===branchOf(line):t.line===line));if(!trains.length)return;
  if(trains.some(t=>t.ring))return rrRingRoute(type,net,line,from);
  const keyOf=t=>type==='Regio'?t.pattern:t.line;
@@ -1232,12 +1226,12 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
    stations in clockwise order (from the station you came from), a return track closing the loop, clockwise down the list and
    anticlockwise up it - and the next departures each way round. */
 function rrRingRoute(type,net,line,from=currentStation){
- const ofRing=t=>t.ring&&t.type===type&&t.network===net&&(net==='Havenbolme'||String(t.line)===String(line)||t.label===line);   // this ring only (Marenia: R1160 among other lines)
+ const ofRing=t=>t.ring&&t.type===type&&t.network===net&&(net===rrReviewNames.city('Havenbolme')||String(t.line)===String(line)||t.label===line);   // this ring only (Marenia: R1160 among other lines)
  const trains=TRAINS.filter(ofRing);if(!trains.length)return;
  const cw=trains.filter(t=>t.ring==='cw').sort((a,b)=>b.route.length-a.route.length)[0]||trains[0];
  const loop=cw.route.map(r=>r[0]);if(loop.length>1&&loop[0]===loop.at(-1))loop.pop();
  const k=loop.indexOf(from),order=k>0?loop.slice(k).concat(loop.slice(0,k)):loop;
- const ccw=trains.find(t=>t.ring==='ccw'),badges=net==='Havenbolme'&&ccw?rrBadge(cw)+rrBadge(ccw):rrBadge(cw);
+ const ccw=trains.find(t=>t.ring==='ccw'),badges=net===rrReviewNames.city('Havenbolme')&&ccw?rrBadge(cw)+rrBadge(ccw):rrBadge(cw);
  rrDetailsHeading('Route details','rr-ui-more');$('focusRoute').hidden=false;
  let deps='';
  if(order.includes(from)){const up=upcoming(from).filter(ofRing),g=new Map();
@@ -1611,7 +1605,7 @@ const rrFoldOpen=new Set();   // trains whose passed stops are unfolded (kept ac
 function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusRoute').hidden=!t;if(!t){detail.innerHTML='<div class="empty">Select a train.</div>';return}const c=C[t.type],here=rrTrainProgressIndex(t),isArrival=viewMode==='arrivals';
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
  const fold=here>=5?here-2:0,ckDay=rrTrainDayBase(t);
- const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><div class="stop-time"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${rrDwellMinutes(t,i)?stopTimeMarkup(t,i,undefined,true)+' – ':''}${stopTimeMarkup(t,i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</div>`).join('');
+ const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${rrDwellMinutes(t,i)>({Max:3,VIA:2,InterCity:2,Nightline:3,Regio:1,Local:1}[t.type]??0)?stopTimeMarkup(t,i,undefined,true)+' – ':''}${stopTimeMarkup(t,i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</div>`).join('');
  detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${t.type==='Regio'||t.type==='Local'?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${stopTimeMarkup(t,here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div></div></div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval" data-rr-live-status="${rrBoardStatus(t,isArrival)}">${statusTag(rrBoardStatus(t,isArrival))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${rrCoachFormation(t)}`;
  if(rrTrainReturn?.trainId===t.id){const ret=rrTrainReturn;$('backToJourney').addEventListener('click',()=>rrReturnToJourney(ret))}
  requestAnimationFrame(rrEnsureCoachVisible);
@@ -1819,7 +1813,7 @@ function lineRect(x1,y1,x2,y2,r){
 // Stations that serve an airport: every name with Airport / Aeroport, and the stations the old Mainline map marks with the airport
 // symbol (RR Mainline Map, 7 Nov 2026: Chiangkou, now Jiangkou; Findel; Cartier; Cosgrove). Its Newport mark is Newport Airport now
 // (its own station since 2026-11-19): Newport itself has no plane (user 2026-11-20).
-const RR_AIR='\u00a0\u2708',RR_AIRPORT_LINKS=new Set(['Jiangkou','Findel','Cartier','Cosgrove']);
+const RR_AIR='\u00a0\u2708',RR_AIRPORT_LINKS=new Set([]);
 function rrIsAirport(n){return /\bAirport\b|^A\u00e9roport\b/.test(n)||RR_AIRPORT_LINKS.has(n)}
 // a station name inside a longer text (via lists, 'Towards ...'): the observer only marks text that is a name on its own
 function rrStnText(n){return rrIsAirport(n)?n+RR_AIR:n}
@@ -1988,6 +1982,11 @@ function rrPickStationOnMap(name){
 const RR_MAP_LABELS = new Set(LABELS);
 const rrTrunkStations = new Set(TRAINS.filter(t => t.type === 'Max' || t.type === 'VIA').flatMap(t => t.route.map(([name]) => name)));
 function rrZoomTier(s) {
+ if(NATIONAL_HUBS.has(s.name))return 0;
+ if(s.terminus_mask&1)return 0;
+ if(rrExpressStations.has(s.name)&&s.terminus_mask&2)return 1;
+ if(s.terminus_mask&2)return 2;
+ if(s.terminus_mask&4)return 3;
  if (RR_MAP_LABELS.has(s.name)) return 0;
  if (rrTrunkStations.has(s.name)) return 1;
  if (s.sys.includes('M') || rrExpressStations.has(s.name) || s.sys.includes('R') && s.sys.length > 1) return 2;
@@ -2178,7 +2177,9 @@ function drawMap(){
  for(const s of RR_DOT_ORDER){
   // Explicitly selected stops stay visible independently of the background detail level.
   const pin=selectedSet.has(s.name)||s.name===currentStation||s.name===focusedStation;
-  const platform=callPoints.get(s.name);
+  const endBit=({mainline:1,regio:2,local:4})[serviceFilter];
+  const endpoint=s.endpoints?.find(([pt,m])=>endBit?m&endBit:pt===s.point)??s.endpoints?.[0];
+  const platform=callPoints.get(s.name)??endpoint?.[0];
   const crossing=selectedPath.length?null:rrLocalPlatformCrossings.get(s.name);
   const lm=localMarks?.get(rrLinkedLocalStations.has(s.station_id)?(platform??s.point):s.point);
   if(!pin&&mapDetail<rrZoomTier(s)&&!(localNet&&lm?.net===localNet))continue;
@@ -2188,7 +2189,7 @@ function drawMap(){
   if(x< -18||y< -18||x>W+18||y>H+18)continue;
   const focus=viewMode==='journeys'?'all':localNet?'local':serviceFilter,pinned=pin;
   if(!pinned&&focus!=='all'&&!s.sys.includes({mainline:'M',regio:'R',local:'L'}[focus])&&!RR_MAP_LABELS.has(s.name))continue;   // the filter shows its own system's stations
-  const keep=pinned||RR_MAP_LABELS.has(s.name)||(s.sys.length>1&&zoom>=6);   // geographic map: interchanges in a dense city give way too until zoomed in (they still come first)
+  const keep=pinned||s.terminus_mask||RR_MAP_LABELS.has(s.name)||(s.sys.length>1&&zoom>=6);   // geographic map: interchanges in a dense city give way too until zoomed in (they still come first)
   if(!keep&&!rrDotFree(x,y))continue;                // too close to a dot already drawn at this zoom
   rrDotTake(x,y);
   const mark=!crossing&&lm&&(!localNet||lm.net===localNet)?lm:null;
@@ -2257,6 +2258,10 @@ function drawMap(){
   if(focusedStation===s.name){rrPendingMapFocus=s.name;requestAnimationFrame(()=>{if(hit.isConnected){hit.focus({preventScroll:true});if(document.activeElement===hit)rrPendingMapFocus=null}})}
  }
  const byVisible=new Map(visible.map(v=>[v.name,v]));
+ // In the country view a hub represents its city. The marker, tooltip,
+ // accessible name and departure link always refer to the actual station.
+ const overview=mapDetail===0&&!rrTrip&&!selectedPath.length&&!localNet;
+ const compactView=Math.min(W,H)<640;
  const priorities=currentStation?[currentStation]:[];
  for(const n of selectedNames)if(!priorities.includes(n))priorities.push(n);
  for(const n of LABELS)if(!priorities.includes(n))priorities.push(n);
@@ -2301,9 +2306,12 @@ function drawMap(){
   const tripKey=!!rrTrip&&(rrTrip.key.has(name)||rrTrip.changes.has(name)),tripHub=!!rrTrip&&!rrTrip.calls.has(name)&&name!==currentStation;
   const important=rrTrip?tripKey:RR_MAP_LABELS.has(name);
   const mixedServiceInterchange=!!(selectedJourney&&selectedPath.length&&selectedSet.has(name)&&interchangeMarkers.get(name)?.colors.length>1);
-  const fontSize=important?16:13,weight=important||mixedServiceInterchange?700:500,lh=fontSize*1.15;
+  const compact=overview&&important&&name!==currentStation&&!selectedSet.has(name);
+  const hub=NATIONAL_HUBS.has(name);
+  const fontSize=compact?(hub?14:13)+(W<350?-1:compactView?0:1):important?16:13;
+  const bold=compact?hub:important||mixedServiceInterchange,weight=bold?700:500,lh=fontSize*1.15;
   ctx.font=`${weight} ${fontSize}px 'RR Glyphs',Frutiger,Arial`;
-  const splits=splitName(name);
+  const splits=compact&&s.city&&name.startsWith(s.city)?[[s.city]]:splitName(name);
   const standardSplits=splits.length;
   // Long compound names get an extra option at an existing hyphen when space is tight.
   if(highlighted&&standardSplits===1){
@@ -2334,10 +2342,11 @@ function drawMap(){
   // zoomed-out map does not scatter names far from their dots (user 2026-11-20); zooming in names them one by one.
   const deepest=zoom>=rrMaxZoom()-1e-6,tripMajor=!!rrTrip&&(tripKey||RR_MAP_LABELS.has(name));
   if(rrTrip&&selectedSet.has(name)&&!tripMajor&&name!==currentStation&&!deepest&&rrTripCrowded(s))return null;
-  const mustName=(important&&!tucked)||name===currentStation||(selectedSet.has(name)&&(!rrTrip||tripMajor))||(deepest&&!tucked);
+  const mustName=(important&&!tucked&&(!compact||hub||W>=550))||name===currentStation||(selectedSet.has(name)&&(!rrTrip||tripMajor))||(deepest&&!tucked);
   const canHide=!deepest&&!rrTrip&&!opt.noHide,hideable=v=>!RR_MAP_LABELS.has(v.name)&&v.name!==currentStation&&!selectedSet.has(v.name)&&!named.has(v.name);
   const R=s.m.r,hw=s.hw||0,RR_NAME_CLEAR=3,hidden=[];let best=null;   // a pass that hides marks takes the spot that hides the fewest
   const passes=[{lines:false,hide:false}];
+  if(compact&&!hub&&!mustName)passes.push({lines:true,hide:false});
   if(mustName){
    if(highlighted)passes.push({lines:false,hide:false,extraRoom:true});
    else {
@@ -2351,7 +2360,7 @@ function drawMap(){
   if(chosen)break;
   for(const dir of (pass.lines&&across?[...across,...dirsAll.filter(d_=>!across.includes(d_))]:dirs)){   // the halo pass may also go along the line
    if(chosen)break;
-   for(const gap of (pass.extraRoom?[6,10,14,18,23,28]:[1,3,6,10,14])){
+   for(const gap of (pass.extraRoom?[6,10,14,18,23,28]:compact?[3,5,8]:[1,3,6,10,14])){
     if(chosen)break;
     for(let si=0;si<(pass.extraRoom?splits.length:standardSplits);si++)for(const shift of [0,1,-1]){   // 0: centred on the mark; 1 / -1: above / below it starting / ending at the mark, beside it with the first / last line level with it
      if(chosen)break;
@@ -2382,6 +2391,7 @@ function drawMap(){
      const rr={x:x-pad,y:y-pad,w:width+2*pad,h:height+2*pad};
      if(!pass.lines&&segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d])=>lineRect(a,b,c,d,rr)))continue;
      let track=0;if(pass.lines)segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d])=>{track+=rrClipLen(a,b,c,d,rr);return false});
+     if(compact&&!hub&&!mustName&&track>width*.55)continue;
      const c={...r,anchor,lines,lh,fontSize,overLines:track>0};
      if(!hidden.length&&!track){chosen=c;best=null;break}
      // a fallback spot is scored: fewest marks hidden, then least track under the name (across a line, not along it)
@@ -2393,7 +2403,7 @@ function drawMap(){
   }
   if(!chosen&&best){chosen=best.c;hidden.splice(0,hidden.length,...best.h)}else if(chosen&&!best)hidden.length=0;
   if(!chosen)return mustName?{fail:true}:null;
-  return {name,chosen,hidden:[...new Set(hidden)],key:important||name===currentStation||selectedSet.has(name),important,mixedServiceInterchange,tripHub,fontSize};
+  return {name,chosen,hidden:[...new Set(hidden)],key:important||name===currentStation||selectedSet.has(name),important:compact?bold:important,mixedServiceInterchange,tripHub,fontSize};
  };
  const commit=e=>{for(const v of e.hidden)v.hidden=true;   // minor halts that give way to a main station's name (they show when zoomed in)
   e.chosen.dead=false;e.chosen.required=e.key;named.add(e.name);placedGrid.add(e.chosen.x,e.chosen.y,e.chosen.x+e.chosen.w,e.chosen.y+e.chosen.h,e.chosen);plan.push(e)};
@@ -2409,10 +2419,15 @@ function drawMap(){
   if(!ok){moved.forEach(drop);drop(f);blockers.forEach(q=>{q.chosen.dead=false;named.add(q.name);plan.push(q)})}else misses.pop()}};
  // names that must be drawn but found no spot go first in a second (and third) try; the try with fewer misses (a main station
  // weighs most) is kept
- const missCost=()=>misses.reduce((t,n)=>t+(RR_MAP_LABELS.has(n)||n===currentStation||selectedSet.has(n)?100:1),0);
+ const missCost=()=>misses.reduce((t,n)=>t+(overview&&n===currentStation?1e6:overview&&NATIONAL_HUBS.has(n)?1e4:RR_MAP_LABELS.has(n)||n===currentStation||selectedSet.has(n)?100:1),0);
  place(priorities);
  for(let k=0;k<2&&misses.length;k++){const was={placedGrid,named,plan,misses,hid:visible.filter(v=>v.hidden),cost:missCost()},m=new Set(misses);
-  place([...misses,...priorities.filter(n=>!m.has(n))]);
+  const retry=[...misses,...priorities.filter(n=>!m.has(n))];
+  if(overview){
+   const rank=n=>n===currentStation?0:NATIONAL_HUBS.has(n)?1:2;
+   retry.sort((a,b)=>rank(a)-rank(b));
+  }
+  place(retry);
   if(missCost()>=was.cost){({placedGrid,named,plan,misses}=was);for(const v of visible)v.hidden=false;for(const v of was.hid)v.hidden=true;break}}
  for(const v of visible)if(v.hidden)v.g.remove();
  const regionNames = rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlayRects);
@@ -2434,6 +2449,9 @@ function drawMap(){
   if(tripHub)text.setAttribute('data-trip','hub');
   if(selectedTrain&&passedStationNames.has(name)&&name!==currentStation)text.setAttribute('data-trip','passed');
   chosen.lines.forEach((line,i)=>{const span=se('tspan',{x:textX,dy:i?chosen.lh:0});span.textContent=line;text.append(span)});
+  if(overview&&chosen.lines.join(' ')!==name){
+   const title=se('title',{});title.textContent=name;group.append(title);
+  }
   group.append(text);
   group.addEventListener('click',e=>{e.stopPropagation();rrPickStationOnMap(name)});
   group.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();rrPickStationOnMap(name)}});
@@ -2490,7 +2508,7 @@ function rrZoomStep(now){
 const RR_LOCAL_COLOUR_ZOOM=5,RR_UNITS_PER_KM=GRAPH.unitsPerKilometre??(1.93/0.857);
 let rrLocalEdges=null;
 const rrLocalOverviewTermini=new Map();
-function rrLocalLetter(t){return t.network==='Havenbolme'?t.line:String(t.line).replace(/\d+/g,'')}   // passengers see the letter only (S-lines are lines of their own)
+function rrLocalLetter(t){return t.network===rrReviewNames.city('Havenbolme')?t.line:String(t.line).replace(/\d+/g,'')}   // passengers see the letter only (S-lines are lines of their own)
 function rrLocalNetworkEdges(){   // network -> Map('a_b' (a<b) -> line colours on that track, in letter order)
  if(rrLocalEdges)return rrLocalEdges;rrLocalEdges=new Map();const seen=new Set();
  const L=TRAINS.filter(t=>t.type==='Local').sort((a,b)=>String(a.line).localeCompare(String(b.line),undefined,{numeric:true}));
@@ -2759,13 +2777,13 @@ function fillLocalSystem(net,from=currentStation,type='Local'){
  if(type!=='Local')return;   // Regio has no network page (user 2026-11-22: "no more dedicated network details for regio")
  const trains=TRAINS.filter(t=>t.type===type&&t.network===net);if(!trains.length)return;
  const regio=type==='Regio';
- const key=t=>regio?String(t.line):t.ring&&net==='Havenbolme'?'S11':rrLocalLetter(t);
+ const key=t=>regio?String(t.line):t.ring&&net===rrReviewNames.city('Havenbolme')?'S11':rrLocalLetter(t);
  const letters=new Map();for(const t of trains){const k=key(t);if(!letters.has(k))letters.set(k,[]);letters.get(k).push(t)}
  const order=[...letters.keys()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
  const stations=new Set(trains.flatMap(t=>t.route.map(r=>r[0])));
  const lines=order.map(k=>{const ts=regio?[...letters.get(k)].sort((x,y)=>(x.pattern==='RS'?0:1)-(y.pattern==='RS'?0:1)):letters.get(k),branches=[...new Set(ts.map(t=>regio?t.pattern:t.line))];
   if(ts[0].ring){
-   const badges=net==='Havenbolme'?['cw','ccw'].map(direction=>ts.find(t=>t.ring===direction)).filter(Boolean):[ts[0]];
+   const badges=net===rrReviewNames.city('Havenbolme')?['cw','ccw'].map(direction=>ts.find(t=>t.ring===direction)).filter(Boolean):[ts[0]];
    return `<button type="button" class="system-line" data-line="${badges[0].line}" title="Route details"><span class="system-line-badges">${badges.map(t_=>rrBadge(t_)).join('')}</span><span class="system-line-ends ring-facts">Ring line</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`;
   }
   const runs=branches.map(b=>ts.filter(t=>(regio?t.pattern:t.line)===b&&t.dir===1).sort((x,y)=>y.route.length-x.route.length)[0]||ts.find(t=>t.line===b)).map(t=>t.route.map(r=>r[0]));
@@ -3782,7 +3800,7 @@ function rrSearchJourneyResults(query){
  return findJourneys(query.from,query.to,{...query.options,stopovers:stops,window});
 }
 function rrJourneyRelativeDate(day){
- const date=rrJourneyDate(appliedJourneyQuery.when.date);
+ const date=rrJourneyDate(appliedJourneyQuery?.when?.date ?? rrJourneyWhen().date);
  date.setDate(date.getDate()+day);
  return date;
 }
@@ -3794,7 +3812,7 @@ function rrJourneyDayDivider(day){
 }
 function rrJourneyDepartureDate(j){
  const day=rrJourneyBase(j);
- return appliedJourneyQuery.when.mode==='arrive'&&day<0
+ return appliedJourneyQuery?.when?.mode==='arrive'&&day<0
   ?'<span class="journey-departure-date">'+rrFmtDate(rrJourneyRelativeDate(day),false)+'</span>':'';
 }
 function rrJourneyConnectionList(journey){
@@ -4001,7 +4019,7 @@ function rrJourneyNode(leg,t,index,name,kind,spineIn,spineOut,legIndex,lastIdx,c
  return `<li class="jt-row jt-node jt-${kind}${ck?' has-checkin':''}"><div class="jt-time">${rrJourneyStopTime(leg,index,rrJourneyDay,t)}</div><div class="jt-spine jt-in-${spineIn} jt-out-${spineOut}" aria-hidden="true"><span class="jt-dot"></span></div><button type="button" class="jt-station stop-station" data-leg="${legIndex}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${rrPlatformMarkup(rrPlatformAt(t,name),rrPlatformChangedFrom(t,name))}${ck?`<div class="jt-spine jt-in-${spineOut} jt-out-${spineOut} jt-spine-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</li>`;
 }
 function rrJourneyBoardDay(leg){
- const date=rrJourneyDate(appliedJourneyQuery.when.date);
+ const date=rrJourneyDate(appliedJourneyQuery?.when?.date ?? rrJourneyWhen().date);
  date.setDate(date.getDate()+Math.floor(leg.dep/1440));
  return date;
 }
@@ -4779,17 +4797,9 @@ function rrSyncHash(){
  const h=rrStateHash();
  if(location.hash!==h)try{history.replaceState(null,'',h||location.pathname+location.search)}catch(_){}
 }
-const rrFormerLocalLines = {
- Mapleriver: {D3:'D1', G3:'G2', I1:'B2', J1:'G1', K1:'F1', L1:'F1'},
- Somershire: {E4:'L1'},
- Touraine: {E2:'D1'},
- Windale: {C4:'C3', H3:'F1'},
- Yenchia: {B2:'E1'}
-};
-const rrFormerLocalNetworkByCode = {MA:'Mapleriver', SO:'Somershire', TO:'Touraine', WI:'Windale', YE:'Yenchia'};
-const rrLocalRouteSplits = {
- Peiting:{J:'N'}, Somershire:{E:'L1'}, Touraine:{E:'D1'}, Windale:{H:'F1'}, Yenchia:{B:'E1'}
-};
+const rrFormerLocalLines = {};
+const rrFormerLocalNetworkByCode = {};
+const rrLocalRouteSplits = {};
 function rrFormerLocalRoute(network,line,station){
  const previous=rrFormerLocalLines[network]?.[line];
  if(previous)return previous;
@@ -4798,9 +4808,9 @@ function rrFormerLocalRoute(network,line,station){
   const callsAt=match=>TRAINS.some(t=>t.type==='Local'&&t.network===network&&match(t)&&t.route.some(([name])=>name===station));
   if(callsAt(t=>t.line===split)&&!callsAt(t=>rrLocalLetter(t)===line))return split;
  }
- return network==='Havenbolme'?line.replace(/^S4([12])$/,'S1$1'):line;
+ return network===rrReviewNames.city('Havenbolme')?line.replace(/^S4([12])$/,'S1$1'):line;
 }
-const rrFormerRegioLines = {Marenia:{336:'204'},Sylvania:{28:'5',94:'100',144:'143'},Southern:{71:'6',72:'6'},Central:{213:'94',276:'104',440:'58',800:'94'}};
+const rrFormerRegioLines = {};
 function rrFormerCathiaLine(line,station){
  if(line==='802')return '802';
  if(line!=='801')return null;
@@ -4808,7 +4818,7 @@ function rrFormerCathiaLine(line,station){
 }
 const rrFormerRegioNetworkByCode = {SY:'Sylvania',SO:'Southern',CE:'Central',MA:'Marenia',NF:'New Frisia',CA:'Cathia'};
 const rrRegioCodeByNetwork = Object.fromEntries(Object.entries(rrFormerRegioNetworkByCode).map(([key,value])=>[value,key]));
-const rrRegioRouteMoves = {"New Frisia":{"17":{"network":"Central","line":"17","stations":null}},"Central":{"224":{"network":"Sylvania","line":"364","stations":null},"43":{"network":"Cathia","line":"44","stations":["Ningan","Jietou","Chunkou","Yongdu","Mengcheng","Rongde","Yuetou","Baiwan","Tiantan","Fengyuan"]},"72":{"network":"New Frisia","line":"73","stations":["Ahlhude a.d. Hunte","Marienmarkt","Schwarzhof","Kronbeck","Alt-Westerleben","Birkenfurt","Heidestedt","Birkenkirchen","Obersturmwede","Blankenberg","Oberau","Huntebeck"]},"218":{"network":"Sylvania","line":"165","stations":null}},"Marenia":{"383":{"network":"Sylvania","line":"383","stations":null},"40":{"network":"Sylvania","line":"40","stations":null}},"Sylvania":{"234":{"network":"Marenia","line":"385","stations":["Heathwick","Kinglow","Winwick Town","Thornmere","Copsecombe","Whithampton"]},"294":{"network":"Central","line":"326","stations":["Hindton","Lindenwell","Elmby","Heathton Town","Beckby","Claybourne","Badgerden","Whitholme"]},"97":{"network":"Central","line":"24","stations":["Chalkford","Bramcote","Harthwaite","Hollyton","Moorham","Stanshaw","Hollinton","Hartcroft","Heronfield","Brookthorpe","Willowdale","Larkmouth"]}},"Cathia":{"106":{"network":"Marenia","line":"70","stations":["Fordshaw","Quarryholme","Calfield","Oakwell","Eastley"]}}};
+const rrRegioRouteMoves = {};
 function rrRegioRouteMove(network,line,station){
  const move=rrRegioRouteMoves[network]?.[line];
  return move&&(!move.stations||move.stations.includes(station))?move:null;
@@ -4818,9 +4828,11 @@ function rrApplyHash(){
  let parts;try{parts=path.split('/').map(decodeURIComponent)}catch(_){return}
  const [kind,...parameters]=parts;if(!kind)return;
  const stationSlots=new Map([['departures',[0]],['arrivals',[0]],['station',[0]],['route',[3]],['local',[1]],['regio',[1]],['train',[1]],['journey',[0,1]]]);
- const formerStationNames=new Map([['Ivyfield','Elderside'],['Fordmouth West','Fordmouth'],['Tamere','Bramwell Green'],['Cherryfield (MA)','Cherryfield'],
-   ['Brookdale','Henstead'],['Hunmere','Henstead'],['Cressburn','Heathsted'],
-   ["Todwold","Harleigh"],["Roston","Malburn"],["Saxewold","Malburn"],["Warbrook","Leeden"],["Alderwood","Hollyridge"],["Braburn","Hollyridge"],["Guangchuan","Shiongjuang"],["Shanshan","Taichi"],["Boispont-en-Vesle","Sauvevillers"],["Holmton","Upper Larkford"],["Downfield","Greenbrook"],["Buckfield","Greenbrook"],["Treminster","Birchham"],["Longstead","Brentworth"],["Bellevoisin","Bonac"],["Standale","Stratmouth"],["Clairsart-sur-Rive","Vieuxpont"],["Heathcote","Barkbury"],["Hazelbrook","Walbury"]]);
+ const formerStationNames=new Map([["Aubremont-Central","Aubremont"],["Binchester Central","Binchester"],["Chatham Central","Chatham"],["Chingyin Central","Fenghua"],["Chungsia Central","Chungsia"],["Ravensford Central","Ravensford"],["Fairden Central","Fairden"],["Greyhope Central","Greyhope"],["Havenbolme Centraal","Havenbolme"],["Hengchu Central","Hengchu"],["Hiltsbury Central","Hiltsbury"],["Marden Central","Marden"],["Marlbury Central","Marlbury"],["Oakmouth Central","Oakmouth"],["Penhaven Central","Penhaven"],["Port-des-Étiers-Central","Port-des-Étiers"],["Wetherby Fell Central","Wetherby"],["Sianning Central","Sianning"],["Somerfield Central","Somerfield St John"],["Southend Central","Southend"],["Fusui Central","Fusui"],["Vindelle-Central","Windale Vindelle"],["Yungang Central","Yungang"],["Huakou","Shaojou"],["Hanbao","Ningguo"],["Tong’ao","Tong’an"],["Shihlong","Shihcheng"],["Chingyin","Fenghua"],["Somerfield","Somerfield St John"],["Wetherby Fell","Wetherby"],["Pont-des-Saules","Saulce"],["Bramden","Prinsburg Bramden"],["Auenfels","Havenbolme Auenfels"],["Meadhampton","Amptonside Meadhampton"],["Kenton","Amptonside Kenton"],["Stancote","Amptonside Stancote"],["Brookwick","Amptonside Brookwick"],["Linwood","Amptonside Linwood"],["Falcombe","Amptonside Falcombe"],["Rockbridge","Amptonside Rockbridge"],["Deanside","Amptonside Deanside"],["Fordridge","Amptonside Fordridge"],["Leewell","Amptonside Leewell"],["Wolfcote","Amptonside Wolfcote"],["Churchminster","Amptonside Churchminster"],["Schönfurt","Havenbolme Schönfurt"],["Ahlbrück","Havenbolme Ahlbrück"],["Blankenhausen","Havenbolme Blankenhausen"],["Niederfriedrichshude","Havenbolme Niederfriedrichshude"],["Hagenhude","Havenbolme Hagenhude"],["Brandtal","Havenbolme Brandtal"],["Alt-Tannhof","Havenbolme Alt-Tannhof"],["Königleben","Havenbolme Königleben"],["Goldlow","Hiltsbury Goldlow"],["Wychley","Hiltsbury Wychley"],["Abbotsdale","Hiltsbury Abbotsdale"],["Maplehill","Hiltsbury Maplehill"],["Lavmouth","Hiltsbury Lavmouth"],["Halworth","Hiltsbury Halworth"],["Eastbank Green","Mapleriver Eastbank Green"],["Sound Quays","Mapleriver Sound Quays"],["Kellow","Mapleriver Kellow"],["Magdalen","Mapleriver Magdalen"],["Breakwater","Mapleriver Breakwater"],["Yewcote","Mapleriver Yewcote"],["Cliffminster","Mapleriver Cliffminster"],["Longwall Green","Mapleriver Longwall Green"],["Heathbrook","Mapleriver Heathbrook"],["Waterby","Mapleriver Waterby"],["Highstow Common","Mapleriver Highstow Common"],["Longwall","Mapleriver Longwall"],["Oldwick","Mapleriver Oldwick"],["Crowbury","Mapleriver Crowbury"],["Courthouse","Mapleriver Courthouse"],["Moorton","Mapleriver Moorton"],["Leewood","Mapleriver Leewood"],["Amberwall","Mapleriver Amberwall"],["Chalwick","Mapleriver Chalwick"],["Riverside Quarter","Mapleriver Riverside Quarter"],["Sainsbury","Mapleriver Sainsbury"],["Elmley Park","Mapleriver Elmley Park"],["Elmley Heath","Mapleriver Elmley Heath"],["Redshaw","Mapleriver Redshaw"],["Barkridge","Mapleriver Barkridge"],["Langcote","Mapleriver Langcote"],["Cresstow","Mapleriver Cresstow"],["Eastbank","Mapleriver Eastbank"],["Wellbrook","Mapleriver Wellbrook"],["New Docklands","Mapleriver New Docklands"],["Meijing","Peiting Meijing"],["Wenan","Peiting Wenan"],["Wanshou","Peiting Wanshou"],["Dingshan","Peiting Dingshan"],["Huayan","Peiting Huayan"],["Judian","Peiting Judian"],["Shinhua","Peiting Shinhua"],["Chinpu","Peiting Chinpu"],["Tongwei","Peiting Tongwei"],["Beiyuan","Peiting Beiyuan"],["Gongchen","Peiting Gongchen"],["Hongwan","Peiting Hongwan"],["Kangpo","Peiting Kangpo"],["Yuekou","Peiting Yuekou"],["Jiantan","Peiting Jiantan"],["Shinguo","Peiting Shinguo"],["Linggu","Peiting Linggu"],["Lishan","Peiting Lishan"],["Jihcheng","Peiting Jihcheng"],["Guanghua","Peiting Guanghua"],["Shialin","Peiting Shialin"],["Nantang","Peiting Nantang"],["Liushu","Peiting Liushu"],["Heathwood","Prinsburg Heathwood"],["Marlborough","Prinsburg Marlborough"],["Ryehurst","Prinsburg Ryehurst"],["Shelham Green","Prinsburg Shelham Green"],["Poplarworth","Prinsburg Poplarworth"],["Abbotsford","Prinsburg Abbotsford"],["Amberby","Prinsburg Amberby"],["Blythampton","Prinsburg Blythampton"],["Fenholme Falls","Harrowden Fenholme Falls"],["Weaverscroft","Prinsburg Weaverscroft"],["Westminster","Prinsburg Westminster"],["Friththorpe","Prinsburg Friththorpe"],["Sumwell","Prinsburg Sumwell"],["Baltimore","Prinsburg Baltimore"],["Penwick","Prinsburg Penwick"],["Willowmead","Prinsburg Willowmead"],["Harden","Prinsburg Harden"],["Green Park","Prinsburg Green Park"],["Spitalfield","Somerfield Spitalfield"],["Rushgate Corner","Somerfield Rushgate Corner"],["Foxdon","Somerfield Foxdon"],["Sudmere","Somerfield Sudmere"],["Sallowleigh","Somerfield Sallowleigh"],["Elmford","Somerfield Elmford"],["Goldshaw","Somerfield Goldshaw"],["Fernthwaite","Somerfield Fernthwaite"],["Old Cothorpe","Somerfield Old Cothorpe"],["Stoneham","Somerfield Stoneham"],["Longignac","Windale Longignac"],["Richepont","Windale Richepont"],["Mont-aux-Roches","Windale Montroche"],["Vauclair-lès-Mance","Windale Vauclair"],["Rochebois","Windale Rochebois"],["Neuville-en-Forêt","Windale Neuville"],["Saint-Damase-en-Vire","Windale Saint-Damase"],["Richeroche","Windale Richeroche"],["Pont-Rouge","Windale Pont-Rouge"],["Dorières","Windale Dorières"],["Bellemont","Windale Bellemont"],["Bonville","Windale Bonville"],["Pointe-des-Saules","Windale La Pointe"],["Jaolong","Yenchia Jaolong"],["Kanglin","Yenchia Kanglin"],["Yuetang","Yenchia Yuetang"],["Runlong","Yenchia Runlong"],["Shingjen","Yenchia Shingjen"],["Welstow","Amptonside Welstow"],["Flaxwood","Amptonside Flaxwood"],["Fenwell","Amptonside Fenwell"],["Norstead","Hiltsbury Norstead"],["Linshan","Sianning Linshan"],["Chudian","Sianning Chudian"],["Fenggang","Sianning Fenggang"],["Zishia","Peiting Zishia"],["Tsangtai","Peiting Tsangtai"],["Fucheng","Hengchu Fucheng"],["Eastcote","Amptonside Eastcote"],["Shichi","Peiting Shichi"],["Guangtou","Peiting Guangtou"],["Jinmen","Peiting Jinmen"],["Guo’an","Peiting Guo’an"],["Heping","Peiting Heping"],["Anguan","Peiting Anguan"],["Tiecha","Peiting Tiecha"],["Meiguan","Peiting Meiguan"],["Hengba","Peiting Hengba"],["Donglin","Peiting Donglin"],["Oakborne","Mapleriver Oakborne"],["Crakegate","Mapleriver Crakegate"],["Lowgate","Mapleriver Lowgate"],["Saint-Paul-aux-Chênes","Chêneval"],["Le Couvent Vert","Guérières"],["Saint-Julien-du-Parc","Parquel"],["La Mare Haute","Gaillac"],["Sainte-Marie-aux-Fontaines","Clavan"],["Saint-Nicolas-au-Gué","Maurais"],["Les Taillis du Haut","Faveron"],["Le Noyer Bas","Le Noyer"],["Sainte-Cécile-des-Saules","Sainte-Cécile"],["La Roche Neuve","La Roche"],["Saint-Omer-aux-Prés","Clairvaux"],["Sainte-Cécile-sous-le-Mont","Vaumont"],["Saint-Simon-de-la-Vallée","Vauville"],["Le Parc Vert","Hervy"],["La Maison Rousse","Marignon"],["La Gorce Haute","Persières"],["Val-de-la-Côte","Marsac"],["Le Marché Neuf","Le Marché"],["Saint-Luc-des-Cours","Rougeux"],["Saint-Luc-du-Clos","Frénières"],["Le Frêne Vert","Bérelles"],["Saint-Fiacre-en-Plaine","Vinac"],["La Bruyère Rousse","La Bruyère"],["Sainte-Agathe-du-Lac","Lacelle"],["Saint-Méen-au-Mont","Vignebois"],["La Coudraie Basse","Cugny"],["Le Bocage Blanc","Le Bocage"],["Tertre-des-Étangs","Étangneuf"],["Les Prés de la Rive","Les Prés"],["Les Loges de la Côte","Les Loges"],["Forge-de-la-Roche","Rochette"],["Le Fief Bas","Le Fief"],["Saint-Vincent-de-la-Fontaine","Fontenay"],["Chapelle-de-la-Prairie","Préal"],["La Hêtraie Verte","Argac"],["Les Pins du Val","Pinay"],["Sainte-Marthe-du-Clos","Clouet"],["Val-en-Plaine","Garenvaux"],["La Violette Basse","La Violette"],["Saint-Mathurin-des-Bois","Bosville"],["Sainte-Suzanne-des-Étangs","Sainte-Suzanne"],["La Gravière Neuve","La Gravière"],["Roche-des-Champs","Champaix"],["Les Carrières du Haut","Belley"],["Tertre-au-Gué","Vaudranval"],["Saint-Nicolas-du-Verger","Vernet"],["La Hêtraie Haute","Remigny"],["Saint-Roch-des-Pins","Pinais"],["Pont-de-la-Noë","Noëlle"],["Le Bourg Roux","Fargas"],["Le Pin Haut","Pignac"],["Sainte-Marthe-des-Étangs","Ormey"],["Tertre-du-Pont","Tertrel"],["Upper Greengate","Penhaven Upper Greengate"],["Great Alderby","Penhaven Great Alderby"],["Timberworth","Penhaven Timberworth"],["Millfield","Hiltsbury Millfield"],["East Ridgewell","Penhaven East Ridgewell"],["La Côte Rousse","Cavas"],["Threeshaw","Penhaven Threeshaw"],["Moorstead","Penhaven Moorstead"],["Dunbeck","Amptonside Dunbeck"],["Saint-Denis-au-Gué","Saint-Denis"],["Les Rives de la Côte","Cotay"],["Maison-de-la-Prairie","Prée"],["West Stoneden","Penhaven West Stoneden"],["Sainte-Barbe-des-Bruyères","Chigneau"],["Les Landes du Val","Chignac"],["Saint-Vincent-de-la-Noë","Nouet"],["Saint-André-du-Moulin","Moulines"],["Sainte-Marthe-des-Vignes","Vignol"],["Les Taillis du Val","Tailloux"],["La Hêtraie Neuve","La Hêtraie"],["Les Taillis de la Rive","Masat"],["Saint-Vincent-de-la-Lande","Landry"],["Saint-Aubin-du-Verger","Claval"],["Tertre-des-Prés","Préval"],["Les Meules de la Côte","Cotière"],["Roche-en-Plaine","Aubray"],["Saint-Roch-de-la-Lande","Landreau"],["La Grange Neuve","La Grange"],["Saint-Simon-du-Pont","Rouxvaux"],["Limeside","Hiltsbury Limeside"],["Saint-Rémy-du-Pré","Saint-Rémy"],["Saint-Simon-du-Mont","Morinval"],["Roche-aux-Ormes","Ormette"],["La Saulaie Blanche","Louvemont"],["Croix-de-la-Roche","Dravieu"],["Saint-Mathurin-au-Bois","Remac"],["La Favière Basse","Charmel"],["Grange-des-Saules","Saulois"],["Les Noyers du Bois","Lavac"],["Bourg-de-la-Vallée","Vallon"],["La Saulaie Verte","La Saulaie"],["Fontaine-des-Roches","Fontroche"],["Le Ruisseau Haut","Clérymont"],["Saint-Nicolas-des-Saules","Saulnes"],["Les Rosiers de la Côte","Costes"],["Le Vivier Roux","Durais"],["La Marette Neuve","Marelle"],["Chapelle-des-Étangs","Dancac"],["Sainte-Anne-du-Pré","Présilly"],["Bourg-des-Forges","Ferrières"],["Saint-Luc-aux-Ormes","Rémychamp"],["Saint-Brice-au-Mont","Blével"],["Saint-Roch-du-Val","Vaucroix"],["Bourg-de-la-Prairie","Rémycourt"],["Bourg-des-Vignes","Vigneul"],["Saint-Michel-de-la-Roche","Cheviers"],["Saint-Louis-des-Sources","Evance"],["La Noue Verte","Marignay"],["Les Basses du Haut","Fauon"],["Saint-Méen-de-la-Vallée","Crécyvaux"],["Pont-des-Prés","Pradeaux"],["Saint-Éloi-des-Roses","Rozay"],["Sainte-Cécile-du-Gué","Guéroux"],["La Pâture Neuve","La Pâture"],["La Côte Neuve","Audès"],["Saint-Méen-au-Pont","Férey"],["Les Chênes du Val","Souan"],["La Coudraie Verte","Draveau"],["Le Vivier Neuf","Viviers"],["Le Lavoir Blanc","Daviers"],["Le Coteau Haut","Hérimont"],["Sainte-Barbe-du-Gué","Silvey"],["Le Lavoir Bas","Ronieu"],["Chapelle-du-Pont","Herbebois"],["Sainte-Hélène-de-la-Motte","Mottay"],["Saint-Méen-de-la-Borne","Bournel"],["Saint-Martin-du-Verger","Vergeret"],["Farnholm","Mapleriver Farnholm"],["Marshden","Hiltsbury Marshden"],["Anse-des-Chênes","Chênel"],["Croix-du-Verger","Vergne"],["Lower Kingby","Penhaven Lower Kingby"],["Saint-Simon-de-la-Lande","Charnat"],["Saint-Benoît-en-Plaine","Plancy"],["Le Noyer Neuf","Garenval"],["Manoir-des-Étangs","Les Étangs"],["Saint-Nicolas-aux-Prés","Saint-Nicolas"],["Saint-Joseph-des-Pins","Maurance"],["Saint-Hubert-de-la-Noë","Salan"],["Pont-du-Bocage","Bocquet"],["Roche-au-Pont","Tournal"],["Fontaine-de-la-Roche","Renanpont"],["Saint-Laurent-des-Sources","Linières"],["Le Bocage Vert","Bertrel"],["Saint-Paul-du-Hameau","Hamelot"],["Saint-Paul-au-Breuil","Brevais"],["Port-de-la-Dune","Dunel"],["Saint-Hubert-de-la-Combe","Comberolles"],["Saint-Hubert-des-Champs","Crécyval"],["Le Bourg Bas","Crécypont"],["Les Pierres du Val","Valmer"],["La Prée Haute","Herbepont"],["Saint-Luc-du-Bocage","Drouy"],["Saint-Fiacre-du-Gué","Tourneux"],["Sainte-Croix-au-Pont","Gassonne"],["Sainte-Croix-du-Val","Croisval"],["Les Tilleuls du Haut","Noriers"],["Hameau-de-la-Garenne","Lucet"],["Saint-Rémy-des-Aulnes","Aunelle"],["La Vigne Rousse","Bussiey"],["Saint-Vincent-sous-le-Bois","Boisseau"],["Saint-Rémy-du-Hameau","Hamon"],["East Highmill","Penhaven East Highmill"],["Chapelle-au-Gué","Villonmont"],["Le Prieuré Roux","Moretieu"],["Saint-Paul-de-la-Combe","Combert"],["La Hêtraie Basse","Ménieu"],["Val-du-Mont","Gonnon"],["Les Bruyères de la Rive","Fresnechamp"],["Sainte-Marthe-aux-Fontaines","Fontvieil"],["Aventhwaite","Rellmouth Aventhwaite"],["Le Four Neuf","Le Four"],["Manoir-au-Pont","Villoncourt"],["Roche-du-Parc","Moretel"],["Chapelle-des-Vignes","Vigneux"],["Grange-au-Pont","Charmet"],["La Calade Verte","La Calade"],["Denthorpe","Hiltsbury Denthorpe"],["Le Breuil Bas","Breuil"],["Les Coteaux de la Rive","Cléryval"],["Saint-André-du-Tertre","Tertreau"],["Les Prés du Bois","Rivan"],["Le Coteau Roux","Le Coteau"],["Saint-Laurent-des-Pins","Pinson"],["Les Fossés du Bois","Peras"],["Forge-des-Prés","Forget"],["Saint-Rémy-de-la-Prairie","Fontey"],["La Gravière Rousse","Gravière"],["Saint-Julien-du-Tertre","Brégan"],["Les Sources du Haut","Les Sources"],["Saint-Méen-de-la-Motte","Mottier"],["Les Loges du Val","Loinpont"],["Sainte-Marthe-de-la-Prairie","Prailles"],["Saint-Michel-de-la-Borne","Bornet"],["Saint-Denis-au-Breuil","Vallac"],["Saint-Omer-du-Pont","Pontenay"],["Saint-Aubin-au-Clos","Neuvepont"],["Cour-des-Vignes","Vignet"],["Saint-Michel-sous-le-Mont","Solbois"],["Saint-Mathurin-de-la-Vallée","Mathurin"],["La Cadène Basse","Ternel"],["La Maison Verte","La Maison"],["Mont-aux-Fontaines","Fontenelle"],["Le Champ Neuf","Champagnac"],["Moulin-de-la-Combe","Combel"],["Tertre-aux-Fontaines","Vignechamp"],["Les Viviers du Bois","Castay"],["Les Granges du Haut","Les Granges"],["Saint-Roch-de-la-Borne","Bornes"],["Roche-de-la-Garenne","Bessières"],["Le Tertre Blanc","Moreton"],["Tertre-au-Mont","Arlécourt"],["Saint-Louis-au-Pont","Auzon"],["La Hêtraie Rousse","Solpont"],["Sainte-Anne-du-Clos","Fonton"],["Chapelle-du-Pré","Pradoux"],["Tertre-en-Plaine","Plainville"],["Saint-Louis-des-Saules","Saules"],["Saint-Julien-du-Hameau","Saint-Julien"],["Chapelle-aux-Chênes","Ormières"],["Maison-au-Gué","Guérigny"],["Les Mauves du Haut","Casteux"],["La Forêt Basse","Mortey"],["Saint-Fiacre-du-Hameau","Herbecourt"],["Saint-Paul-des-Forges","Ferrigny"],["Prieuré-au-Mont","Montail"],["Moulin-des-Étangs","Estang"],["Saint-Paul-sous-le-Bois","Claveux"],["Saint-Denis-du-Moulin","Rémiers"],["Les Ajoncs du Val","Vaucourt"],["Sainte-Agathe-du-Bourg","Auffray"],["Saint-Brice-de-la-Noë","Noës"],["Sainte-Hélène-du-Hameau","Gailliers"],["Saint-Gilles-du-Clos","Puisey"],["Le Parc Roux","Remet"],["Le Moulin Blanc","Cornecourt"],["Saint-Jean-des-Sources","Saint-Jean"],["Pont-au-Breuil","Breuville"],["Clos-du-Bourg","Clareau"],["Bourg-des-Bois","Bourville"],["Les Prés du Val","Pinac"],["Le Verger Neuf","Le Verger"],["Le Clos Vert","Orvigny"],["Saint-Gilles-des-Cours","Courson"],["Cour-du-Moulin","Moulot"],["Le Pré Roux","Le Pré"],["Le Prieuré Vert","Aubérières"],["Saint-Florent-du-Val","Valbrun"],["Mont-des-Champs","Jouanel"],["Ploverstoke","Hiltsbury Ploverstoke"],["Saint-Alban-des-Sources","Faural"],["La Poterie Blanche","Bernémont"],["Le Perron Blanc","Landemont"],["Le Pont Roux","Varon"],["Les Pins de la Côte","Les Pins"],["Forge-de-la-Fontaine","Livance"],["Fontaine-du-Parc","Mauran"],["Le Marché Vert","Givranval"],["Les Vignes du Val","Valençot"],["Mont-sous-le-Bois","Boisard"],["Saint-Julien-du-Moulin","Moulinard"],["Saint-Méen-de-la-Noë","Nouette"],["Saint-Roch-du-Parc","Corbay"],["La Vallée Haute","Vaupré"],["La Favière Haute","Closières"],["Saint-Hilaire-de-la-Lande","Landelle"],["Saint-Étienne-de-la-Borne","Loubigny"],["Saint-Luc-aux-Chênes","Chênois"],["Les Meules du Bois","Férigny"],["Saint-Simon-sous-le-Mont","Cambrieu"],["Les Saules du Bois","Jossanpont"],["La Cadène Haute","Thierret"],["Saint-Fiacre-au-Breuil","Breuillac"],["Roche-de-la-Prairie","Marçac"],["Saint-Rémy-de-la-Côte","Moretey"],["Saint-Joseph-sous-le-Bois","Flavac"],["Les Viviers de la Côte","Jouany"],["Hameau-en-Plaine","Plaines"],["La Prairie Blanche","Prat"],["Saint-Méen-aux-Ormes","Baldrigny"],["Le Colombier Neuf","Bienbois"],["Grange-des-Prés","Louvecourt"],["Saint-Alban-du-Tertre","Tertret"],["Mont-des-Landes","Baudoncourt"],["Le Buisson Blanc","Douel"],["Les Rosiers du Bois","Bertinpont"],["Saint-Louis-du-Bocage","Gouran"],["Forge-du-Val","Vaux"],["Saint-André-des-Bois","Charnal"],["Saint-Benoît-des-Roches","Vallal"],["Le Ruisseau Blanc","Ardan"],["La Grange Haute","Lagance"],["Le Clos Roux","Closeaux"],["Saint-Julien-du-Bourg","Bourguet"],["La Chapelle Rousse","La Chapelle"],["Bourg-aux-Prés","Drémigny"],["Sainte-Suzanne-de-la-Roche","Corbigny"],["La Masure Blanche","Cherel"],["Le Plessis Roux","Le Plessis"],["Cour-de-la-Motte","Villarday"],["Saint-Aubin-de-la-Roche","Gailley"],["Les Chênes de la Rive","Chesnette"],["Fontaine-des-Roses","Rozet"],["La Roseraie Basse","La Roseraie"],["Les Grèves de la Côte","Cotel"],["Saint-Florent-du-Bocage","Bochet"],["La Source Rousse","Blaneau"],["Le Couvent Roux","Crépigny"],["Saint-Florent-des-Prés","Savey"],["Chingma","Peiting Chingma"],["Huangyun","Peiting Huangyun"],["Jingyin","Peiting Jingyin"],["Yunchang","Peiting Yunchang"],["Corvencombe","Hiltsbury Corvencombe"],["Crowden","Hiltsbury Crowden"],["Ivyholt","Hiltsbury Ivyholt"],["Flintton","Hiltsbury Flintton"],["Southforth","Hiltsbury Southforth"],["Shinglong","Peiting Shinglong"],["Deepbeck","Penhaven Deepbeck"],["Stratwall","Penhaven Stratwall"],["Lower Cotterbeck","Penhaven Lower Cotterbeck"],["Little Marshstoke","Penhaven Little Marshstoke"],["Moorden","Penhaven Moorden"],["Pearhill","Penhaven Pearhill"],["Wrenborough","Hiltsbury Wrenborough"],["Songfeng","Peiting Songfeng"],["Southvale","Penhaven Southvale"],["Sheafhurst","Hiltsbury Sheafhurst"],["Rillfield","Hiltsbury Rillfield"],["Timberhill","Penhaven Timberhill"],["Lower Stoneholm","Penhaven Lower Stoneholm"],["Whiteborough","Amptonside Whiteborough"],["Danyun","Sianning Danyun"],["Fangbao","Chungsia Fangbao"],["Pont des Saules","Saulce"],["Cap du Moulin","Cap-du-Moulin"],["Pont des Érables","Pont-des-Érables"],["Rivière aux Roches","Rivière-aux-Roches"],["Mont aux Roches","Windale Montroche"],["Pointe des Saules","Windale La Pointe"],["Plainesault Centre","Plainesault-Centre"],["Ribeauvillé Faubourg","Ribeauvillé-Faubourg"],["Saint-Félix Centre","Saint-Félix-Centre"],["Lac des Prés","Lac-des-Prés"],["Cap aux Roches","Cap-aux-Roches"],["Gué aux Outardes","Gué-aux-Outardes"],["Cap aux Hérons","Cap-aux-Hérons"],["Grosvoisin Centre","Grosvoisin-Centre"],["Pont aux Pins","Pont-aux-Pins"],["Pointe des Érables","Pointe-des-Érables"],["Cap des Érables","Cap-des-Érables"],["Mont des Prés","Mont-des-Prés"],["Pont aux Hérons","Pont-aux-Hérons"],["Gué des Saules","Gué-des-Saules"],["Port aux Hérons","Port-aux-Hérons"],["Neufpont Centre","Neufpont-Centre"],["Pont des Cèdres","Pont-des-Cèdres"],["Saint-Paul aux Chênes","Chêneval"],["Saint-Julien du Parc","Parquel"],["Sainte-Marie aux Fontaines","Clavan"],["Saint-Nicolas au Gué","Maurais"],["Sainte-Cécile des Saules","Sainte-Cécile"],["Saint-Omer aux Prés","Clairvaux"],["Sainte-Cécile sous le Mont","Vaumont"],["Saint-Simon de la Vallée","Vauville"],["Val de la Côte","Marsac"],["Saint-Luc des Cours","Rougeux"],["Saint-Luc du Clos","Frénières"],["Hameau du Tertre","Hameau-du-Tertre"],["Sainte-Agathe du Lac","Lacelle"],["Saint-Méen au Mont","Vignebois"],["Tertre des Étangs","Étangneuf"],["Forge de la Roche","Rochette"],["Saint-Vincent de la Fontaine","Fontenay"],["Chapelle de la Prairie","Préal"],["Sainte-Marthe du Clos","Clouet"],["Saint-Mathurin des Bois","Bosville"],["Sainte-Suzanne des Étangs","Sainte-Suzanne"],["Roche des Champs","Champaix"],["Tertre au Gué","Vaudranval"],["Saint-Nicolas du Verger","Vernet"],["Saint-Roch des Pins","Pinais"],["Saint-Alban du Gué","Saint-Alban-du-Gué"],["Pont de la Noë","Noëlle"],["Sainte-Marthe des Étangs","Ormey"],["Tertre du Pont","Tertrel"],["Saint-Denis au Gué","Saint-Denis"],["Saint-Julien au Mont","Saint-Julien-au-Mont"],["Maison de la Prairie","Prée"],["Sainte-Barbe des Bruyères","Chigneau"],["Sainte-Croix au Bois","Sainte-Croix-au-Bois"],["Saint-Vincent de la Noë","Nouet"],["Saint-André du Moulin","Moulines"],["Sainte-Marthe des Vignes","Vignol"],["Saint-Rémy au Breuil","Saint-Rémy-au-Breuil"],["Saint-Vincent de la Lande","Landry"],["Saint-Aubin du Verger","Claval"],["Tertre des Prés","Préval"],["Saint-Roch de la Lande","Landreau"],["Saint-Simon du Pont","Rouxvaux"],["Saint-Rémy du Pré","Saint-Rémy"],["Saint-Simon du Mont","Morinval"],["Roche aux Ormes","Ormette"],["Croix de la Roche","Dravieu"],["Saint-Mathurin au Bois","Remac"],["Grange des Saules","Saulois"],["Saint-Gilles du Parc","Saint-Gilles-du-Parc"],["Bourg de la Vallée","Vallon"],["Fontaine des Roches","Fontroche"],["Saint-Nicolas des Saules","Saulnes"],["Chapelle des Étangs","Dancac"],["Saint-Jean au Clos","Saint-Jean-au-Clos"],["Sainte-Anne du Pré","Présilly"],["Bourg des Forges","Ferrières"],["Saint-Luc aux Ormes","Rémychamp"],["Saint-Brice au Mont","Blével"],["Saint-Roch du Val","Vaucroix"],["Bourg de la Prairie","Rémycourt"],["Bourg des Vignes","Vigneul"],["Saint-Michel de la Roche","Cheviers"],["Saint-Louis des Sources","Evance"],["Saint-Méen de la Vallée","Crécyvaux"],["Pont des Prés","Pradeaux"],["Grand Rosans","Grand-Rosans"],["Saint-Éloi des Roses","Rozay"],["Sainte-Cécile du Gué","Guéroux"],["Saint-Méen au Pont","Férey"],["Sainte-Barbe du Gué","Silvey"],["Chapelle du Pont","Herbebois"],["Sainte-Hélène de la Motte","Mottay"],["Saint-Méen de la Borne","Bournel"],["Saint-Martin du Verger","Vergeret"],["Anse des Chênes","Chênel"],["Croix du Verger","Vergne"],["Saint-Simon de la Lande","Charnat"],["Manoir des Étangs","Les Étangs"],["Saint-Nicolas aux Prés","Saint-Nicolas"],["Saint-Joseph des Pins","Maurance"],["Saint-Hubert de la Noë","Salan"],["Pont du Bocage","Bocquet"],["Roche au Pont","Tournal"],["Saint-Simon du Bourg","Saint-Simon-du-Bourg"],["Fontaine de la Roche","Renanpont"],["Saint-Laurent des Sources","Linières"],["Saint-Paul du Hameau","Hamelot"],["Saint-Paul au Breuil","Brevais"],["Port de la Dune","Dunel"],["Saint-Hubert de la Combe","Comberolles"],["Saint-Hubert des Champs","Crécyval"],["Saint-Louis du Mont","Saint-Louis-du-Mont"],["Saint-Luc du Bocage","Drouy"],["Saint-Fiacre du Gué","Tourneux"],["Sainte-Croix au Pont","Gassonne"],["Sainte-Croix du Val","Croisval"],["Hameau de la Garenne","Lucet"],["Saint-Rémy des Aulnes","Aunelle"],["Saint-Vincent sous le Bois","Boisseau"],["Saint-Rémy du Hameau","Hamon"],["Chapelle au Gué","Villonmont"],["Saint-Paul de la Combe","Combert"],["Val du Mont","Gonnon"],["Sainte-Marthe aux Fontaines","Fontvieil"],["Manoir au Pont","Villoncourt"],["Roche du Parc","Moretel"],["Chapelle des Vignes","Vigneux"],["Grange au Pont","Charmet"],["Saint-André du Tertre","Tertreau"],["Saint-Laurent des Pins","Pinson"],["Cour du Tertre","Cour-du-Tertre"],["Forge des Prés","Forget"],["Petit Fontac","Petit-Fontac"],["Saint-Rémy de la Prairie","Fontey"],["Saint-Julien du Tertre","Brégan"],["Saint-Méen de la Motte","Mottier"],["Sainte-Marthe de la Prairie","Prailles"],["Saint-Michel de la Borne","Bornet"],["Saint-Denis au Breuil","Vallac"],["Saint-Omer du Pont","Pontenay"],["Saint-Aubin au Clos","Neuvepont"],["Cour des Vignes","Vignet"],["Saint-Michel sous le Mont","Solbois"],["Saint-Mathurin de la Vallée","Mathurin"],["Saint-Denis du Val","Saint-Denis-du-Val"],["Mont aux Fontaines","Fontenelle"],["Moulin de la Combe","Combel"],["Tertre aux Fontaines","Vignechamp"],["Saint-Roch de la Borne","Bornes"],["Saint-Nicolas au Mont","Saint-Nicolas-au-Mont"],["Roche de la Garenne","Bessières"],["Tertre au Mont","Arlécourt"],["Saint-Louis au Pont","Auzon"],["Sainte-Anne du Clos","Fonton"],["Chapelle du Pré","Pradoux"],["Saint-Louis des Saules","Saules"],["Saint-Julien du Hameau","Saint-Julien"],["Chapelle aux Chênes","Ormières"],["Maison au Gué","Guérigny"],["Saint-Fiacre du Hameau","Herbecourt"],["Saint-Paul des Forges","Ferrigny"],["Prieuré au Mont","Montail"],["Moulin des Étangs","Estang"],["Saint-Paul sous le Bois","Claveux"],["Saint-Denis du Moulin","Rémiers"],["Sainte-Agathe du Bourg","Auffray"],["Saint-Brice de la Noë","Noës"],["Sainte-Hélène du Hameau","Gailliers"],["Saint-Gilles du Clos","Puisey"],["Saint-Jean des Sources","Saint-Jean"],["Pont au Breuil","Breuville"],["Grand Petitac","Grand-Petitac"],["Clos du Bourg","Clareau"],["Bourg des Bois","Bourville"],["Petit Saveau","Petit-Saveau"],["Saint-Gilles des Cours","Courson"],["Cour du Moulin","Moulot"],["Grand Riveelle","Grand-Riveelle"],["Saint-Florent du Val","Valbrun"],["Mont des Champs","Jouanel"],["Saint-Alban des Sources","Faural"],["Forge de la Fontaine","Livance"],["Fontaine du Parc","Mauran"],["Mont sous le Bois","Boisard"],["Saint-Julien du Moulin","Moulinard"],["Saint-Méen de la Noë","Nouette"],["Saint-André du Hameau","Saint-André-du-Hameau"],["Saint-Roch du Parc","Corbay"],["Petit Vauy","Petit-Vauy"],["Grand Courcyec","Grand-Courcyec"],["Petit Lormaine","Petit-Lormaine"],["Grand Lormonne","Grand-Lormonne"],["Petit Saverie","Petit-Saverie"],["Petit Fleury","Petit-Fleury"],["Petit Grandy","Petit-Grandy"],["Grand Vauans","Grand-Vauans"],["Saint-Hilaire de la Lande","Landelle"],["Saint-Étienne de la Borne","Loubigny"],["Saint-Luc aux Chênes","Chênois"],["Saint-Simon sous le Mont","Cambrieu"],["Saint-Fiacre au Breuil","Breuillac"],["Roche de la Prairie","Marçac"],["Saint-Rémy de la Côte","Moretey"],["Saint-Joseph sous le Bois","Flavac"],["Petit Petity","Petit-Petity"],["Petit Vieilleac","Petit-Vieilleac"],["Saint-Méen aux Ormes","Baldrigny"],["Saint-Aubin au Breuil","Saint-Aubin-au-Breuil"],["Grange des Prés","Louvecourt"],["Petit Rosans","Petit-Rosans"],["Saint-Alban du Tertre","Tertret"],["Mont des Landes","Baudoncourt"],["Saint-Louis du Bocage","Gouran"],["Forge du Val","Vaux"],["Saint-André des Bois","Charnal"],["Saint-Benoît des Roches","Vallal"],["Chapelle au Mont","Chapelle-au-Mont"],["Saint-Julien du Bourg","Bourguet"],["Bourg aux Prés","Drémigny"],["Sainte-Suzanne de la Roche","Corbigny"],["Cour de la Motte","Villarday"],["Saint-Aubin de la Roche","Gailley"],["Fontaine des Roses","Rozet"],["Saint-Florent du Bocage","Bochet"],["Saint-Florent des Prés","Savey"],["Grand Fontelle","Grand-Fontelle"],["Petit Sauleans","Petit-Sauleans"]]);
+ for(const [old,label] of formerStationNames)formerStationNames.set(old,rrReviewNames.station(label));
+ for(const [old,label] of rrReviewNames.names)formerStationNames.set(old,label);
+ for(const [old,label] of rrReviewNames.cities)formerStationNames.set(old+' (any station)',label+' (any station)');
+ if(kind==='route'&&parameters[0]==='Local')parameters[1]=rrReviewNames.city(parameters[1]==='Wetherby Fell'?'Wetherby':parameters[1]);
  for(const slot of stationSlots.get(kind)||[])parameters[slot]=formerStationNames.get(parameters[slot])??parameters[slot];
  const [a,b,c,d]=parameters;
  rrApplyingHash=true;
@@ -4953,3 +4965,41 @@ app.dataset.rrReady='true';
 
 /* All six preference/swap SVG files now contain real vector outlines.
    Inline SVG symbols render across devices without any system-font probe. */
+
+{const foldStyle=document.createElement("style");foldStyle.textContent="/* Align with the clocks. A fixed group of four dots leaves equal space\n   before both solid ends even when a language or font changes row height. */\n.stop-list .stop-fold .stop-fold-btn {\n  grid-column: 2 / -1;\n  justify-self: start;\n  text-align: left;\n  max-width: 100%;\n  min-width: 0;\n}\n.stop-list .stop-fold > .stop-marker::before {\n  background: var(--route-travelled, var(--route)) !important;\n}\n.stop-list:not(.show-passed) .stop-fold > .stop-marker::before {\n  background: linear-gradient(to bottom,\n    var(--route-travelled, var(--route)) 0 calc(50% - 16px),\n    transparent calc(50% - 16px) calc(50% + 16px),\n    var(--route-travelled, var(--route)) calc(50% + 16px) 100%) !important;\n}\n.stop-list:not(.show-passed) .stop-fold > .stop-marker::after {\n  content: \"\";\n  position: absolute;\n  inset: calc(50% - 12px) auto auto 50%;\n  transform: translateX(-50%);\n  width: 3px;\n  height: 3px;\n  border-radius: 50%;\n  color: var(--route-travelled, var(--route));\n  background: currentColor;\n  box-shadow: 0 7px, 0 14px, 0 21px;\n}\n";document.head.appendChild(foldStyle)}
+
+// Keep #566's grid and reset button. Use the existing narrow heading size
+// only when the station name needs it. Never abbreviate a station key.
+function rrFitStationHeading(el) {
+ const compact='19px';
+ el.style.removeProperty('--fs-hero');
+ el.style.removeProperty('overflow-wrap');
+ el.style.removeProperty('line-height');
+ el.style.removeProperty('text-wrap');
+ if(!el.clientWidth || app.classList.contains('no-station') || !el.textContent)return;
+ const style=getComputedStyle(el);
+ if(el.clientHeight>parseFloat(style.lineHeight)+1 || el.scrollWidth>el.clientWidth+1){
+  if(parseFloat(style.fontSize)>19)el.style.setProperty('--fs-hero',compact);
+  if(el.scrollWidth>el.clientWidth){
+   const marked=rrWrapStationName(el.textContent);
+   if(marked!==el.textContent)el.textContent=marked;
+   if(el.scrollWidth>el.clientWidth)el.style.overflowWrap='anywhere';
+  }
+  el.style.textWrap='balance';
+  if(el.clientHeight>parseFloat(style.lineHeight)+1)el.style.lineHeight='1.24';
+ }
+}
+{
+ const heading=$('stationHeading');
+ let prev=-1;
+ const fit=()=>rrFitStationHeading(heading);
+ new MutationObserver(fit).observe(heading,{childList:true,characterData:true,subtree:true});
+ new ResizeObserver(([box])=>{
+  const width=box.contentRect.width;
+  if(width!==prev){prev=width;fit()}
+ }).observe(heading);
+ document.fonts.ready.then(fit);
+ document.fonts.addEventListener('loadingdone',fit);
+ matchMedia('(max-width:750px)').addEventListener('change',fit);
+ fit();
+}
