@@ -356,25 +356,85 @@ const rrRingsD=rs=>(rs||[]).map(r=>'M'+r.map(p=>p[0]+' '+p[1]).join('L')+'Z').jo
 // width in km (GRAPH.river_w, one per river; RR_RIVER_KM where the export gives none), never thinner than 1.6 px, so it is a
 // hairline at national scale and widens to its real size when zoomed in. Rivers of one width share a path.
 const RR_RIVER_KM=0.2;
-let rrRiverPaths=[],rrRiverScale=0;
-function rrDrawRivers(){
- const g=$('riverShape'),by=new Map();
- (GRAPH.rivers||[]).forEach((r,i)=>{
-  const w=Math.round((+(GRAPH.river_w||[])[i]||RR_RIVER_KM)*100)/100;
-  by.set(w,(by.get(w)||'')+'M'+r.map(p=>p[0]+' '+p[1]).join('L'));
- });
- rrRiverPaths=[...by].map(([km,d])=>({path:se('path',{d,class:'river','data-km':km}),km,width:1.6}));
- g.replaceChildren(...rrRiverPaths.map(river=>river.path));
- rrRiverScale=0;
+// The map retains the complete source arrays. Only paths in a padded viewport
+// are sent to the SVG renderer, so a street view never scales a country of strokes.
+let rrWindow=null,rrRiverPaths=[],rrLakes=[],rrWaterLevel=-1;
+function rrBounds(points){
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(const [x,y] of points){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+ return {x0,y0,x1,y1};
 }
-function rrRiverWidths(sc){
- if(sc===rrRiverScale)return;
- rrRiverScale=sc;
+function rrInWindow(b){
+ return b.x1>=rrWindow.x0&&b.x0<=rrWindow.x1&&b.y1>=rrWindow.y0&&b.y0<=rrWindow.y1;
+}
+function rrDrawRivers(){
+ const rivers=GRAPH.rivers||[],byWidth=new Map(),starts=new Map(),ends=new Set();
+ // Rank whole river stems, not individual widths. Take the longest source
+ // to outlet first, then let each tributary finish at its visible confluence.
+ const reaches=rivers.map((points,i)=>{
+  const km=Math.round((+(GRAPH.river_w||[])[i]||RR_RIVER_KM)*100)/100;
+  let length=0;
+  for(let j=1;j<points.length;j++)length+=Math.hypot(points[j][0]-points[j-1][0],points[j][1]-points[j-1][1]);
+  const reach={...rrBounds(points),points,km,length:length/RR_UNITS_PER_KM,level:5};
+  ends.add(points.at(-1).join());
+  starts.set(points[0].join(),reach);
+  if(!byWidth.has(km))byWidth.set(km,[]);
+  byWidth.get(km).push(reach);
+  return reach;
+ });
+ for(const reach of reaches)reach.next=starts.get(reach.points.at(-1).join());
+ const sources=reaches.filter(r=>!ends.has(r.points[0].join()));
+ for(const source of sources){
+  source.total=0;
+  for(let r=source;r&&r.walk!==source;r=r.next){r.walk=source;source.total+=r.length}
+ }
+ for(const source of sources.sort((a,b)=>b.total-a.total)){
+  let distance=0,width=0;
+  for(let r=source;r&&!r.assigned;r=r.next){
+   r.assigned=true;distance+=r.length;width=Math.max(width,r.km);
+  }
+  const level=distance>=110||distance>=50&&width>=.44?0:
+   distance>=52||distance>=26&&width>=.3?1:
+   distance>=24||width>=.29?2:distance>=11||width>=.18?3:distance>=5||width>=.12?4:5;
+  // A long tributary can join a previously classified short branch. Keep
+  // the entire downstream connection at least as visible as its feeder.
+  for(let r=source;r&&r.level>level;r=r.next)r.level=level;
+ }
+ for(const r of reaches){delete r.walk;delete r.next;delete r.assigned}
+ rrRiverPaths=[...byWidth].map(([km,parts])=>({km,parts,path:se('path',{class:'river','data-km':km}),width:1.6}));
+ for(const r of rrRiverPaths)r.path.style.stroke='var(--rr-river,var(--map))';
+ $('riverShape').replaceChildren(...rrRiverPaths.map(r=>r.path));
+ rrLakes=[...(GRAPH.water||[]),...(GRAPH.lakes||[])].map(points=>{
+  const b=rrBounds(points),size=Math.max(b.x1-b.x0,b.y1-b.y0)/RR_UNITS_PER_KM;
+  return {...b,points,level:size>=9?0:size>=5?1:size>=3?2:size>=1.5?3:size>=.7?4:5};
+ });
+}
+function rrWaterView(sc,fresh){
+ const px=sc*RR_UNITS_PER_KM;
+ const level=px<.6?0:px<1?1:px<1.6?2:px<2.5?3:px<4?4:5;
+ const refresh=fresh||rrWaterLevel!==level;
+ rrWaterLevel=level;
+ if(refresh){
+  if(level!==Number(map.dataset.waterDetail)){
+   map.dataset.waterDetail=String(level);
+   // A little more contrast for hairline rivers at country scale.
+   $('riverShape').style.setProperty('--rr-river',level<3?
+    'color-mix(in srgb,var(--map),#609dbd '+(30-level*10)+'%)':'var(--map)');
+  }
+  const rings=rrLakes.filter(b=>b.level<=level&&rrInWindow(b)).map(b=>b.points);
+  $('waterShape').setAttribute('d',rrRingsD(rings));
+ }
  for(const river of rrRiverPaths){
-  const width=Math.round(Math.max(1.6,river.km*RR_UNITS_PER_KM*sc)*100)/100;
+  if(refresh){
+   const visible=river.parts.filter(b=>b.level<=level&&rrInWindow(b));
+   river.active=visible.length>0;
+   if(!river.active){river.path.removeAttribute('d');continue}
+   river.path.setAttribute('d',visible.map(b=>'M'+b.points.map(p=>p.join(' ')).join('L')).join(''));
+  }
+  if(!river.active)continue;
+  const width=Math.round(Math.max(1.6,river.km*px)*100)/100;
   if(width===river.width)continue;
-  river.width=width;
-  river.path.style.strokeWidth=width+'px';
+  river.width=width;river.path.style.strokeWidth=width+'px';
  }
 }
 const RR_MAP_DETAIL_ZOOMS = [1.7, 3, 5.2, 8.5];
@@ -390,7 +450,7 @@ let rrTrackLayerEdges;
 function pathsByType() {
  if (rrTrackLayerEdges) return;
  $('landShape').setAttribute('d', rrRingsD(GRAPH.land));
- $('waterShape')?.setAttribute('d', rrRingsD(GRAPH.water) + rrRingsD(GRAPH.lakes));
+
  const borders = (GRAPH.railRegionBoundaries || []).map(line => 'M' + line.map(point => point.join(' ')).join('L'));
  $('railRegionBorders').setAttribute('d', borders.join(''));
  rrDrawRivers();
@@ -420,20 +480,58 @@ function pathsByType() {
   if (local) rrTrackLayerEdges.get('sysLocal').push(edge);
  }
 }
-function rrDrawTrackLayer(id) {
- const path = $(id);
- if (path.hasAttribute('d')) return;
- const segments = rrTrackLayerEdges.get(id).map(([a, b]) => 'M'+P[a][0]+' '+P[a][1]+'L'+P[b][0]+' '+P[b][1]);
- path.setAttribute('d', segments.join(' '));
-}
-function rrEnsureTrackLayers(detail) {
- for (let level = 0; level <= detail && level < rrOverviewLayers.length; level++)
-  rrDrawTrackLayer(rrOverviewLayers[level]);
- if (viewMode !== 'journeys') {
-  for (const id of rrSystemLayers[app.dataset.sysFocus] || []) rrDrawTrackLayer(id);
+// Keep complete edges grouped by midpoint, with exact bounds including both
+// endpoints. A segment crossing a tile edge is drawn once and never clipped.
+const rrTrackTiles=new Map();
+function rrTiles(id){
+ if(rrTrackTiles.has(id))return rrTrackTiles.get(id);
+ const cells=new Map();
+ for(const e of rrTrackLayerEdges.get(id)){
+  const [x,y]=P[e[0]],[u,v]=P[e[1]],key=Math.floor((x+u)/96)*65536+Math.floor((y+v)/96);
+  let b=cells.get(key);
+  if(!b)cells.set(key,b={x0:x,y0:y,x1:x,y1:y,edges:[]});
+  b.x0=Math.min(b.x0,x,u);b.y0=Math.min(b.y0,y,v);
+  b.x1=Math.max(b.x1,x,u);b.y1=Math.max(b.y1,y,v);
+  b.edges.push(e);
  }
+ const list=[...cells.values()];rrTrackTiles.set(id,list);return list;
 }
-
+function rrDrawTrackLayer(id){
+ const chunks=[];
+ for(const cell of rrTiles(id)){
+  if(!rrInWindow(cell))continue;
+  if(!cell.d){
+   const parts=[];let prev=-1;
+   for(const [a,b] of cell.edges){
+    if(a!==prev)parts.push('M',P[a][0],' ',P[a][1]);
+    parts.push('L',P[b][0],' ',P[b][1]);prev=b;
+   }
+   cell.d=parts.join('');cell.edges=null;
+  }
+  chunks.push(cell.d);
+ }
+ $(id).setAttribute('d',chunks.join(''));
+}
+let rrLoadedTracks=new Set(),rrLayerKey='';
+function rrEnsureTrackLayers(detail){
+ if(!rrTrackLayerEdges||!fit||!W||!H)return;
+ const sc=fit*zoom;
+ const l=-offX/sc,t=-offY/sc,r=l+W/sc,b=t+H/sc;
+ const fresh=!rrWindow||l<rrWindow.x0||r>rrWindow.x1||t<rrWindow.y0||b>rrWindow.y1||
+  sc>rrWindow.sc*1.95||W!==rrWindow.w||H!==rrWindow.h;
+ if(fresh){
+  const dx=Math.max(80,W*.33)/sc,dy=Math.max(80,H*.33)/sc;
+  rrWindow={x0:l-dx,y0:t-dy,x1:r+dx,y1:b+dy,sc,w:W,h:H};
+ }
+ rrWaterView(sc,fresh);
+ const sys=viewMode==='journeys'||selectedPath.length?'':app.dataset.sysFocus;
+ const key=detail+'|'+sys;
+ if(!fresh&&key===rrLayerKey)return;
+ const layers=new Set([...rrOverviewLayers.slice(0,detail+1),...(rrSystemLayers[sys]||[])]);
+ for(const id of rrLoadedTracks)if(!layers.has(id))$(id).removeAttribute('d');
+ for(const id of layers)if(fresh||!rrLoadedTracks.has(id))rrDrawTrackLayer(id);
+ rrLoadedTracks=layers;rrLayerKey=key;
+}
 const routeCache=new Map(),routeStopPathEnds=new Map();
 // The train's real route on the map: the drawn links it runs on, exported by the builder ([link, from, to] pieces).
 function rrMapPath(i){const out=[];for(const [k,a,b] of GRAPH.paths[i]){const ids=GRAPH.links[k],seg=a<=b?ids.slice(a,b+1):ids.slice(b,a+1).reverse();for(const p of seg)if(out[out.length-1]!==p)out.push(p)}return out}
@@ -1893,8 +1991,16 @@ let rrDrawnAt={x:0,y:0,sc:1},rrRedrawTimer=0,rrRedrawFrame=0;
 function rrMaxZoom(){return Math.max(1,60/(RR_UNITS_PER_KM*(fit||1)))}
 function rrPlaceWorld(){clampPan();const sc=fit*zoom;
  for(const group of $('trainFerryPaths').children)group.fitRails?.(sc);
- rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
- const k=sc/rrDrawnAt.sc,t=Math.abs(k-1)<1e-9&&offX===rrDrawnAt.x&&offY===rrDrawnAt.y?'':`translate(${offX} ${offY}) scale(${k}) translate(${-rrDrawnAt.x} ${-rrDrawnAt.y})`;
+ offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
+ rrEnsureTrackLayers(rrMapDetail());
+ // Mouse drags and long wheel bursts can span many zoom levels without
+ // pausing. Rebase before SVG text and halos become huge or drift offscreen.
+ const k=sc/rrDrawnAt.sc;
+ const dx=offX-k*rrDrawnAt.x+(k-1)*W/2,dy=offY-k*rrDrawnAt.y+(k-1)*H/2;
+ // A pinch may start on an SVG label. Replacing that node mid-gesture
+ // detaches the touch target; its move/end events stop bubbling to the map.
+ if(!touchGesture&&(k>1.9||k<.53||Math.abs(dx)>W*.72||Math.abs(dy)>H*.72))rrRedrawSoon();
+ const t=Math.abs(k-1)<1e-9&&offX===rrDrawnAt.x&&offY===rrDrawnAt.y?'':`translate(${offX} ${offY}) scale(${k}) translate(${-rrDrawnAt.x} ${-rrDrawnAt.y})`;
  layer.setAttribute('transform',t);labels.setAttribute('transform',t);tooltip.style.display='none';$('zoomOut').disabled=zoom<=1.000001}
 function rrCancelMapRedraw(){clearTimeout(rrRedrawTimer);cancelAnimationFrame(rrRedrawFrame);rrRedrawTimer=rrRedrawFrame=0}
 function rrRedraw(){rrCancelMapRedraw();const sc=fit*zoom;if(selectedJourney&&selectedLegPaths.length>1&&Math.abs((rrRouteRenderedScale??0)-sc)>1e-6)drawRoute();drawMap()}
@@ -2133,6 +2239,11 @@ function rrLabelAcross(s){
  const clear=a=>Math.min(...ang.map(b=>{const d=Math.abs(((a*Math.PI/180-b)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);return d}));
  return Object.keys(DIR).sort((x,y)=>clear(DIR[y])-clear(DIR[x])||(x.length-y.length));
 }
+const rrStopNamesByPoint=new Map();
+for(const s of STATIONS){
+ if(!rrStopNamesByPoint.has(s.point))rrStopNamesByPoint.set(s.point,[]);
+ rrStopNamesByPoint.get(s.point).push(s.name);
+}
 function rrTripFocus(){
  if(!(selectedTrain||selectedJourney||selectedRouteLine))return null;
  const calls=new Set(selectedNames),key=new Map(),changes=new Set();
@@ -2153,8 +2264,11 @@ function rrTripFocus(){
   else{key.set(r[0][0],tm(t,0));key.set(r[r.length-1][0],tm(t,r.length-1))}
   const h=r.findIndex(x=>x[0]===currentStation);if(h>=0&&selectedTrain)key.set(currentStation,tm(t,h));
  }
- const onPath=new Set(selectedPath);
- const through=new Set(STATIONS.filter(s=>onPath.has(s.point)&&!calls.has(s.name)).map(s=>s.name));
+ const through=new Set();
+ for(const point of selectedPath){
+  const names=rrStopNamesByPoint.get(point);
+  if(names)for(const n of names)if(!calls.has(n))through.add(n);
+ }
  return {calls,key,changes,through};
 }
 // A station chosen on the map (its dot or its name) is shown in the timetable panel: on a phone the map and the timetable are
@@ -2328,6 +2442,41 @@ if(typeof RR_PATTERNS!=='undefined'&&rrLinkedLocalStations.size){
  }
 }
 
+let rrStationBuckets,rrStationWindow,rrStationSlice;
+function rrStationsHere(callPoints){
+ const order=window.RR_DOT_ORDER;
+ if(!rrStationBuckets){
+  const cells=new Map();
+  for(let i=0;i<order.length;i++){
+   const s=order[i],base=s.gisPoint||P[s.point]||[s.x,s.y];
+   const pts=[base,P[s.point],rrLocalPlatformCrossings.get(s.name),...(s.endpoints||[]).map(([k])=>P[k])].filter(Boolean);
+   const id=Math.floor(base[0]/70)*65536+Math.floor(base[1]/70);
+   let cell=cells.get(id);
+   if(!cell)cells.set(id,cell={...rrBounds(pts),indices:[]});
+   for(const [x,y] of pts){
+    cell.x0=Math.min(cell.x0,x);cell.y0=Math.min(cell.y0,y);
+    cell.x1=Math.max(cell.x1,x);cell.y1=Math.max(cell.y1,y);
+   }
+   cell.indices.push(i);
+  }
+  rrStationBuckets=[...cells.values()];
+ }
+ if(rrStationWindow!==rrWindow){
+  rrStationWindow=rrWindow;
+  const indices=[];
+  for(const cell of rrStationBuckets)if(rrInWindow(cell))indices.push(...cell.indices);
+  rrStationSlice=indices.length===order.length?order:indices.sort((a,b)=>a-b).map(i=>order[i]);
+ }
+ if(!callPoints.size||rrStationSlice===order)return rrStationSlice;
+ const extra=[];
+ for(const [name,idx] of callPoints){
+  const p=P[idx],s=S.get(name);
+  if(p&&s&&rrInWindow({x0:p[0],y0:p[1],x1:p[0],y1:p[1]})&&!rrStationSlice.includes(s))extra.push(s);
+ }
+ return extra.length?rrStationSlice.concat(extra):rrStationSlice;
+}
+const rrMapTextCache=new Map();
+document.fonts?.addEventListener('loadingdone',()=>rrMapTextCache.clear());
 function drawMap(){rrShowFerries();
  if(!W||!H)return;
  const mapDetail=rrMapDetail();
@@ -2359,7 +2508,7 @@ function drawMap(){rrShowFerries();
  const rrDotGrid=new Map(),RR_DOT_GAP=mapDetail<2?12:10;
  const rrDotFree=(x,y)=>{const gx=Math.floor(x/RR_DOT_GAP),gy=Math.floor(y/RR_DOT_GAP);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [px,py] of rrDotGrid.get((gx+i)+','+(gy+j))||[])if(Math.hypot(px-x,py-y)<RR_DOT_GAP)return false;return true};
  const rrDotTake=(x,y)=>{const k=Math.floor(x/RR_DOT_GAP)+','+Math.floor(y/RR_DOT_GAP);if(!rrDotGrid.has(k))rrDotGrid.set(k,[]);rrDotGrid.get(k).push([x,y])};
- for(const s of RR_DOT_ORDER){
+ for(const s of rrStationsHere(callPoints)){
   // Explicitly selected stops stay visible independently of the background detail level.
   const pin=selectedSet.has(s.name)||s.name===currentStation||s.name===focusedStation;
   const endBit=({mainline:1,regio:2,local:4})[serviceFilter];
@@ -2490,7 +2639,7 @@ function drawMap(){rrShowFerries();
   }
   for(const [a,b] of rrHighlightedWalks())addSegment(a,b);
  }
- if(localMarks&&!highlighted)for(const [n,m] of rrLocalNetworkEdges()){if(localNet&&n!==localNet)continue;   // the outer lines of each coloured bundle
+ if(localMarks&&!highlighted)for(const [n,m] of rrNearbyLocals()){if(localNet&&n!==localNet)continue;   // the outer lines of each coloured bundle
   for(const [k,cols] of m){if(cols.length<2)continue;const [a,b]=k.split('_').map(Number),x1=P[a][0]*sc+offX,y1=P[a][1]*sc+offY,x2=P[b][0]*sc+offX,y2=P[b][1]*sc+offY;
    if(Math.max(x1,x2)<-20||Math.min(x1,x2)>W+20||Math.max(y1,y2)<-20||Math.min(y1,y2)>H+20)continue;
    const L=Math.hypot(x2-x1,y2-y1)||1,o=(cols.length-1)/2*rrLocalLaneGap(n)+1.5,nx=-(y2-y1)/L*o,ny=(x2-x1)/L*o;
@@ -2511,6 +2660,9 @@ function drawMap(){rrShowFerries();
   const hub=NATIONAL_HUBS.has(name);
   const fontSize=compact?(hub?14:13)+(W<350?-1:0):important?16:13;
   const bold=compact?hub:important||mixedServiceInterchange,weight=bold?700:500,lh=fontSize*1.15;
+  const cacheKey=[name,compact?s.city:'',fontSize,weight].join('|');
+  let layouts=rrMapTextCache.get(cacheKey);
+  if(!layouts){
   ctx.font=`${weight} ${fontSize}px 'RR Glyphs',Frutiger,Arial`;
   const splits=compact&&s.city&&name.startsWith(s.city)?[[s.city]]:splitName(name);
   // Long compound names get an extra option at an existing hyphen when space is tight.
@@ -2522,7 +2674,7 @@ function drawMap(){rrShowFerries();
   if(rrIsAirport(name))for(const lines of splits)lines[lines.length-1]+=RR_AIR;
   const oldSpacing=ctx.letterSpacing;
   if(oldSpacing!=null)ctx.letterSpacing=(-.01*fontSize)+'px';
-  const layouts=splits.map(lines=>{
+  layouts=splits.map(lines=>{
    const metrics=lines.map(line=>ctx.measureText(line));
    const width=Math.max(...metrics.map(m=>m.actualBoundingBoxLeft+m.actualBoundingBoxRight));
    const rise=metrics[0].actualBoundingBoxAscent;
@@ -2530,6 +2682,9 @@ function drawMap(){rrShowFerries();
    return {lines,metrics,advance,width,rise,height:rise+(lines.length-1)*lh+metrics.at(-1).actualBoundingBoxDescent};
   });
   if(oldSpacing!=null)ctx.letterSpacing=oldSpacing;
+   if(rrMapTextCache.size>=2400)rrMapTextCache.clear();
+   rrMapTextCache.set(cacheKey,layouts);
+  }
   const across=rrLabelAcross(s)||['E','W','N','S','EN','ES','WN','WS'];
   const dirs=overview?['E','W','N','S','EN','WN','ES','WS']:[...across.filter(d=>d.length===1),...across.filter(d=>d.length===2)];
   let chosen=null;
@@ -2539,7 +2694,9 @@ function drawMap(){rrShowFerries();
   // stops only where their dot has room (another highlighted stop >= RR_TRIP_ROOM px away) and never forced across the lines, so a
   // zoomed-out map does not scatter names far from their dots (user 2026-11-20); zooming in names them one by one.
   const deepest=zoom>=rrMaxZoom()-1e-6,tripMajor=!!rrTrip&&(tripKey||RR_MAP_LABELS.has(name));
-  if(rrTrip&&selectedSet.has(name)&&!tripMajor&&name!==currentStation&&!deepest&&rrTripCrowded(s))return null;
+  // At close range (a kilometre spans the 22 px crowd radius), try every
+  // call against the actual marks and text, even at a dense interchange.
+  if(rrTrip&&sc*RR_UNITS_PER_KM<RR_TRIP_ROOM&&selectedSet.has(name)&&!tripMajor&&name!==currentStation&&!deepest&&rrTripCrowded(s))return null;
   const mustName=(important&&!tucked&&(!compact||hub||W>=550))||name===currentStation||(selectedSet.has(name)&&(!rrTrip||tripMajor))||(deepest&&!tucked);
   const canHide=!deepest&&!rrTrip&&!opt.noHide,hideable=v=>!RR_MAP_LABELS.has(v.name)&&v.name!==currentStation&&!selectedSet.has(v.name)&&!named.has(v.name);
   const RR_NAME_CLEAR=3,hidden=[];let best=null;   // a pass that hides marks takes the spot that hides the fewest
@@ -2852,11 +3009,27 @@ function rrLocalTerminusTrim(chain,termini,fromStart){
  }
  return best;
 }
+// Local lanes are computed as complete networks, even if only part of the
+// city is visible. Distant cities need no offset/curve work on this redraw.
+const rrLocalBounds=new Map();
+function rrNearbyLocals(){
+ const near=[];
+ for(const [n,m] of rrLocalNetworkEdges()){
+  if(!rrLocalBounds.has(n)){
+   const pts=[];
+   for(const k of m.keys()){const [a,b]=k.split('_');pts.push(P[a],P[b])}
+   rrLocalBounds.set(n,rrBounds(pts));
+  }
+  if(rrInWindow(rrLocalBounds.get(n)))near.push([n,m]);
+ }
+ return near;
+}
 function drawLocalColours(){
  const g=$('localColours');if(!g)return;
  const net=rrLocalSystemShown(),all=!net&&viewMode!=='journeys'&&serviceFilter==='local'&&zoom>=RR_LOCAL_COLOUR_ZOOM&&!selectedPath.length,only=all&&currentStation?new Set(rrFilterNets('Local')):null,onlyKey=only&&only.size?[...only].join('+'):'';
  app.classList.toggle('local-colours',!!(net||all));app.classList.toggle('local-system',!!net);
- const sc=fit*zoom,key=(net||(all?'*'+onlyKey:''))+'|'+sc+'|'+document.documentElement.dataset.theme;if(g.dataset.key===key)return;g.dataset.key=key;g.replaceChildren();
+ const nearby=net||all?rrNearbyLocals():[];
+ const sc=fit*zoom,key=net||all?[net||'*'+onlyKey,sc,document.documentElement.dataset.theme,...nearby.map(v=>v[0])].join('|'):'';if(g.dataset.key===key)return;g.dataset.key=key;g.replaceChildren();
  if(!net&&!all)return;
  // each line one continuous stroke (user 2026-11-20: "local colored line breaking"): a piece's lane offset used to be drawn as
  // its own short stroke, so pieces pulled apart at every bend. Now each colour's pieces are chained and the offset lines meet
@@ -2868,7 +3041,7 @@ function drawLocalColours(){
  // from the order of the end points' numbers, so neighbouring pieces could face opposite ways and the lanes swapped sides -
  // the lines crossed between stations in fans). Walked piece to piece: a neighbour faces the way that turns least.
  const FR=new Map(),kOf=(a,b)=>a<b?a+'_'+b:b+'_'+a,nbr=new Map(),bundles=new Map();
- for(const [n,m] of rrLocalNetworkEdges()){
+ for(const [n,m] of nearby){
   if((net&&n!==net)||(onlyKey&&!only.has(n)))continue;
   for(const [k,colours] of m){
    const [a,b]=k.split('_').map(Number);
@@ -2906,7 +3079,7 @@ function drawLocalColours(){
  }
  // The line order comes from the published line list and stays fixed on consecutive pieces.
  // A branch can change sides at a junction, but shared lanes never exchange places mid-corridor.
- for(const [n,m] of rrLocalNetworkEdges()){
+ for(const [n,m] of nearby){
   if(net&&n!==net)continue;
   if(onlyKey&&!only.has(n))continue;
   const spacing=rrLocalLaneGap(n),gap=spacing/sc,width=spacing<3.4?spacing*.82:3;
