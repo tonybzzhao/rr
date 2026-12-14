@@ -1316,3 +1316,22 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .stop.travelled .rr-ferry-spine{stroke:var(--route-travelled)}
 #trainFerryPaths path{stroke-linecap:butt}
 .app:not(.journey-mode,.system-focus,.trip-focus)[data-sys-focus="regio"] #trainFerryPaths .unified{display:none}
+
+/* Centre day offsets against their own clock, at every clock size. */
+.time-value>.day-offset{align-self:center;margin-block:0!important}
+
+/* Journey details share the calling-at icon. Expanding the stops moves
+   the hint from the summary card into the crossing, without adding a call. */
+.jt-card>.rr-ferry-call{margin-top:6px}
+.jt-card:has(.jt-calls-toggle[aria-expanded="true"])>.rr-ferry-call{display:none}
+.jt-ferry{min-height:30px}
+.jt-ferry>.rr-ferry-call{grid-column:3/-1}
+.jt-ferry>.jt-spine{grid-column:2}
+.jt-ferry>.jt-spine::before,
+.jt-call:has(+.jt-ferry)>.jt-spine::after,
+.jt-ferry+.jt-call>.jt-spine::before,
+.jt-ferry+.jt-alight>.jt-spine::before,
+.jt-calls:not([hidden]):has(.jt-ferry:last-child)+.jt-alight>.jt-spine::before{
+  background:linear-gradient(transparent 25%,var(--leg) 25% 75%,transparent 75%) center/3px 6px no-repeat round
+}
+.jt-ferry>.jt-spine::before{height:100%}

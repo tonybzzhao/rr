@@ -516,9 +516,15 @@ function rrFitFerrySpine(){
  for(const el of [from.parentElement,spine.parentElement,to.parentElement])ferrySpineObserver.observe(el);
  fit();
 }
+function rrSeaAfter(t,i){
+ return i+1<t.route.length&&rrSea(rrCallMapPoint(t,t.route[i][0]),rrCallMapPoint(t,t.route[i+1][0]));
+}
+const RR_FERRY_HINT='<span class="rr-ferry-call"><svg class="rr-ferry-icon" aria-hidden="true" focusable="false"><use href="#rr-picto-ferry"></use></svg><span>Train ferry</span></span>';
 function rrFerryCall(t,i){
- if(i+1>=t.route.length||!rrSea(rrCallMapPoint(t,t.route[i][0]),rrCallMapPoint(t,t.route[i+1][0])))return '';
- return '<div class="stop-marker stop-marker-cont" aria-hidden="true"><svg class="rr-ferry-spine" focusable="false"><line x1="50%" x2="50%" y1="0" y2="100%"/></svg></div><span class="rr-ferry-call"><svg class="rr-ferry-icon" aria-hidden="true" focusable="false"><use href="#rr-picto-ferry"></use></svg><span>Train ferry</span></span>';
+ return rrSeaAfter(t,i)?'<div class="stop-marker stop-marker-cont" aria-hidden="true"><svg class="rr-ferry-spine" focusable="false"><line x1="50%" x2="50%" y1="0" y2="100%"/></svg></div>'+RR_FERRY_HINT:'';
+}
+function rrJourneyFerry(){
+ return '<li class="jt-row jt-ferry"><div class="jt-spine" aria-hidden="true"></div>'+RR_FERRY_HINT+'</li>';
 }
 function makePath(ids){if(!ids.length)return'';return ids.map((i,j)=>(j&&!rrSea(ids[j-1],i)?'L':'M')+P[i][0]+' '+P[i][1]).join('')}
 
@@ -562,7 +568,7 @@ function setupSearchPicker(id,label){
  list.className='picker-list';list.id=id+'List';list.setAttribute('role','listbox');
  select.classList.add('native-select');
  if(main)shell.inert=false;
- const names=RR_STATION_NAMES,normalize=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();const airportAliases={"Clarendon Airport": ["Oxridge", "MCR", "Mapleriver Clarendon Airport", "Aéroport Érableuve-Clarendon"], "Newport Airport": ["Crowford", "MWP", "Mapleriver Newport Airport", "Aéroport Érableuve-Newport"], "Songchiao Airport": ["Peiting Anguan", "PST", "Peiting Songchiao Airport", "Aéroport Pétine-Songchiao"], "Fengshan Airport": ["Shiangying", "PFE", "Peiting Fengshan Airport", "Aéroport Pétine-Fengshan"], "Melton Airport": ["Aerotropolis", "PME", "Prinsburg Melton Airport", "Aéroport Princebourg-Melton"], "Aéroport Cartier": ["Bellepré", "VCR", "Windale Cartier Airport", "Aéroport Vindelle-Cartier"], "Hutang": ["Hutang", "YJI", "Yenchia Jiangkou Airport", "Aéroport Yenchia-Jiangkou"], "Medway Airport": ["Heathgate", "MWW", "Medway Airport", "Aéroport de Medway"], "Bayarfort Airport": ["West Beechgate", "BRF", "Bayarfort Airport", "Aéroport de Bayarfort"], "Aéroport Parnay": ["Mirabourg", "TPY", "Touraine Parnay Airport", "Aéroport Touraine-Parnay", "Touraine-Parnay"], "Cranford Airport": ["Monkswell", "CRN", "Cranford Airport", "Aéroport de Cranford"], "Binchester Airport": ["Willowthwaite", "BTE", "Binchester Airport", "Aéroport de Bincastre"], "Barton Airport": ["Thistlehurst", "BAO", "Barton Airport", "Aéroport de Barton"], "Somerfield Airport": ["Waterford", "SFI", "Somerfield Airport", "Aéroport de Somerfield"], "Alderford Airport": ["Falham", "ALK", "Alderford Airport", "Aéroport d’Alderford"], "Yuchow Airport": ["Fengjing", "YUC", "Yuchow Airport", "Aéroport de Yuchou"], "Flughafen Findel": ["Findel", "HFI", "Havenbolme Findel Airport", "Aéroport de Havenbolme-Findel"], "Cosgrove": ["Cosgrove", "VCO", "Victoria Cosgrove Airport", "Aéroport Victoria-Cosgrove"], "Atlantic Airport": ["Birchmere", "SAJ", "Southend Atlantic Airport", "Aéroport Southend-Atlantique"], "Alderbourne Airport": ["Alderbourne", "FAD", "Fairden Alderbourne Airport", "Aéroport de Fairden Alderbourne"], "Hengning Airport": ["Hengning", "CXS", "Hengning Airport", "Aéroport de Hengning"], "Kelvinport Airport": ["Marshwick", "KVN", "Kelvinport Airport", "Aéroport de Kelvinport"], "Haiyang Airport": ["Changtian", "HIY", "Haiyang Airport", "Aéroport de Haiyang"], "Shingtai Airport": ["Shingtai", "CDM", "Shingtai Airport", "Aéroport de Shingtai"], "Aéroport Meunerie": ["Meunerie", "EIR", "Meunerie Airport", "Aéroport Meunerie"], "Aéroport Sauleraie": ["Sauleraie", "AUB", "Sauleraie Airport", "Aéroport Sauleraie"], "Henggu Airport": ["Henggu", "JEN", "Henggu Airport", "Aéroport de Henggu"]};const norm=names.map(n=>[n,...(airportAliases[n]||[])].map(t=>normalize(t).replace(/^windale/,"vindelle")));
+ const names=RR_STATION_NAMES,normalize=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();const airportAliases={"Clarendon Airport": ["Oxridge", "MCR", "Mapleriver Clarendon Airport", "Aéroport Érableuve-Clarendon"], "Newport Airport": ["Crowford", "MWP", "Mapleriver Newport Airport", "Aéroport Érableuve-Newport"], "Songchiao Airport": ["Peiting Anguan", "PST", "Peiting Songchiao Airport", "Aéroport Pétine-Songchiao"], "Fengshan Airport": ["Shiangying", "PFE", "Peiting Fengshan Airport", "Aéroport Pétine-Fengshan"], "Melton Airport": ["Aerotropolis", "PME", "Prinsburg Melton Airport", "Aéroport Princebourg-Melton"], "Aéroport Cartier": ["Bellepré", "VCR", "Windale Cartier Airport", "Aéroport Vindelle-Cartier"], "Jiangkou": ["Hutang", "YJI", "Yenchia Jiangkou Airport", "Aéroport Yenchia-Jiangkou"], "Medway Airport": ["Heathgate", "MWW", "Medway Airport", "Aéroport de Medway"], "Bayarfort Airport": ["West Beechgate", "BRF", "Bayarfort Airport", "Aéroport de Bayarfort"], "Aéroport Parnay": ["Mirabourg", "TPY", "Touraine Parnay Airport", "Aéroport Touraine-Parnay", "Touraine-Parnay"], "Cranford Airport": ["Monkswell", "CRN", "Cranford Airport", "Aéroport de Cranford"], "Binchester Airport": ["Willowthwaite", "BTE", "Binchester Airport", "Aéroport de Bincastre"], "Barton Airport": ["Thistlehurst", "BAO", "Barton Airport", "Aéroport de Barton"], "Somerfield Airport": ["Waterford", "SFI", "Somerfield Airport", "Aéroport de Somerfield"], "Alderford Airport": ["Falham", "ALK", "Alderford Airport", "Aéroport d’Alderford"], "Yuchow Airport": ["Fengjing", "YUC", "Yuchow Airport", "Aéroport de Yuchou"], "Flughafen Findel": ["Findel", "HFI", "Havenbolme Findel Airport", "Aéroport de Havenbolme-Findel"], "Cosgrove": ["Cosgrove", "VCO", "Victoria Cosgrove Airport", "Aéroport Victoria-Cosgrove"], "Atlantic Airport": ["Birchmere", "SAJ", "Southend Atlantic Airport", "Aéroport Southend-Atlantique"], "Alderbourne Airport": ["Alderbourne", "FAD", "Fairden Alderbourne Airport", "Aéroport de Fairden Alderbourne"], "Hengning Airport": ["Hengning", "CXS", "Hengning Airport", "Aéroport de Hengning"], "Kelvinport Airport": ["Marshwick", "KVN", "Kelvinport Airport", "Aéroport de Kelvinport"], "Haiyang Airport": ["Changtian", "HIY", "Haiyang Airport", "Aéroport de Haiyang"], "Shingtai Airport": ["Shingtai", "CDM", "Shingtai Airport", "Aéroport de Shingtai"], "Aéroport Meunerie": ["Meunerie", "EIR", "Meunerie Airport", "Aéroport Meunerie"], "Aéroport Sauleraie": ["Sauleraie", "AUB", "Sauleraie Airport", "Aéroport Sauleraie"], "Henggu Airport": ["Henggu", "JEN", "Henggu Airport", "Aéroport de Henggu"]};const norm=names.map(n=>[n,...(airportAliases[n]||[])].map(t=>normalize(t).replace(/^windale/,"vindelle")));
  let open=false,items=[],active=0;
  function sync(){input.value=rrPlaceLabel(select.value);input.title=input.value;}
  function shut(){open=false;list.classList.remove('open');shell.classList.remove('open');input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');sync();}
@@ -4156,6 +4162,9 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   const t=rrJourneyDisplayTrain(leg),last=index===j.legs.length-1;
   const accent=`--leg:${rrTrainCss(t)}`;
   const calls=t.route.slice(leg.fromIdx+1,leg.toIdx);
+  // Only show crossings on the part of the train that the passenger rides.
+  const seaCalls=new Set();
+  for(let i=leg.fromIdx;i<leg.toIdx;i++)if(rrSeaAfter(t,i))seaCalls.add(i);
   const callsId=`jt-calls-${index}`;
   const waypoints=j.stopovers.filter(stop=>stop.index===index&&!stop.minutes);
   const stopsLabel=calls.length?`${calls.length} ${calls.length===1?'stop':'stops'}`:'Non-stop';
@@ -4165,14 +4174,16 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
    <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span><span class="jt-status">${statusTag(stopStatus(t,leg.fromIdx))}${rrAlertTip(t,'jt-alert-'+index)}</span></h3>
    <div class="jt-towards">${t.ring?`<span>${rrDestText(t)}</span>${rrRingTag(t)}`:`<span class="jt-towards-label">towards</span> <span>${t.dest}</span>${rrFastTag(t)}`}</div>
    <div class="jt-meta"><span>${fmtDuration(leg.arr-leg.dep)}</span><span class="jt-sep" aria-hidden="true">·</span>${calls.length?`<button type="button" class="jt-calls-toggle" aria-expanded="false" aria-controls="${callsId}"><span>${stopsLabel}</span>${RR_DISCLOSURE_CHEVRON}</button>`:`<span>${stopsLabel}</span>`}</div>
+   ${calls.length&&seaCalls.size?RR_FERRY_HINT:''}
    ${waypoints.map(stop=>`<div class="jt-meta"><span>Via</span> ${stop.station} · ${rrJourneyStopTime(leg,stop.call,rrJourneyDay,t)}</div>`).join('')}
   </div></li>`;
   if(calls.length){
-   rows+=`<li class="jt-calls" id="${callsId}" hidden><ol class="jt-calls-list">${calls.map(([name],i)=>{
+   rows+=`<li class="jt-calls" id="${callsId}" hidden><ol class="jt-calls-list">${seaCalls.has(leg.fromIdx)?rrJourneyFerry():''}${calls.map(([name],i)=>{
     const k=leg.fromIdx+1+i;
-    return `<li class="jt-row jt-call"><div class="jt-time">${rrJourneyStopTime(leg,k,rrJourneyDay,t)}</div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"><span class="jt-tick"></span></div><button type="button" class="jt-station stop-station" data-leg="${index}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${rrPlatformMarkup(t.platforms?.[name]||'',rrPlatformChangedFrom(t,name))}</li>`;
+    return `<li class="jt-row jt-call"><div class="jt-time">${rrJourneyStopTime(leg,k,rrJourneyDay,t)}</div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"><span class="jt-tick"></span></div><button type="button" class="jt-station stop-station" data-leg="${index}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${rrPlatformMarkup(t.platforms?.[name]||'',rrPlatformChangedFrom(t,name))}</li>`+(seaCalls.has(k)?rrJourneyFerry():'');
    }).join('')}</ol></li>`;
   }
+  if(!calls.length&&seaCalls.size)rows+=rrJourneyFerry();
   rows+=rrJourneyNode(leg,t,leg.toIdx,leg.to,'alight','solid',last&&!lastWalk?'none':'dot',index);
   rows+=`</ol></li>`;
   if(!last&&!j.walks?.some(w=>w.before===index+1)){
