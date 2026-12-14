@@ -449,6 +449,43 @@ function getTrainPath(t){
 function rrSea(a,b){
  return GRAPH.trainFerries.find(f=>(a===f.fromPt&&b===f.toPt)||(b===f.fromPt&&a===f.toPt));
 }
+function rrFerryRails(group,ports,stroke){
+ // Offset the two rails in screen pixels. A transparent gap keeps the
+ // water visible without rasterising a mask across the full sea crossing.
+ const points=ports.map(j=>P[j]);
+ const normals=points.slice(1).map(([x,y],i)=>{
+  const dx=x-points[i][0],dy=y-points[i][1],length=Math.hypot(dx,dy);
+  return [-dy/length,dx/length];
+ });
+ const offsets=points.map((_,i)=>{
+  const [a,b]=normals[i-1]||normals[i],[c,d]=normals[i]||normals[i-1];
+  const divisor=1+a*c+b*d;
+  return [(a+c)/divisor,(b+d)/divisor];
+ });
+ const width=RR_OUTLINED_ROUTE_WIDTH,rail=(width-2.5)/2;
+ const sides=[-1,1].map(sign=>{
+  const path=rrRouteStroke('',stroke,false);
+  path.style.strokeWidth=String(rail);
+  path.style.strokeDasharray=width+' '+width*.68;
+  group.append(path);
+  return {path,sign};
+ });
+ let scale;
+ group.fitRails=sc=>{
+  if(scale===sc)return;
+  scale=sc;
+  for(const {path,sign} of sides){
+   const dist=sign*(width-rail)/(2*sc);
+   const line=points.map(([x,y],i)=>[x+dist*offsets[i][0],y+dist*offsets[i][1]]);
+   path.setAttribute('d',line.map((q,i)=>(i?'L':'M')+q.join(' ')).join(''));
+   // Match dash phase on the long quay-to-quay section, even at angled berths.
+   const [nx,ny]=normals[1];
+   const lead=Math.hypot(line[1][0]-line[0][0],line[1][1]-line[0][1]);
+   path.style.strokeDashoffset=String(dist*sc*(offsets[1][0]*ny-offsets[1][1]*nx)-lead*sc);
+  }
+ };
+ group.fitRails(fit*zoom);
+}
 function rrShowFerries(){
  const layer=$('trainFerryPaths');
  const legs=rrHighlightedRailLegs();
@@ -470,20 +507,18 @@ function rrShowFerries(){
   if(group.dataset.styleKey===key)continue;
   group.dataset.styleKey=key;
   group.dataset.selected=String(!!leg);
-  const d=[f.fromPt,first,last,f.toPt].map((idx,k)=>(k?'L':'M')+P[idx].join(' ')).join('');
+  const ports=[f.fromPt,first,last,f.toPt];
+  const d=ports.map((idx,k)=>(k?'L':'M')+P[idx].join(' ')).join('');
   group.replaceChildren();
+  group.fitRails=null;
   if(leg){
-   // Match the rail renderer, including its hollow RS core. Both strokes share the same dash phase.
-   group.append(rrRouteStroke(d,stroke,outline));
-   if(outline)group.append(se('path',{d,class:'route-line-core'}));
+   if(outline){rrFerryRails(group,ports,stroke);continue}
+   group.append(rrRouteStroke(d,stroke,false));
   }else if(!hasShip){
    group.append(se('path',{d,class:'rail unified'}),se('path',{d,class:'rail sys sys-regio'}));
   }
-  // RS uses the full casing width for dash length. Cut the core out edge to edge
-  // with the same length, spacing and phase, leaving both ends open.
-  const casing=group.querySelector('.route-line');
   for(const path of group.children){
-   const length=parseFloat(getComputedStyle(casing||path).strokeWidth);
+   const length=parseFloat(getComputedStyle(path).strokeWidth);
    path.style.strokeDasharray=length+' '+Math.max(2,length*.68);
   }
  }
@@ -1777,12 +1812,36 @@ function drawRoute(){rrShowFerries();
  }
  rrJourneyEdges=rrJourneyEdgeIndex(segments);
  const sc=Math.max(1e-6,fit*zoom),coloured=[],cores=[],gradients=se('defs');
+ // Keep a continuous stroke through survey vertices. Separate SVG paths
+ // can leave seams at every segment cap on high-density screens.
+ const drawn=new Set(),runs=[];
+ for(const {path} of segments){
+  let run=null;
+  for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i];
+   if(a===b)continue;
+   const edge=rrJourneyEdges.get(rrTrackKey(a,b));
+   if(rrSea(a,b)||drawn.has(edge)||edge.colors.length!==1){run=null;continue}
+   drawn.add(edge);
+   const color=edge.colors[0],outline=edge.outline;
+   if(!run||run.color!==color||run.outline!==outline){
+    run={color,outline,points:[a]};
+    runs.push(run);
+   }
+   run.points.push(b);
+  }
+ }
+ for(const {points,color,outline} of runs){
+  const d=makePath(points);
+  coloured.push(rrRouteStroke(d,rrVisibleServiceAccent(color),outline));
+  if(outline)cores.push(se('path',{d,class:'route-line-core'}));
+ }
  let gradientIndex=0;
- for(const edge of rrJourneyEdges.values()){if(rrSea(edge.a,edge.b))continue;
+ for(const edge of rrJourneyEdges.values()){
+  if(edge.colors.length===1||rrSea(edge.a,edge.b))continue;
   const a=P[edge.a],b=P[edge.b],d=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
   const n=edge.colors.length;
   if(edge.outline)cores.push(se('path',{d,class:'route-line-core'}));
-  if(n===1){coloured.push(rrRouteStroke(d,rrVisibleServiceAccent(edge.colors[0]),edge.outline));continue;}
   // One full-width stroke, split into adjacent, equal-width colour bands.
   // Unlike independently offset short segments, a perpendicular hard-stop
   // gradient has no overlapping round caps or zigzag seams at graph nodes.
@@ -1831,7 +1890,9 @@ let rrDrawnAt={x:0,y:0,sc:1},rrRedrawTimer=0,rrRedrawFrame=0;
 // The deepest zoom (user 2026-11-20: "maximum extent of zoom in should show all station label"): a scale, not a factor - 60 px
 // to the km on any screen (halts 1.2 km apart ~70 px apart, on a phone too); there every station in view is named.
 function rrMaxZoom(){return Math.max(1,60/(RR_UNITS_PER_KM*(fit||1)))}
-function rrPlaceWorld(){clampPan();const sc=fit*zoom;rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
+function rrPlaceWorld(){clampPan();const sc=fit*zoom;
+ for(const group of $('trainFerryPaths').children)group.fitRails?.(sc);
+ rrRiverWidths(sc);offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
  const k=sc/rrDrawnAt.sc,t=Math.abs(k-1)<1e-9&&offX===rrDrawnAt.x&&offY===rrDrawnAt.y?'':`translate(${offX} ${offY}) scale(${k}) translate(${-rrDrawnAt.x} ${-rrDrawnAt.y})`;
  layer.setAttribute('transform',t);labels.setAttribute('transform',t);tooltip.style.display='none';$('zoomOut').disabled=zoom<=1.000001}
 function rrCancelMapRedraw(){clearTimeout(rrRedrawTimer);cancelAnimationFrame(rrRedrawFrame);rrRedrawTimer=rrRedrawFrame=0}
