@@ -619,7 +619,7 @@ body,.app{background:var(--rr-canvas)}
 .route-badges{display:flex;gap:6px;margin-bottom:8px}
 .route-op{font-size:13px;color:var(--muted-slate);margin-bottom:4px}
 .route-dir+.route-dir{margin-top:10px}
-.route-dep{display:grid;grid-template-columns:62px auto 1fr;align-items:center;gap:10px;width:100%;min-height:40px;border:0;border-top:1px solid var(--stroke);background:none;padding:0;font:inherit;font-size:13px;color:var(--ink-strong);text-align:left;cursor:pointer}
+.route-dep{display:grid;grid-template-columns:62px auto 1fr;align-items:baseline;gap:10px;width:100%;min-height:40px;border:0;border-top:1px solid var(--stroke);background:none;padding:0;font:inherit;font-size:13px;color:var(--ink-strong);text-align:left;cursor:pointer}
 .route-dir .rr-card-sub+.route-dep{border-top:0}
 .route-dep:hover .route-dep-dest{text-decoration:underline}
 .route-dep-time{font-weight:700;font-variant-numeric:tabular-nums}
@@ -648,7 +648,8 @@ body,.app{background:var(--rr-canvas)}
 .route-ends{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .route-ends .route-arrow{width:20px;height:20px;flex:none;fill:currentColor;color:var(--muted-slate)}
 .route-dep{grid-template-columns:52px auto minmax(0,1fr) auto!important;padding:6px 0!important}
-.route-dep-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+/* Align the numbers with the first destination line, centred on the 22px badge. */
+.route-dep-main{display:flex;flex-direction:column;gap:2px;min-width:0;padding-block-start:2px}
 .route-dep-dest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .route-dep-status .status-tag{font-size:11px;padding:1px 5px}
 .route-dep-plat{font-size:13px;font-weight:700;color:var(--ink-strong);min-width:20px;text-align:right}
