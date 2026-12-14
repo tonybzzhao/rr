@@ -669,7 +669,7 @@ body,.app{background:var(--rr-canvas)}
 button.train-number.train-route-link,button.service.rr-train-link{border:0;font:inherit;font-weight:700;cursor:pointer}
 button.train-number.train-route-link:hover,button.service.rr-train-link:hover{text-decoration:underline}
 /* journey result card: its open button covers the card, the train badges (links to that train) sit above it */
-.journey-row{position:relative;padding-block:12.5px 9.5px}
+.journey-row{position:relative;padding-block:calc(var(--rr-gap) + 2px) var(--rr-gap)!important}   /* compact list cards (user 2026-12-14), a touch more air above the times */
 .journey-row-open{display:block;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
 .journey-row-open::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .journey-row-open:focus-visible{outline:0}
@@ -819,16 +819,16 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .route-legend span,.route-legend-map,.station-svc-foot,.station-picto-grid .facility span,.journey-count span,
 .service-chip,.depart-label,.destination-label,.rr-card-sub,.jt-service .rr-service-identity>span,
 .details-actions .station-info-button span,.eyebrow,.rr-station-fac-text,.stop-fold-btn,.stop-fold-btn span,.jt-calls-toggle,.jt-calls-toggle span,.jt-plat,.jt-plat .pl-short,.jt-plat .pl-long,
-.journey-via,.journey-summary-time small,.jt-meta>span:not(.time-value,.time-delayed,.time-cancelled){font-size:var(--fs-small)!important}
+.journey-via,.journey-summary-time small,.jt-meta>span:not(.time-value,.time-delayed,.time-cancelled),.journey-summary-sub{font-size:var(--fs-small)!important}
 .journey-via,.journey-summary-time small,.jt-meta>span:not(.time-value,.time-delayed,.time-cancelled){font-weight:var(--fw-regular)!important}
 .route-legend span,.route-legend-map,.station-svc-foot,.station-picto-grid .facility span,.journey-count span:not(.jr-time){font-weight:var(--fw-regular)!important}
 .status-tag,.status-tag.status-tag{font-size:var(--fs-small)!important;font-weight:var(--fw-regular)!important}
-.route-dep-dest,.route-stn,.journey-summary-sub,.board .journey-more,.keylabel,.stop-name,
+.route-dep-dest,.route-stn,.jt-leg-list .jt-station,.journey-row-summary .change,.journey-row-summary .duration,.board .journey-more,.keylabel,.stop-name,
 .station-action span,.le-side li,.system-stn-name,.board-tab,.infoval,.infoval .rr-service-identity>span,.station-svc-name,
 .jt-towards span,.rr-alert-text,.route-dep-plat,.route-dep-time .time-primary,.stop-time .time-primary{font-size:var(--fs-body)!important}
 .rr-alert-text,.route-dep-dest,.route-stn:not(.is-here .route-stn),.journey-row-meta .change,.journey-summary-sub{font-weight:var(--fw-regular)}
 .rr-card-title,.details-body .rr-formation h3,.details .details-body .stops-heading{font-size:var(--fs-body)!important;font-weight:var(--fw-bold)!important}
-.row-time .time-primary,.trainrow .dest,.board .trainrow .platform,.journey-pair strong,.jt-leg-list .jt-station,
+.row-time .time-primary,.trainrow .dest,.board .trainrow .platform,.journey-pair strong,.journey-clock .time-primary,
 .details-head .details-heading h2,.line-ends.le-lg .le-side li{font-size:var(--fs-primary)!important}
 .route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary,.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
 .journey-summary-time strong .time-primary{font-size:var(--fs-display)!important}
@@ -1336,11 +1336,12 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 }
 .jt-ferry>.jt-spine::before{height:100%}
 
-/* Journey cards keep the transfer control and duration together when the badges wrap. */
-.journey-clock,.journey-clock .time-primary{font-size:20px}
+/* Journey cards keep the transfer control and duration together when the badges wrap. Their type follows the search
+   summary card above them (user 2026-12-14): times primary like its station names; changes and duration
+   on the body tier so they hold their own beside the train badges. */
 .journey-clock .time-value>.day-offset{font-size:11px}
 .journey-row-meta{margin-top:9px;row-gap:6px}
 .journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:11px}
-.journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 auto;max-width:100%;font-size:15px}
+.journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 auto;max-width:100%}
 .journey-row-summary .journey-change-toggle{padding-inline-start:0}
 .journey-row-summary .duration{white-space:nowrap}
