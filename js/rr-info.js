@@ -4392,7 +4392,7 @@ const rrEnglishAttrs=new WeakMap();
 const rrTranslatedAttrs=new WeakMap();
 const rrUIRegions='.rr-phone-toggle,.side,.details,.map-tools,.map-legend,.zoom-control,.rr-site-settings,.mobile-site-footer,.desktop-site-footer';
 const rrFrenchExact=Object.freeze({
- 'Train ferry':'Train-ferry','Airport Express':'Express aéroport','Regional Express':'Express régional','Regional Sprinter':'Sprinter régional',   /* user 2026-11-22 */ 'Airport Express · 4-car single-deck EMU':'Express aéroport · rame automotrice de 4 voitures','Airport Express · two coupled 4-car EMUs':'Express aéroport · deux rames de 4 voitures couplées',
+ 'Train ferry':'Traversée en ferry','Airport Express':'Express aéroport','Regional Express':'Express régional','Regional Sprinter':'Sprinter régional',   /* user 2026-11-22 */ 'Airport Express · 4-car single-deck EMU':'Express aéroport · rame automotrice de 4 voitures','Airport Express · two coupled 4-car EMUs':'Express aéroport · deux rames de 4 voitures couplées',
  'Regional Sprinter · 3-car low-floor EMU':'Sprinter régional · automotrice à plancher bas, 3 voitures',
  'Regional Sprinter · two coupled 3-car EMUs':'Sprinter régional · deux automotrices de 3 voitures en unités multiples',
  'Regional Express · 4-car double-deck EMU':'Express régional · automotrice à deux niveaux, 4 voitures',
