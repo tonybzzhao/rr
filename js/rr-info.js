@@ -1679,22 +1679,41 @@ function rrCoachFormation(t){
     <div class="rr-car-line rr-direction-${dir}"><span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span>${head}${cars}${tail}<span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span></div>
    </div>
   </div>
+  <input type="range" class="rr-formation-bar" aria-label="Train formation" min="0" value="0" hidden>
   <div class="rr-selected-summary" aria-live="polite"></div>
  </section>`;
 }
-detail.addEventListener('click',event=>{
- const button=event.target.closest('.rr-car[data-rr-coach]');
- if(!button||!detail.contains(button))return;
- const wrap=button.closest('.rr-formation');
- const t=TRAINS.find(x=>x.id===wrap.dataset.rrTrain);
- const form=RR_FORMATIONS[wrap.dataset.rrForm];
- if(!form||!t)return;
- const selected=button.dataset.rrCoach,on=button.getAttribute('aria-pressed')!=='true';   // clicking the selected coach deselects it
- wrap.querySelectorAll('.rr-car').forEach(b=>b.setAttribute('aria-pressed',String(on&&b===button)));
- wrap.querySelector('.rr-selected-summary').innerHTML=on?rrCoachDetail(t,form,/^\d+$/.test(selected)?Number(selected):selected):'';
- // the coach's details come into view by themselves (user 2026-11-20: no scrolling by hand); only as far as needed
- if(on)wrap.querySelector('.rr-selected-summary').scrollIntoView({block:'nearest'});   // a jump, as asked
-});
+function rrWireFormation(wrap,t){
+ if(!wrap)return;
+ wrap.addEventListener('click',event=>rrSelectCoach(event,t));
+ const sc=wrap.querySelector('.rr-formation-scroll'),bar=wrap.querySelector('.rr-formation-bar');
+ // Keep wheel, touch, keyboard focus and the visible scrollbar on the same native scroller.
+ const sync=()=>{bar.value=Math.round(sc.scrollLeft)};
+ const measure=()=>{
+  const width=sc.clientWidth,total=sc.scrollWidth,range=total-width;
+  bar.hidden=!width||range<=0;
+  sc.classList.toggle('has-scrollbar',!bar.hidden);
+  if(bar.hidden)return;
+  bar.max=range;
+  bar.style.setProperty('--thumb-width',100*width/total+'%');
+  sync();
+ };
+ bar.addEventListener('input',()=>{sc.scrollLeft=bar.valueAsNumber});
+ sc.addEventListener('scroll',sync,{passive:true});
+ new ResizeObserver(measure).observe(sc);
+}
+function rrSelectCoach(event,t){
+ const wrap=event.currentTarget,button=event.target.closest('.rr-car[data-rr-coach]');
+ if(!button)return;
+ const previous=wrap.querySelector('.rr-car[aria-pressed="true"]');
+ const summary=wrap.querySelector('.rr-selected-summary');
+ if(previous)previous.setAttribute('aria-pressed','false');
+ if(previous===button){summary.replaceChildren();return}
+ button.setAttribute('aria-pressed','true');
+ const selected=button.dataset.rrCoach;
+ summary.innerHTML=rrCoachDetail(t,RR_FORMATIONS[wrap.dataset.rrForm],/^\d+$/.test(selected)?Number(selected):selected);
+ summary.scrollIntoView({block:'nearest'});
+}
 function rrEnsureCoachVisible(){
  detail.querySelectorAll('.rr-formation').forEach(w=>{
   const b=w.querySelector('.rr-car[aria-pressed="true"]'),sc=w.querySelector('.rr-formation-scroll');
@@ -1720,6 +1739,7 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${callTime(i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:rrFerryCall(t,i)}</div>`).join('');
  detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${t.type==='Regio'||t.type==='Local'?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${callTime(here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div></div></div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval" data-rr-live-status="${rrBoardStatus(t,isArrival)}">${statusTag(rrBoardStatus(t,isArrival))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${rrCoachFormation(t)}`;
  if(rrTrainReturn?.trainId===t.id){const ret=rrTrainReturn;$('backToJourney').addEventListener('click',()=>rrReturnToJourney(ret))}
+ rrWireFormation(detail.querySelector('.rr-formation'),t);
  rrFitFerrySpine();requestAnimationFrame(rrEnsureCoachVisible);
  detail.querySelector('.train-route-link')?.addEventListener('click',()=>fillRouteInfo(t.type,t.network,t.line,currentStation));
  detail.querySelector('.stop-fold-btn')?.addEventListener('click',e=>{const b=e.currentTarget,open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);b.firstElementChild.textContent=open?'Hide earlier stops':b.dataset.count+' earlier stops';open?rrFoldOpen.add(t.id):rrFoldOpen.delete(t.id);b.closest('.stop-list').classList.toggle('show-passed',open)});
@@ -4844,7 +4864,11 @@ const rrHyphenSoon = () => {
   rrFitStatus(detail);
  });
 };
-new MutationObserver(rrHyphenSoon).observe(document.body,{childList:true,subtree:true,characterData:true});
+new MutationObserver(records=>{
+ // Coach details contain no wrap targets or status tags. Leave the board and calls alone.
+ if(records.every(({target})=>(target.nodeType===1?target:target.parentElement)?.closest('.rr-selected-summary')))return;
+ rrHyphenSoon();
+}).observe(document.body,{childList:true,subtree:true,characterData:true});
 addEventListener('resize',rrHyphenSoon);
 document.fonts?.ready.then(rrHyphenSoon);
 function rrApplyLocale(code){

@@ -929,13 +929,28 @@ body{font-size:14px}
 .rr-formation h3{font-size:14px;font-weight:700;line-height:1.35;margin:0 0 12px;color:var(--rr-strong)}
 .rr-formation-scroll{
  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
- min-width:0;padding:0 1px 9px;scrollbar-width:thin;scrollbar-color:var(--stroke-strong) var(--hover)
+ min-width:0;padding:0 1px;scrollbar-width:thin;scrollbar-color:var(--stroke-strong) var(--hover)
 }
 .rr-formation-content{width:max-content;min-width:100%}
-/* Keep label-to-line spacing fixed. Raise the entire guide by 3.5px from v31,
-   bringing the measured line-to-painted-roof clearance to 4.5px. The selector
-   border sits halfway through this clearance with two equal 2.25px gaps. */
-.rr-section-guide{display:flex;align-items:end;gap:0;padding:0;margin-bottom:.5px}
+/* Keep a visible position and drag control even on systems with overlay scrollbars. */
+.rr-formation-scroll.has-scrollbar{scrollbar-width:none}
+.rr-formation-scroll.has-scrollbar::-webkit-scrollbar{display:none}
+.rr-formation-bar:not([hidden]){
+ display:block;appearance:none;-webkit-appearance:none;width:100%;height:24px;margin:-4px 0 0;
+ padding:0;border:0;background:transparent;cursor:ew-resize;--bar-thumb:var(--stroke-strong);
+ --bar-track:color-mix(in srgb,var(--ui) 12%,transparent)
+}
+.rr-formation-bar:is(:hover,:focus-visible,:active){--bar-thumb:var(--ink-soft)}
+.rr-formation-bar::-webkit-slider-runnable-track{height:5px;border-radius:4px;background:var(--bar-track)}
+.rr-formation-bar::-moz-range-track{height:5px;border-radius:4px;background:var(--bar-track)}
+.rr-formation-bar::-webkit-slider-thumb{
+ appearance:none;-webkit-appearance:none;width:var(--thumb-width);height:5px;border-radius:4px;background:var(--bar-thumb)
+}
+.rr-formation-bar::-moz-range-thumb{
+ width:var(--thumb-width);height:5px;border:0;border-radius:4px;background:var(--bar-thumb)
+}
+.rr-formation-bar:not([hidden])+.rr-selected-summary:not(:empty){padding-top:0}
+.rr-section-guide{display:flex;align-items:end;gap:0;padding:0;margin-bottom:5px}
 .rr-section-leading{flex:0 0 calc(var(--rr-arrow-width) + var(--rr-arrow-gap) - var(--rr-section-offset))}
 .rr-sections{display:flex;width:max-content;gap:0}
 /* Equal-length fixed platform sections with a train-specific stopping offset.
@@ -946,7 +961,7 @@ body{font-size:14px}
 .rr-section-cell::after{content:"";position:absolute;left:0;right:0;bottom:0;
  border-bottom:2px solid currentColor;pointer-events:none}
 .rr-section-cell:not(:last-child)::after{right:2px}
-.rr-car-line{display:flex;align-items:flex-start;gap:0;width:max-content;min-width:100%;padding-bottom:8px;border-bottom:1px solid var(--rr-border)}
+.rr-car-line{display:flex;align-items:flex-start;gap:0;width:max-content;min-width:100%;padding-bottom:0;border-bottom:1px solid var(--rr-border)}
 /* Coach and direction-arrow artboards are contiguous: no inter-artboard margins. */
 .rr-car+.rr-car{margin-left:0}
 .rr-car-line>.rr-arrow-unit:first-child{margin-right:var(--rr-arrow-gap)}
@@ -956,13 +971,15 @@ body{font-size:14px}
  border:0;background:transparent;color:var(--rr-ink);padding:0;cursor:pointer;display:block;isolation:isolate
 }
 .rr-end-left,.rr-end-right{--rr-car-width:var(--rr-end-width)}
-.rr-car:hover{background:var(--hover)}
 /* The original soft-grey edge and subtle fill stay unchanged.
    Each selection rectangle wraps the actual coach paint bounds with an even
    2.25px outside clearance. The top edge sits between roof and section bar. */
 .rr-car[aria-pressed="true"]{background:transparent;box-shadow:none;z-index:3}
-.rr-car[aria-pressed="true"]:hover{background:transparent}
-.rr-car:hover:not([aria-pressed="true"]){background:var(--hover)}
+@media (any-hover:hover){
+ .rr-car[aria-pressed="false"]:hover .rr-car-selection-outline{
+  opacity:1;fill:color-mix(in srgb,var(--ui) 15%,transparent);stroke:none
+ }
+}
 .rr-car-selection-outline{
  position:absolute;width:var(--rr-outline-size);height:var(--rr-outline-size);
  top:calc((var(--rr-car-height) - var(--rr-outline-size))/2);
