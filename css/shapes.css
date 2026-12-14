@@ -1343,5 +1343,5 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .journey-row-meta{margin-top:9px;row-gap:6px}
 .journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:11px}
 .journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 auto;max-width:100%}
-.journey-row-summary .journey-change-toggle{padding-inline-start:0}
+.journey-row-summary .journey-change-toggle{padding-inline-start:0;min-height:var(--badge-s-h)}   /* as tall as the badges, so a wrapped line keeps the card's bottom spacing */
 .journey-row-summary .duration{white-space:nowrap}
