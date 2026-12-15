@@ -737,6 +737,8 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .jt-plat .time-delayed{column-gap:4px!important}
 /* calling-at lists with a changed time: the time column makes room for old and new side by side (all rows alike) */
 .stop-list.has-disruptions .stop{grid-template-columns:22px 104px minmax(0,1fr)!important}
+/* a changed time with a day marker (23:01 −1 → 23:39 −1) needs 108 px to stay on one line: that list widens its time column */
+.stop-list.has-disruptions:has(.stop-time .time-delayed .day-offset) .stop{grid-template-columns:22px 112px minmax(0,1fr)!important}
 
 /* Local networks in their line colours (Local filter zoomed in; a Local network's page). */
 .local-colour{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
@@ -862,6 +864,12 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    2026-11-20 "is this base color legacy? shape not legible". White with an outline reads on white rows, grey cards and the
    selected row alike.) */
 .route-dep .time-delayed .retime-box{display:inline-flex!important;padding:2px 4px!important;font-size:inherit!important;margin-left:-4px}
+/* The new time / platform sits optically in the middle of its box (user 2026-12-14): the line box is trimmed to the
+   figures (cap height to baseline) and the trimmed space is given back equally above and below, so the box keeps its
+   size and the figures no longer ride high by the font's ascender-descender difference (0.9 px at 21 px). */
+@supports (text-box:trim-both cap alphabetic){
+.retime-box .time-primary,.retime-box .retime-text{text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
+}
 .route-dep .time-delayed{flex-direction:row!important}
 /* The crossed-out old time / platform is one type tier below the new value beside it (user 2026-11-20); the type tiers
    for times had also caught the old time inside the strike-through, drawing it as large as the new one. */
