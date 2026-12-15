@@ -1371,7 +1371,10 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    on the body tier so they hold their own beside the train badges. */
 .journey-clock .time-value>.day-offset{font-size:11px}
 .journey-row-meta{margin-top:9px;row-gap:6px}
-.journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:11px}
+/* Result card rhythm: each time sits close to its station (about 9 px, one unit); names, badges and the
+   changes line are evenly spaced sections (about 12-14 px ink to ink), inside the 15 px top / 14 px bottom margins. */
+.journey-row .journey-stations{margin-top:0}
+.journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:10px}
 /* The changes + duration line is always its own last line (badges never share it), so every result card
    ends on text whose baseline sits --rr-card-pad from the edge, like the cap-top of the times at the top. */
 .journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 100%;max-width:100%}
