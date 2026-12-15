@@ -834,6 +834,25 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .details-head .details-heading h2,.line-ends.le-lg .le-side li{font-size:var(--fs-primary)!important}
 .route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary,.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
 .journey-summary-time strong .time-primary{font-size:var(--fs-display)!important}
+.journey-hero .station,.journey-summary-time .station{font-size:var(--fs-primary)!important}
+/* Journey results rows: times, station names and duration in medium; train badges stay bold. */
+.journey-clock,.journey-clock .time-primary,.journey-clock .retime-box,.journey-clock .retime-box .time-primary,.journey-row-meta .duration{font-weight:var(--fw-regular)!important}
+/* Train details: tighter header and fact rows. */
+.train-hero .destination-label{margin-top:var(--rr-card-pad)}
+.info-grid .fact-row{padding:8px 0}
+/* Train and journey top cards: optically even top and bottom. Times are trimmed to their cap height and
+   the last line to its baseline, and the badge sits on the padding edge, so the card padding
+   (--rr-card-pad) is the visible space on both sides. */
+.train-hero .service-title{padding-top:0}
+@supports (text-box:trim-both cap alphabetic){
+ .train-hero .depart-time{font-size:var(--fs-hero)}
+ .train-hero .depart-time:not(:has(.time-delayed,.time-cancelled)){text-box:trim-start cap alphabetic}
+ .train-hero .service-dest{font-size:var(--fs-hero);text-box:trim-end cap alphabetic}
+ .journey-summary-time strong{display:block;font-size:var(--fs-display)}
+ .journey-summary-time strong:not(:has(.time-delayed,.time-cancelled)){text-box:trim-start cap alphabetic}
+ .journey-summary-time .arrow{font-size:var(--fs-display);margin-top:calc((1cap - 22px) / 2)}
+ .journey-summary-sub{text-box:trim-end cap alphabetic}
+}
 @media(max-width:750px){:root{--fs-hero:19px;--fs-display:24px}}
 
 /* Route details, RX and RS (user's choice): one line; RX stops stand out (big ring, bold name), RS-only stops are a
@@ -1241,7 +1260,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-checkin-icon,.rr-ferry-icon{width:18px;height:18px;flex:none;color:var(--ink-soft)}
 /* journey results for a whole-city From / To (user 2026-11-22, option B): each station name under its time, both ends, no label; the
    name a step stronger than the meta text */
-.journey-stations{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px;font-size:var(--fs-body);font-weight:var(--fw-bold);line-height:1.3;color:var(--ink-soft);overflow-wrap:anywhere}
+.journey-stations{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px;font-size:var(--fs-body);font-weight:var(--fw-regular);line-height:1.3;color:var(--ink-soft);overflow-wrap:break-word}
 .journey-to-station{text-align:right}
 /* each change on its own line (user 2026-11-22 "if two changes, break to two lines instead of · between changes") */
 

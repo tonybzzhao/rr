@@ -4297,7 +4297,7 @@ function renderJourneyResults(){
  }
  if(!from||!to){$('journeyCount').textContent='';board.innerHTML='<div class="empty">Choose a From and a To station.</div>';return}
  const list=rrJourneyWindow(journeyResults).slice(0,JOURNEY_MAX_RESULTS);
- {const w=query.when,off=rrJourneyDayOffset(rrJourneyDate(w.date));$('journeyCount').innerHTML=`<span>${list.length} ${list.length===1?'journey':'journeys'}</span><span class="jr-sep">·</span><span>${w.mode==='arrive'?'Arrive by':'Depart after'}</span> <span class="jr-time">${rrMinutesToInput(w.time)}</span><span class="jr-sep">·</span><span>${off===0?'Today':off===1?'Tomorrow':rrFmtDate(rrJourneyDate(w.date),false)}</span>`}
+ {const w=query.when,off=rrJourneyDayOffset(rrJourneyDate(w.date));$('journeyCount').innerHTML=`<span>${list.length} ${list.length===1?'journey':'journeys'}</span><span class="jr-sep">·</span><span class="jr-when"><span>${w.mode==='arrive'?'Arrive by':'Depart after'}</span> <span class="jr-time">${rrMinutesToInput(w.time)}</span></span><span class="jr-sep">·</span><span>${off===0?'Today':off===1?'Tomorrow':rrFmtDate(rrJourneyDate(w.date),false)}</span>`}
  if(from===to){board.innerHTML='<div class="empty">Choose two different stations.</div>';return}
  if(!list.length){
   board.innerHTML='<div class="empty journey-no-results"><div>No journeys match your search.</div></div>';
@@ -4963,10 +4963,64 @@ function rrRefreshBrand(code){
   }
  }
 }
-const RR_WRAP_SEL='.station-picto-grid .facility>span:not(.fac-icon),.route-stn,.le-side li,.service-dest,.station-name-band,.trainrow .dest,.stop-name,.journey-summary-time .station,.info-grid dd,.fac-note,.fac-detail strong,.rr-card-title,.rr-card-sub,.details-heading h2,.station-svc-name,.route-dep-dest,.jt-station,.jt-towards';
-const RR_PHONE_PLACE_SEL='.route-stn,.le-side li,.service-dest:not(.ring-dest),.station-name-band,.trainrow .dest,.stop-name:not(.stop-cont-text),.journey-summary-time .station,.route-dep-dest,.jt-station,.jt-towards';
+const RR_WRAP_SEL='.journey-from-station,.journey-to-station,.station-picto-grid .facility>span:not(.fac-icon),.route-stn,.le-side li,.service-dest,.station-name-band,.trainrow .dest,.stop-name,.journey-summary-time .station,.info-grid dd,.fac-note,.fac-detail strong,.rr-card-title,.rr-card-sub,.details-heading h2,.station-svc-name,.route-dep-dest,.jt-station,.jt-towards';
+const RR_PHONE_PLACE_SEL='.journey-from-station,.journey-to-station,.route-stn,.le-side li,.service-dest:not(.ring-dest),.station-name-band,.trainrow .dest,.stop-name:not(.stop-cont-text),.journey-summary-time .station,.route-dep-dest,.jt-station,.jt-towards';
 const rrPhoneNames = matchMedia('(max-width:750px)');
 const rrPhoneNameText = new WeakMap();
+
+// Where a place name may take a soft hyphen, and at what cost (lower is better).
+// Radeland names are compounds of standard place-name parts, so the first choice is a part boundary
+// (Niedersachsen-bach, Château-fontaine, Hawthorn-bourne); Cathian Pinyin names break between syllables
+// (Tongyuan-shiang). Otherwise a syllable break by the name's own language rules: German keeps ch, ck, sch,
+// ph, th, qu and vowel pairs together; French also keeps gn and consonant + l/r together and never splits a
+// vowel group. At least two letters before a break and three after it.
+const RR_CATH_SYL = new Set('a e o ai an ao ba bi bo bu da de di du ei en er fa fo fu ga ge gu ha he hu ja je ji ju jü ka ke ku la le li lo lu lü ma me mi mo mu na ne ni nu nü ou pa pi po pu ra re ri ru sa se si su ta te ti tu wa wo wu ya ye yi yo yu za ze zi zu ang bai ban bao bei ben bie bin cha che chi chu chü dai dan dao dei den die diu dou dui dun duo eng fan fei fen fou gai gan gao gei gen gou gua gui gun guo hai han hao hei hen hou hua hui hun huo jai jan jao jei jen jia jie jih jin jiu jou jua jui jun juo jüe jün kai kan kao ken kou kua kui kun kuo lai lan lao lei lia lie lin liu lou lun luo lüe mai man mao mei men mie min miu mou nai nan nao nei nen nie nin niu nou nuo nüe pai pan pao pei pen pie pin pou ran rao ren rou rua rui run ruo sai san sao sen sha she shi shu shü sou sui sun suo tai tan tao tie tou tsa tse tsi tsu tui tun tuo wai wan wei wen yan yao yin you yue yun zai zan zao zei zen zou zui zun zuo bang beng bian biao bing chai chan chao chen chia chie chih chin chiu chou chua chui chun chuo chüe chün dang deng dian diao ding dong duan fang feng gang geng gong guai guan hang heng hong huai huan jang jeng jian jiao jing jong juai juan jüan kang keng kong kuai kuan lang leng lian liao ling long luan mang meng mian miao ming nang neng nian niao ning nong nuan pang peng pian piao ping rang reng rong ruan sang seng shai shan shao shei shen shia shie shih shin shiu shou shua shui shun shuo shüe shün song suan tang teng tian tiao ting tong tsai tsan tsao tsen tsou tsui tsun tsuo tuan wang weng yang ying yong yuan zang zeng zong zuan chang cheng chian chiao ching chong chuai chuan chüan guang huang jiang jiong juang kuang liang niang shang sheng shian shiao shing shuai shuan shüan tsang tseng tsong tsuan chiang chiong chuang shiang shiong shuang'.split(' '));
+const RR_PLACE_PARTS = ('bach burg berg dorf hausen heim feld felde stedt stadt kirchen kirch brück brücke büttel wede siel werder wald '+
+ 'hagen horst rode ingen born brunn hof holz weiler wiese moor see '+
+ 'fontaine court ville mont champ château pont bois val chêne fort roche rivière sainte saint '+
+ 'thorpe bourne borne field stoke haven forth worth well marsh minster borough hampton thwaite bridge ridge brook stead hurst combe '+
+ 'croft bury mere gate holme holm wick cote ford beck wood shaw water hill heath mouth wall hatch vale side wold mill stone '+
+ 'holt leigh stock porth dale chester cester caster ley ton ham').split(' ');
+const RR_PLACE_PREFIX = 'nieder ober unter mittel hohen neu alt groß klein friedrichs marien sachsen hawthorn'.split(' ');
+function rrNameLang(w) {
+ if (/[éèêàâçôîûëïœ]/.test(w) || /(fontaine|court|ville|mont|champ|château|bois|eau|ière)/.test(w)) return 'fr';
+ if (/[äöüß]/.test(w) || /(bach|burg|berg|dorf|hausen|heim|feld|stedt|stadt|kirchen|brück|büttel|wede|siel|werder|wald|nieder|ober|hohen|friedrich|sachsen)/.test(w)) return 'de';
+ return 'en';
+}
+function rrCathSyllables(w) {
+ // the fewest-syllable split of a whole word into Cathian Pinyin syllables, or null
+ const best = [[]];
+ for (let k = 1; k <= w.length; k++) {
+  for (let n = Math.max(0, k - 6); n < k; n++) {
+   if (best[n] && RR_CATH_SYL.has(w.slice(n, k)) && (!best[k] || best[n].length + 1 < best[k].length)) best[k] = [...best[n], k];
+  }
+ }
+ return best[w.length] && best[w.length].length > 1 ? best[w.length] : null;
+}
+function rrHyphenPoints(letters) {
+ const w = letters.join('').toLowerCase(), n = letters.length, cost = new Array(n + 1).fill(1000);
+ const base = letters.map(x => x.normalize('NFD').charAt(0).toLowerCase());
+ const pin = rrCathSyllables(w.normalize('NFC'));
+ if (pin) { for (const k of pin) if (k >= 2 && k <= n - 2) cost[k] = 0; return cost; }
+ const lang = rrNameLang(w);
+ const vowel = c => 'aeiouyäöü'.includes(c);
+ const keepDe = /^(ch|ck|ph|th|qu|ie|ei|eu|au|ai|ee|oo|aa)$/;
+ const keepFr = /^(ch|ph|th|gn|qu|bl|br|cl|cr|dr|fl|fr|gl|gr|pl|pr|tr|vr|au|ai|ou|oi|eu|ei|ui|ie|ée|ue|oe)$/;
+ for (let i = 2; i <= n - 3; i++) {
+  const a = base[i - 1], b = base[i], c = base[i + 1] || '', z = base[i - 2];
+  const pair = a + b, rest = w.slice(i), head = w.slice(0, i);
+  if (RR_PLACE_PARTS.some(p => rest.startsWith(p) && rest.length >= p.length) || RR_PLACE_PREFIX.some(p => head.endsWith(p) && head.length === p.length)) {
+   cost[i] = rest.length <= 3 || RR_PLACE_PARTS.some(p => p.length <= 3 && rest === p) ? 10 : 0;
+   continue;
+  }
+  if ((lang === 'fr' ? keepFr : keepDe).test(pair) || /^[bcdfgkpt][lr]$/.test(pair) || (z + a === 'sc' && b === 'h') || (a === 's' && b === 'c' && c === 'h' && lang !== 'fr')) continue;
+  if (lang === 'fr' && vowel(a) && vowel(b)) continue;
+  const cluster = (w.slice(i).match(/^(sch|ch|ck|ph|th)/) || [''])[0];
+  if (vowel(a) && !vowel(b) && (vowel(c) || (cluster && vowel(base[i + cluster.length] || '')) || /^[bcdfgkptv][lr]/.test(w.slice(i)) || (lang === 'fr' && keepFr.test(b + c)))) cost[i] = 40;
+  else if (!vowel(a) && !vowel(b) && (vowel(c) || cluster || /^[bcdfgkptv][lr]$/.test(b + c) || (lang === 'fr' && keepFr.test(b + c)))) cost[i] = 40;
+ }
+ return cost;
+}
 
 function rrWrapPhoneName(el, mobile) {
  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -4990,11 +5044,13 @@ function rrWrapPhoneName(el, mobile) {
     const letters = name.match(/\P{M}\p{M}*/gu);
     let split = 0;
     let score = Infinity;
+    const points = rrHyphenPoints(letters);
     for (let i = 2; i <= letters.length - 2; i++) {
      const before = rrTextWidth(letters.slice(0, i).join('') + '-', style);
      const after = rrTextWidth(letters.slice(i).join(''), style);
      const overflow = Math.max(0, before - width) + Math.max(0, after - width);
-     const rank = overflow * 10 + Math.abs(before - after);
+     if (points[i] >= 1000 && points.some(x => x < 1000)) continue;
+     const rank = overflow * 10 + Math.abs(before - after) + points[i];
      if (rank < score) {
       split = i;
       score = rank;
@@ -5016,12 +5072,12 @@ function rrWrapPhoneName(el, mobile) {
 function rrHyphenateLongWords(root = document) {
  for (const el of root.querySelectorAll(RR_WRAP_SEL)) {
   if (el.matches(RR_PHONE_PLACE_SEL)) {
+   // Place names: a single word wider than its box gets one soft hyphen at every width. The browser's
+   // hyphens:auto has no dictionary for Radeland names and would break such a word with no hyphen.
    el.classList.toggle('rr-phone-place', rrPhoneNames.matches);
-   rrWrapPhoneName(el, rrPhoneNames.matches);
-   if (rrPhoneNames.matches) {
-    el.classList.remove('rr-hyphen');
-    continue;
-   }
+   rrWrapPhoneName(el, true);
+   el.classList.remove('rr-hyphen');
+   continue;
   }
   el.classList.remove('rr-hyphen');
   if (!el.clientWidth) continue;
