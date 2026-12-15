@@ -737,6 +737,8 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .jt-plat .time-delayed{column-gap:4px!important}
 /* calling-at lists with a changed time: the time column makes room for old and new side by side (all rows alike) */
 .stop-list.has-disruptions .stop{grid-template-columns:22px 104px minmax(0,1fr)!important}
+/* a changed time with a day marker (23:01 −1 → 23:39 −1) needs 108 px to stay on one line: that list widens its time column */
+.stop-list.has-disruptions:has(.stop-time .time-delayed .day-offset) .stop{grid-template-columns:22px 112px minmax(0,1fr)!important}
 
 /* Local networks in their line colours (Local filter zoomed in; a Local network's page). */
 .local-colour{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
