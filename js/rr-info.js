@@ -135,7 +135,7 @@ function rrPlatformChangedFrom(t,station){return t.platformChanged?.[station]||'
 function rrBoardPlatform(t,station){
  const p=t.platforms?.[station]||t.plat||'–',old=rrPlatformChangedFrom(t,station);
  // A platform change looks exactly like a delayed time: old value struck through, new value in the retime box.
- return old?`<span class="time-delayed rr-plat-delayed" title="Platform changed from ${old}" aria-label="Platform ${p}, changed from ${old}"><span class="scheduled-time" aria-hidden="true">${old}</span> <span class="retime-box" aria-hidden="true">${p}</span></span>`:p;
+ return old?`<span class="time-delayed rr-plat-delayed" title="Platform changed from ${old}" aria-label="Platform ${p}, changed from ${old}"><span class="scheduled-time" aria-hidden="true">${old}</span> <span class="retime-box" aria-hidden="true"><span class="retime-text">${p}</span></span></span>`:p;
 }
 rrApplyDailyOperations();
 
@@ -4396,7 +4396,7 @@ function chooseJourney(j){rrLocalSystem=null;rrFocusSystem=null;
 function rrPlatformAt(t,station){return t.platforms?.[station]||t.plat||''}
 function rrPlatformMarkup(p,old=''){if(!p)return '<span class="jt-plat"></span>';
  // a changed platform reads like a changed time: the old value struck through, then the new one
- const v=old?`<span class="time-delayed rr-plat-delayed" aria-hidden="true"><span class="scheduled-time">${old}</span> <span class="retime-box">${p}</span></span>`:p;
+ const v=old?`<span class="time-delayed rr-plat-delayed" aria-hidden="true"><span class="scheduled-time">${old}</span> <span class="retime-box"><span class="retime-text">${p}</span></span></span>`:p;
  return `<span class="jt-plat" aria-label="Platform ${p}${old?`, changed from ${old}`:''}"${old?` title="Platform changed from ${old}"`:''}><span class="pl-long" aria-hidden="true">Platform ${v}</span><span class="pl-short" aria-hidden="true">Pl ${v}</span></span>`}
 function rrJourneyNode(leg,t,index,name,kind,spineIn,spineOut,legIndex,lastIdx,ckDay){
  // kind: board | alight. spineIn/spineOut: none | solid | dot
