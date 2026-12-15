@@ -145,7 +145,15 @@ body,.app{background:var(--rr-canvas)}
 /* Times and station names one tier up (--fs-primary). The time column fits the card's widest time - plain,
    retimed (boxed) or with a day mark beside it (owner 2026-12-15: left-aligned, the column widens in such a card). */
 .jt-node .jt-time{font-size:var(--fs-primary)}
-.jt-node .jt-station{font-size:var(--fs-primary)!important}
+.jt-leg-list .jt-node .jt-station{font-size:var(--fs-primary)!important;line-height:1.15}
+/* A long station name wraps below its first line; the time, the dot and the platform stay on that first line
+   (baseline-aligned; the dot sits at the first line's centre: 6 px padding + half a 1.15 line). Single-line rows
+   look as before. */
+.jt-node{align-items:baseline;--jt-first-mid:calc(6px + var(--fs-primary) * .575)}
+.jt-node>.jt-spine{align-self:stretch}
+.jt-node>.jt-spine .jt-dot{top:var(--jt-first-mid)}
+.jt-node>.jt-spine::before{height:var(--jt-first-mid)}
+.jt-node>.jt-spine::after{top:var(--jt-first-mid)}
 .jt-timeline{--jt-time-col:44px}
 .jt-timeline:has(.jt-time .retime-box){--jt-time-col:52px}
 .jt-timeline:has(.jt-time .day-offset){--jt-time-col:58px}
