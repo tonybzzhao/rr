@@ -402,7 +402,6 @@ function rrDrawRivers(){
  }
  for(const r of reaches){delete r.walk;delete r.next;delete r.assigned}
  rrRiverPaths=[...byWidth].map(([km,parts])=>({km,parts,path:se('path',{class:'river','data-km':km}),width:1.6}));
- for(const r of rrRiverPaths)r.path.style.stroke='var(--rr-river,var(--map))';
  $('riverShape').replaceChildren(...rrRiverPaths.map(r=>r.path));
  rrLakes=[...(GRAPH.water||[]),...(GRAPH.lakes||[])].map(points=>{
   const b=rrBounds(points),size=Math.max(b.x1-b.x0,b.y1-b.y0)/RR_UNITS_PER_KM;
@@ -415,12 +414,6 @@ function rrWaterView(sc,fresh){
  const refresh=fresh||rrWaterLevel!==level;
  rrWaterLevel=level;
  if(refresh){
-  if(level!==Number(map.dataset.waterDetail)){
-   map.dataset.waterDetail=String(level);
-   // A little more contrast for hairline rivers at country scale.
-   $('riverShape').style.setProperty('--rr-river',level<3?
-    'color-mix(in srgb,var(--map),#609dbd '+(30-level*10)+'%)':'var(--map)');
-  }
   const rings=rrLakes.filter(b=>b.level<=level&&rrInWindow(b)).map(b=>b.points);
   $('waterShape').setAttribute('d',rrRingsD(rings));
  }
