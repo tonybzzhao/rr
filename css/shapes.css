@@ -140,8 +140,12 @@ body,.app{background:var(--rr-canvas)}
 .rr-car-line{border:0!important}
 .jt-timeline{background:var(--surface);border-radius:var(--rr-radius-card);padding:var(--rr-card-pad)!important;margin:0!important;box-shadow:var(--rr-card-shadow)}
 /* Journey timeline: the first row is as tall as its dot column (30 px), with the time centred in it, which adds
-   about 9 px above the first time's cap. Take that off the top so the first time's cap sits --rr-card-pad from the edge. */
-.jt-timeline{padding-top:calc(var(--rr-card-pad) - 9px)!important}
+   about 9 px above the first time's cap. Take most of it off so the first time's cap sits 20 px from the edge, like the summary card's times (owner 2026-12-15: 16 px too tight). */
+.jt-timeline{padding-top:calc(var(--rr-card-pad) - 5px)!important}
+/* Bottom: the last row's name padding and dot column leave about 10 px under its baseline; take that off so the
+   last baseline sits 20 px from the edge, matching the 20 px above the first time's cap (one card, top = bottom;
+   owner 2026-12-15, checked by eye at 16/20/23/26.6 px: 20 balances). */
+.jt-timeline{padding-bottom:calc(var(--rr-card-pad) - 6px)!important}
 /* Times and station names one tier up (--fs-primary). The time column fits the card's widest time - plain,
    retimed (boxed) or with a day mark beside it (owner 2026-12-15: left-aligned, the column widens in such a card). */
 .jt-node .jt-time{font-size:var(--fs-primary)}
