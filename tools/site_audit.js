@@ -832,7 +832,7 @@
   for(const lang of ['en','fr'])if(!fragment.querySelector('[lang="'+lang+'"]')?.textContent.includes('JavaScript'))bad('missing no-script message',lang);
   if($('rrStartupReload')?.dataset.rrFr!=='Recharger')bad('French reload button missing','');
   out.counts['startup fallback translations checked']=3;
-  const left=new Map(),look=(t,lab)=>{if(t)mix(t,lab);if(!t||!/[A-Za-z]{3}/.test(t)||rrFrenchText(t)!==t)return;let r=' '+t+' ';for(const n of sorted)if(r.includes(n))r=r.split(n).join(' ');
+  const left=new Map(),look=(t,lab)=>{t=t&&t.replace(/\u00ad/g,'');if(t)mix(t,lab);if(!t||!/[A-Za-z]{3}/.test(t)||rrFrenchText(t)!==t)return;let r=' '+t+' ';for(const n of sorted)if(r.includes(n))r=r.split(n).join(' ');
    const w=(r.match(/\p{L}[\p{L}'’-]{2,}/gu)||[]).filter(x=>!SAME.has(x.toLowerCase()));if(w.length&&!left.has(t))left.set(t,lab)};
   const sweep=lab=>{rrLocalizeSubtree(document.body);const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
    while(n=tw.nextNode()){const el=n.parentElement;if(!el||el.closest('script,style,svg,noscript')||el.dataset?.rrFr)continue;look((rrEnglishText.get(n)??n.nodeValue).replace(/\s+/g,' ').trim(),lab)}

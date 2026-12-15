@@ -669,7 +669,10 @@ body,.app{background:var(--rr-canvas)}
 button.train-number.train-route-link,button.service.rr-train-link{border:0;font:inherit;font-weight:700;cursor:pointer}
 button.train-number.train-route-link:hover,button.service.rr-train-link:hover{text-decoration:underline}
 /* journey result card: its open button covers the card, the train badges (links to that train) sit above it */
-.journey-row{position:relative;padding-block:calc(var(--rr-gap) + 2px) var(--rr-gap)!important}   /* compact list cards (user 2026-12-14), a touch more air above the times */
+/* Bottom: the last line is text (changes + duration). A text line's visual bottom sits halfway into its
+   descenders (about 1.6 px at 14 px type), so its baseline sits 14 px from the edge, balancing the 15.4 px
+   from the edge to the tops of the times; the same with or without a descender ("5 changes" / "Direct"). */
+.journey-row{position:relative;padding-block:calc(var(--rr-gap) + 2px) calc(var(--rr-gap) - 2px)!important}   /* compact list cards (user 2026-12-14), a touch more air above the times */
 .journey-row-open{display:block;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
 .journey-row-open::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .journey-row-open:focus-visible{outline:0}
@@ -834,6 +837,25 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .details-head .details-heading h2,.line-ends.le-lg .le-side li{font-size:var(--fs-primary)!important}
 .route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary,.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
 .journey-summary-time strong .time-primary{font-size:var(--fs-display)!important}
+.journey-hero .station,.journey-summary-time .station{font-size:var(--fs-primary)!important}
+/* Journey results rows: times, station names and duration in medium; train badges stay bold. */
+.journey-clock,.journey-clock .time-primary,.journey-clock .retime-box,.journey-clock .retime-box .time-primary,.journey-row-meta .duration{font-weight:var(--fw-regular)!important}
+/* Train details: tighter header and fact rows. */
+.train-hero .destination-label{margin-top:var(--rr-card-pad)}
+.info-grid .fact-row{padding:8px 0}
+/* Train and journey top cards: optically even top and bottom. Times are trimmed to their cap height and
+   the last line to its baseline, and the badge sits on the padding edge, so the card padding
+   (--rr-card-pad) is the visible space on both sides. */
+.train-hero .service-title{padding-top:0}
+@supports (text-box:trim-both cap alphabetic){
+ .train-hero .depart-time{font-size:var(--fs-hero)}
+ .train-hero .depart-time:not(:has(.time-delayed,.time-cancelled)){text-box:trim-start cap alphabetic}
+ .train-hero .service-dest{font-size:var(--fs-hero);text-box:trim-end cap alphabetic}
+ .journey-summary-time strong{display:block;font-size:var(--fs-display)}
+ .journey-summary-time strong:not(:has(.time-delayed,.time-cancelled)){text-box:trim-start cap alphabetic}
+ .journey-summary-time .arrow{font-size:var(--fs-display);margin-top:calc((1cap - 22px) / 2)}
+ .journey-summary-sub{text-box:trim-end cap alphabetic}
+}
 @media(max-width:750px){:root{--fs-hero:19px;--fs-display:24px}}
 
 /* Route details, RX and RS (user's choice): one line; RX stops stand out (big ring, bold name), RS-only stops are a
@@ -1241,7 +1263,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-checkin-icon,.rr-ferry-icon{width:18px;height:18px;flex:none;color:var(--ink-soft)}
 /* journey results for a whole-city From / To (user 2026-11-22, option B): each station name under its time, both ends, no label; the
    name a step stronger than the meta text */
-.journey-stations{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px;font-size:var(--fs-body);font-weight:var(--fw-bold);line-height:1.3;color:var(--ink-soft);overflow-wrap:anywhere}
+.journey-stations{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px;font-size:var(--fs-body);font-weight:var(--fw-regular);line-height:1.3;color:var(--ink-soft);overflow-wrap:break-word}
 .journey-to-station{text-align:right}
 /* each change on its own line (user 2026-11-22 "if two changes, break to two lines instead of · between changes") */
 
@@ -1348,8 +1370,14 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    summary card above them (user 2026-12-14): times primary like its station names; changes and duration
    on the body tier so they hold their own beside the train badges. */
 .journey-clock .time-value>.day-offset{font-size:11px}
-.journey-row-meta{margin-top:9px;row-gap:6px}
-.journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:11px}
-.journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 auto;max-width:100%}
+.journey-row-meta{margin-top:8px;row-gap:6px}
+/* Result card rhythm: four groups - times + mini route; station names; badges; changes + duration - with the
+   same gap between each (about 12.5 px ink to ink, with or without station names), inside the 15 px top / 14 px
+   bottom margins. Wrapped station names at line-height 1.2. */
+.journey-row .journey-stations{margin-top:4px;line-height:1.2}
+.journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:8.5px}
+/* The changes + duration line is always its own last line (badges never share it), so every result card
+   ends on text whose baseline sits --rr-card-pad from the edge, like the cap-top of the times at the top. */
+.journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 100%;max-width:100%}
 .journey-row-summary .journey-change-toggle{padding-inline-start:0;min-height:var(--badge-s-h)}   /* as tall as the badges, so a wrapped line keeps the card's bottom spacing */
 .journey-row-summary .duration{white-space:nowrap}
