@@ -5009,8 +5009,9 @@ function rrHyphenPoints(letters) {
  for (let i = 2; i <= n - 3; i++) {
   const a = base[i - 1], b = base[i], c = base[i + 1] || '', z = base[i - 2];
   const pair = a + b, rest = w.slice(i), head = w.slice(0, i);
-  if (RR_PLACE_PARTS.some(p => rest.startsWith(p) && rest.length >= p.length) || RR_PLACE_PREFIX.some(p => head.endsWith(p) && head.length === p.length)) {
-   cost[i] = rest.length <= 3 || RR_PLACE_PARTS.some(p => p.length <= 3 && rest === p) ? 10 : 0;
+  // a short part (ton, ham, ley) counts only at the end of the word: Horton-cote, not Hor-toncote
+  if (RR_PLACE_PARTS.some(p => p.length > 3 ? rest.startsWith(p) : rest === p) || RR_PLACE_PREFIX.some(p => head === p)) {
+   cost[i] = rest.length <= 3 ? 10 : 0;
    continue;
   }
   if ((lang === 'fr' ? keepFr : keepDe).test(pair) || /^[bcdfgkpt][lr]$/.test(pair) || (z + a === 'sc' && b === 'h') || (a === 's' && b === 'c' && c === 'h' && lang !== 'fr')) continue;
