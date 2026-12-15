@@ -913,13 +913,13 @@
     if(!!got!==!!want)bad('journey: City check-in available shown while closed / missing while open',st0+' '+leg.train.route[leg.fromIdx][1]);
     if(got&&Math.abs(mid(n.querySelector('.jt-time'))-firstLineMid(n.querySelector('.jt-station')))>2)bad('City check-in stop: time and name out of line','journey '+st0)}}}
   /* journey details: the timeline card's top and bottom read even and match the summary card's top (owner 2026-12-15).
-     Measured ink to edge: edge to the first time's cap at the top, last station's baseline to the edge at the bottom. */
+     Measured ink to edge: edge to the first time's cap at the top; at the bottom, last station's baseline + half its descender to the edge. */
   {const cv=document.createElement('canvas').getContext('2d');
-   const ink=(el,ch)=>{const s=getComputedStyle(el);cv.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const m=cv.measureText(ch);const g=document.createRange();g.selectNodeContents(el);const L=[...g.getClientRects()].filter(x=>x.height>0);if(!L.length)return null;const off=l=>(l.height-(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent))/2+m.fontBoundingBoxAscent;return{cap:L[0].top+off(L[0])-m.actualBoundingBoxAscent,base:L.at(-1).top+off(L.at(-1))}};
+   const ink=(el,ch)=>{const s=getComputedStyle(el);cv.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const m=cv.measureText(ch);const g=document.createRange();g.selectNodeContents(el);const L=[...g.getClientRects()].filter(x=>x.height>0);if(!L.length)return null;const off=l=>(l.height-(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent))/2+m.fontBoundingBoxAscent;return{cap:L[0].top+off(L[0])-m.actualBoundingBoxAscent,base:L.at(-1).top+off(L.at(-1)),desc:cv.measureText('p').actualBoundingBoxDescent}};
    const cardGaps=lab=>{const tl=[...detail.querySelectorAll('.jt-timeline')].find(e=>e.offsetParent),hero=[...detail.querySelectorAll('.journey-hero')].find(e=>e.offsetParent);if(!tl||!hero)return;
     const n=[...tl.querySelectorAll('.jt-node')].filter(e=>e.offsetParent);if(n.length<2)return;const T=tl.getBoundingClientRect(),H=hero.getBoundingClientRect();
     const t0=ink(n[0].querySelector('.jt-time .time-primary')||n[0].querySelector('.jt-time'),'1'),b0=ink(n.at(-1).querySelector('.jt-station'),'H'),h0=ink(hero.querySelector('.journey-summary-time strong .time-primary')||hero.querySelector('.journey-summary-time strong'),'1');if(!t0||!b0||!h0)return;
-    const top=t0.cap-T.top,bottom=T.bottom-b0.base,heroTop=h0.cap-H.top;
+    const top=t0.cap-T.top,bottom=T.bottom-b0.base-b0.desc/2,heroTop=h0.cap-H.top;   /* bottom: baseline + half the descender */
     if(Math.abs(top-bottom)>2||Math.abs(top-heroTop)>2)bad('Journey details: timeline card top and bottom gaps uneven',lab+': top '+top.toFixed(1)+', bottom '+bottom.toFixed(1)+', summary top '+heroTop.toFixed(1))};
    const pairs=[...MAJOR_STATIONS].slice(0,6);let seen1=false,seenN=false;
    for(let a=0;a<pairs.length&&!(seen1&&seenN);a++)for(let b=0;b<pairs.length;b++){if(a===b)continue;const js=findJourneys(pairs[a],pairs[b]);for(const j of js.slice(0,2)){chooseJourney(j);if(j.legs.length===1)seen1=true;else seenN=true;cardGaps(pairs[a]+' to '+pairs[b]+' ('+j.legs.length+(j.legs.length===1?' leg)':' legs)'))}}
