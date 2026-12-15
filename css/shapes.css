@@ -669,7 +669,10 @@ body,.app{background:var(--rr-canvas)}
 button.train-number.train-route-link,button.service.rr-train-link{border:0;font:inherit;font-weight:700;cursor:pointer}
 button.train-number.train-route-link:hover,button.service.rr-train-link:hover{text-decoration:underline}
 /* journey result card: its open button covers the card, the train badges (links to that train) sit above it */
-.journey-row{position:relative;padding-block:calc(var(--rr-gap) + 2px) var(--rr-gap)!important}   /* compact list cards (user 2026-12-14), a touch more air above the times */
+/* Bottom: the last line is text (changes + duration). A text line's visual bottom sits halfway into its
+   descenders (about 1.6 px at 14 px type), so its baseline sits 14 px from the edge, balancing the 15.4 px
+   from the edge to the tops of the times; the same with or without a descender ("5 changes" / "Direct"). */
+.journey-row{position:relative;padding-block:calc(var(--rr-gap) + 2px) calc(var(--rr-gap) - 2px)!important}   /* compact list cards (user 2026-12-14), a touch more air above the times */
 .journey-row-open{display:block;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
 .journey-row-open::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .journey-row-open:focus-visible{outline:0}
