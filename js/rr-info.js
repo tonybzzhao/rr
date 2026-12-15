@@ -5193,6 +5193,8 @@ function rrSyncHash(){
  if(location.hash!==h)try{history.replaceState(null,'',h||location.pathname+location.search)}catch(_){}
 }
 const rrFormerLocalLines = {};
+// Local networks folded into another (owner 2026-12-14: "Wetherby is Prinsburg's satellite town"): old network, route and train links open the new line
+const rrMergedLocalNetworks = {Wetherby:{network:'Prinsburg',code:'SH',into:'PR',lines:{A1:'F1',A:'F1',B1:'G1',B:'G1'}}};
 const rrFormerLocalNetworkByCode = {};
 const rrLocalRouteSplits = {};
 function rrFormerLocalRoute(network,line,station){
@@ -5230,8 +5232,10 @@ function rrApplyHash(){
  formerStationNames.set('Windale (any station)','Vindelle (any station)');
  formerStationNames.set('Windale','Vindelle-Central');
  if(kind==='local'&&parameters[0]==='Windale')parameters[0]='Vindelle';
+ if(kind==='local'){const merged=rrMergedLocalNetworks[parameters[0]==='Wetherby Fell'?'Wetherby':parameters[0]];if(merged)parameters[0]=rrReviewNames.city(merged.network)}
  if(kind==='route'&&parameters[0]==='Local'&&parameters[1]==='Windale')parameters[1]='Vindelle';
  if(kind==='route'&&parameters[0]==='Local')parameters[1]=rrReviewNames.city(parameters[1]==='Wetherby Fell'?'Wetherby':parameters[1]);
+ if(kind==='route'&&parameters[0]==='Local'){const merged=rrMergedLocalNetworks[parameters[1]];if(merged){parameters[2]=merged.lines[parameters[2]]??parameters[2];parameters[1]=rrReviewNames.city(merged.network)}}
  for(const slot of stationSlots.get(kind)||[])parameters[slot]=formerStationNames.get(parameters[slot])??parameters[slot];
  const [a,b,c,d]=parameters;
  rrApplyingHash=true;
@@ -5278,6 +5282,12 @@ function rrApplyHash(){
     }
    }
    const previous=id?.match(/^([A-Z]\d+)·([A-Z]{2})-/);
+   const merged=previous&&Object.values(rrMergedLocalNetworks).find(m=>m.code===previous[2]);
+   if(merged){
+    const line=merged.lines[previous[1]]??previous[1],network=rrReviewNames.city(merged.network);
+    if(!rrOpenTrainAt(line+'·'+merged.into+id.slice(previous[1].length+3),b))fillRouteInfo('Local',network,line,b);
+    return;
+   }
    const network=previous&&rrFormerLocalNetworkByCode[previous[2]];
    const line=network&&rrFormerLocalLines[network]?.[previous[1]];
    if(line){
