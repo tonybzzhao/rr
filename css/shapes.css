@@ -1370,11 +1370,12 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    summary card above them (user 2026-12-14): times primary like its station names; changes and duration
    on the body tier so they hold their own beside the train badges. */
 .journey-clock .time-value>.day-offset{font-size:11px}
-.journey-row-meta{margin-top:9px;row-gap:6px}
-/* Result card rhythm: each time sits close to its station (about 11 px, one unit; wrapped names at line-height 1.2); names, badges and the
-   changes line are evenly spaced sections (about 12-14 px ink to ink), inside the 15 px top / 14 px bottom margins. */
-.journey-row .journey-stations{margin-top:2px;line-height:1.2}
-.journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:10px}
+.journey-row-meta{margin-top:8px;row-gap:6px}
+/* Result card rhythm: four groups - times + mini route; station names; badges; changes + duration - with the
+   same gap between each (about 12.5 px ink to ink, with or without station names), inside the 15 px top / 14 px
+   bottom margins. Wrapped station names at line-height 1.2. */
+.journey-row .journey-stations{margin-top:4px;line-height:1.2}
+.journey-row-open:has(.journey-stations)+.journey-row-meta{margin-top:9px}
 /* The changes + duration line is always its own last line (badges never share it), so every result card
    ends on text whose baseline sits --rr-card-pad from the edge, like the cap-top of the times at the top. */
 .journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 100%;max-width:100%}
