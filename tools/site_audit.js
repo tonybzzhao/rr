@@ -891,6 +891,8 @@
     every stop state (first, current mid-route, later), English and French: time, dot and name on one row, the route line beside the
     note unbroken and in the untravelled route colour; the facility tab gives the time limit */
  {let nh=0,nt=0;const mid=e=>{const r=e.getBoundingClientRect();return r.top+r.height/2};
+  // a long station name wraps below its first line; the time sits level with that first line (owner 2026-12-15)
+  const firstLineMid=e=>{const g=document.createRange();g.selectNodeContents(e);const l=[...g.getClientRects()].find(x=>x.height>0);return l?l.top+l.height/2:mid(e)};
   const openAt=(n,ord,d)=>{const h=STATION_HOURS[rrStationTier(n)]?.['RR Services'];if(!h)return false;const dd=(d.getDay()+Math.floor(ord/1440))%7,m=((ord%1440)+1440)%1440,t=dd===0?h.sun:dd===6?h.sat:h.wk;return !!t&&m>=t[0]&&m<t[1]};
   const lineOK=(st,id)=>{const tm=st.querySelector('.stop-time'),nm=st.querySelector('.stop-name');if(Math.abs(mid(tm)-mid(nm))>2)bad('City check-in stop: time and name out of line',id);
    const m=st.querySelector('.stop-marker:not(.stop-marker-cont)').getBoundingClientRect(),c=st.querySelector('.stop-marker-cont'),cb=getComputedStyle(c,'::before'),cr=c.getBoundingClientRect(),sr=st.getBoundingClientRect();
@@ -909,7 +911,7 @@
    for(const j of js.slice(0,40)){j.whenTomorrow=false;chooseJourney(j);const leg=j.legs[0],n=detail.querySelector('.jt-node.jt-board');const d=rrJourneyBoardDay(j,leg);
     const want=rrCheckInHere(leg.train,leg.fromIdx,leg.toIdx)&&openAt(st0,stopOrdinal(leg.train,leg.fromIdx)%1440,d),got=n?.classList.contains('has-checkin');
     if(!!got!==!!want)bad('journey: City check-in available shown while closed / missing while open',st0+' '+leg.train.route[leg.fromIdx][1]);
-    if(got&&Math.abs(mid(n.querySelector('.jt-time'))-mid(n.querySelector('.jt-station')))>2)bad('City check-in stop: time and name out of line','journey '+st0)}}}
+    if(got&&Math.abs(mid(n.querySelector('.jt-time'))-firstLineMid(n.querySelector('.jt-station')))>2)bad('City check-in stop: time and name out of line','journey '+st0)}}}
   if(rrFrenchText('City check-in available')!=='Enregistrement en ville disponible')bad('City check-in available not in French',rrFrenchText('City check-in available'));
   const cs=[...MAJOR_STATIONS].find(n=>rrCityCheckIn(n));if(cs){fillStationInfo(cs);detail.querySelector('.facility[data-fac="City check-in"]')?.click();
    if(!detail.querySelector('.fac-detail .fac-checkin-limit')?.dataset.rrFr)bad('City check-in tab without its time limit',cs)}

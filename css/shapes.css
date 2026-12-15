@@ -129,7 +129,7 @@ body,.app{background:var(--rr-canvas)}
 
 /* Details: a header card, then hero, facts, stops and formation cards. */
 .details-head{margin:var(--rr-gap) var(--rr-gutter)!important;padding:0 8px 0 var(--rr-card-pad)!important;border-radius:var(--rr-radius-card)!important;background:var(--surface)!important;box-shadow:var(--rr-card-shadow);width:auto!important}
-.train-hero,.journey-hero{border:0!important;border-radius:var(--rr-radius-card);background:var(--surface);padding:var(--rr-card-pad)!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow)}
+.train-hero,.journey-hero{border:0!important;border-radius:var(--rr-radius-card);background:var(--surface);padding:calc(var(--rr-card-pad) + 4px) var(--rr-card-pad) var(--rr-card-pad)!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow)}
 .info-grid{border:0!important;border-radius:var(--rr-radius-card);background:var(--surface);padding:6px var(--rr-card-pad)!important;margin:0 0 var(--rr-gap)!important;box-shadow:var(--rr-card-shadow)}
 .fact-row{border:0!important}
 /* “Calling at” is the title of the stops card, not a label floating above it. */
@@ -139,6 +139,27 @@ body,.app{background:var(--rr-canvas)}
 .rr-formation{border:0!important;border-radius:var(--rr-radius-card);background:var(--surface);padding:var(--rr-card-pad)!important;margin:0!important;box-shadow:var(--rr-card-shadow)}
 .rr-car-line{border:0!important}
 .jt-timeline{background:var(--surface);border-radius:var(--rr-radius-card);padding:var(--rr-card-pad)!important;margin:0!important;box-shadow:var(--rr-card-shadow)}
+/* Journey timeline: the first row is as tall as its dot column (30 px), with the time centred in it, which adds
+   about 9 px above the first time's cap. Take that off the top so the first time's cap sits --rr-card-pad from the edge. */
+.jt-timeline{padding-top:calc(var(--rr-card-pad) - 9px)!important}
+/* Times and station names one tier up (--fs-primary). The time column fits the card's widest time - plain,
+   retimed (boxed) or with a day mark beside it (owner 2026-12-15: left-aligned, the column widens in such a card). */
+.jt-node .jt-time{font-size:var(--fs-primary)}
+.jt-leg-list .jt-node .jt-station{font-size:var(--fs-primary)!important;line-height:1.15}
+/* A long station name wraps below its first line; the time, the dot and the platform stay on that first line
+   (baseline-aligned; the dot sits at the first line's centre: 6 px padding + half a 1.15 line). Single-line rows
+   look as before. */
+.jt-node{align-items:baseline;--jt-first-mid:calc(6px + var(--fs-primary) * .575)}
+.jt-node>.jt-spine{align-self:stretch}
+.jt-node>.jt-spine .jt-dot{top:var(--jt-first-mid)}
+.jt-node>.jt-spine::before{height:var(--jt-first-mid)}
+.jt-node>.jt-spine::after{top:var(--jt-first-mid)}
+.jt-timeline{--jt-time-col:44px}
+.jt-timeline:has(.jt-time .retime-box){--jt-time-col:52px}
+.jt-timeline:has(.jt-time .day-offset){--jt-time-col:58px}
+.jt-timeline:has(.jt-time .retime-box .day-offset){--jt-time-col:68px}
+/* Day marks (+1) are always 0.6 of the time they follow, never below 9 px. */
+.day-offset{font-size:max(.6em,9px)!important}
 .jt-card{border:0!important;border-radius:var(--rr-radius-control)!important;background:var(--rr-canvas)!important;box-shadow:none!important}
 .rr-alert-banner{border-left:0!important;border-radius:var(--rr-radius-card)!important;margin-left:0!important;margin-right:0!important;padding:12px var(--rr-card-pad)!important}
 
@@ -837,7 +858,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .details-head .details-heading h2,.line-ends.le-lg .le-side li{font-size:var(--fs-primary)!important}
 .route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary,.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
 .journey-summary-time strong .time-primary{font-size:var(--fs-display)!important}
-.journey-hero .station,.journey-summary-time .station{font-size:var(--fs-primary)!important}
+.journey-hero .station,.journey-summary-time .station{font-size:var(--fs-primary)!important;line-height:1.15}
 /* Journey results rows: times, station names and duration in medium; train badges stay bold. */
 .journey-clock,.journey-clock .time-primary,.journey-clock .retime-box,.journey-clock .retime-box .time-primary,.journey-row-meta .duration{font-weight:var(--fw-regular)!important}
 /* Train details: tighter header and fact rows. */

@@ -2180,7 +2180,7 @@ body{font-size:14px}
 /* Journey details: one continuous route spine across every leg and change. */
 .jt-timeline,.jt-leg-list,.jt-calls-list{list-style:none;margin:0;padding:0}
 .jt-timeline{margin-top:18px;--jt-dot-color:var(--text-faint)}
-.jt-row{display:grid;grid-template-columns:58px 24px minmax(0,1fr) auto;column-gap:10px;align-items:center;position:relative}
+.jt-row{display:grid;grid-template-columns:var(--jt-time-col,58px) 24px minmax(0,1fr) auto;column-gap:10px;align-items:center;position:relative}
 .jt-time{font-size:14px;font-weight:700;color:var(--ink-strong);line-height:1.2;font-variant-numeric:tabular-nums}
 .jt-time .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .jt-time .scheduled-time{font-size:11px;font-weight:500;color:var(--text-faint);text-decoration:line-through}
@@ -2228,7 +2228,7 @@ body{font-size:14px}
 :root:not([data-theme="dark"]) .jt-transfer-box{background:var(--rr-tray);border-left-color:var(--control-stroke)}
 .jt-transfer-box strong{color:var(--ink-strong);font-size:var(--fs-body);font-weight:var(--fw-bold)}
 .jt-transfer-time{font-weight:700;color:var(--ink-soft)}
-@media(max-width:750px){.jt-row{grid-template-columns:50px 20px minmax(0,1fr) auto;column-gap:8px}.jt-ride .jt-card{padding:11px 12px}}
+@media(max-width:750px){.jt-row{grid-template-columns:var(--jt-time-col,50px) 20px minmax(0,1fr) auto;column-gap:8px}.jt-ride .jt-card{padding:11px 12px}}
 
 /* Day divider in boards and journey lists. */
 .rr-day-divider{padding:9px 16px 7px;font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted-slate);background:var(--hover);border-bottom:1px solid var(--stroke-soft)}
