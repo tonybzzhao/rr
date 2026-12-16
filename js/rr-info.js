@@ -829,7 +829,7 @@ function drawBoard(){
   row.type='button';
   row.className='trainrow'+(selectedTrain?.id===t.id?' selected':'');
   row.style.setProperty('--service-color',rrTrainCss(t));
-  row.innerHTML=`<span class="row-time">${stopTimeMarkup(t,t.hereIndex,undefined,isArrival)}</span>${rrBadge(t)}<span><span class="dest"><span>${rrDestText(t,isArrival)}</span></span>${(()=>{const v=viaOf.get(t.id),full=t.ring||ways.get(rrDestText(t,isArrival)).size>1,sh=t.ring?[]:full?v:v.filter(rrIsAirport);return sh.length||t.fast||t.ring?`<span class="row-via">${rrFastTag(t)}${rrRingTag(t)}${sh.length?`<span>via ${sh.map(rrStnText).join(' · ')}</span>`:''}</span>`:''})()}<span class="rowstatus">${statusTag(rrBoardStatus(t,isArrival))}${rrCrowdMarkup(t,t.hereIndex)}</span></span><span class="platform">${rrBoardPlatform(t,currentStation)}</span>`;
+  row.innerHTML=`<span class="row-time">${stopTimeMarkup(t,t.hereIndex,null,isArrival)}</span>${rrBadge(t)}<span><span class="dest"><span>${rrDestText(t,isArrival)}</span></span>${(()=>{const v=viaOf.get(t.id),full=t.ring||ways.get(rrDestText(t,isArrival)).size>1,sh=t.ring?[]:full?v:v.filter(rrIsAirport);return sh.length||t.fast||t.ring?`<span class="row-via">${rrFastTag(t)}${rrRingTag(t)}${sh.length?`<span>via ${sh.map(rrStnText).join(' · ')}</span>`:''}</span>`:''})()}<span class="rowstatus">${statusTag(rrBoardStatus(t,isArrival))}${rrCrowdMarkup(t,t.hereIndex)}</span></span><span class="platform">${rrBoardPlatform(t,currentStation)}</span>`;
   row.addEventListener('click',()=>selectedTrain?.id===t.id?clear():chooseTrain(t));   // a second click deselects: map back to default
   board.append(row);
  }
@@ -2232,14 +2232,21 @@ function rrLabelTracks(scale,ox,oy){
   return false;
  }};
 }
+// The rail bearings belong to the immutable graph, independent of pan, zoom and theme.
+const rrLabelDirectionCache=new Map();
 function rrLabelAcross(s){
+ const cached=rrLabelDirectionCache.get(s.point);
+ if(cached)return cached;
  // All 8 label positions, best first: the one with the widest open angle between the lines
  // that meet at this dot (across a plain line, into the free quadrant at a junction).
  const nb=rrStationNeighbours.get(s.point);if(!nb?.length)return null;
  const ang=nb.map(v=>Math.atan2(P[v][1]-P[s.point][1],P[v][0]-P[s.point][0]));
  const DIR={E:0,ES:45,S:90,WS:135,W:180,WN:225,N:270,EN:315};
  const clear=a=>Math.min(...ang.map(b=>{const d=Math.abs(((a*Math.PI/180-b)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);return d}));
- return Object.keys(DIR).sort((x,y)=>clear(DIR[y])-clear(DIR[x])||(x.length-y.length));
+ const room=Object.fromEntries(Object.entries(DIR).map(([dir,a])=>[dir,clear(a)]));
+ const order=Object.keys(DIR).sort((x,y)=>x.length-y.length||room[y]-room[x]);
+ rrLabelDirectionCache.set(s.point,order);
+ return order;
 }
 const rrStopNamesByPoint=new Map();
 for(const s of STATIONS){
@@ -2479,6 +2486,11 @@ function rrStationsHere(callPoints){
 }
 const rrMapTextCache=new Map();
 document.fonts?.addEventListener('loadingdone',()=>rrMapTextCache.clear());
+// At national scale a single name can span thousands of rail segments.
+// Reuse only the rail intersection result, never a placement decision.
+// The fixed rail index is immutable. The projected extra segments include
+// the visible ferry approaches. Keep at most one overview in memory.
+let rrOverviewTrackKey,rrOverviewTrackHits;
 function drawMap(){rrShowFerries();
  if(!W||!H)return;
  const mapDetail=rrMapDetail();
@@ -2492,6 +2504,11 @@ function drawMap(){rrShowFerries();
  layer.replaceChildren();labels.replaceChildren();tooltip.style.display='none';
  const sc=fit*zoom,visible=[];
  const rrTrip=rrTripFocus();app.classList.toggle('trip-focus',!!rrTrip);
+ // Avoid putting enlarged labels beneath the map legend or zoom controls.
+ const mapBounds=container.getBoundingClientRect();
+ const overlayRects=[...container.querySelectorAll('.map-legend,.zoom-control')]
+  .map(el=>{const b=el.getBoundingClientRect();return {x:b.left-mapBounds.left,y:b.top-mapBounds.top,w:b.width,h:b.height}})
+  .filter(r=>r.w>0&&r.h>0);
  const selectedSet=new Set(selectedNames);
  const callPoints=new Map(Object.entries((selectedTrain||selectedRouteLine)?.callPoints||{}));
  for(const leg of selectedJourney?.legs||[]){
@@ -2612,14 +2629,12 @@ function drawMap(){rrShowFerries();
   for(let i=priorities.length-1;i>=0;i--)if(rrTrip.through.has(priorities[i]))priorities.splice(i,1);
  }else if(mapDetail>=1){
   // Place the few port labels before neighbouring minor stops crowd out their landward options.
-  for(const s of visible)if(rrFerryStops.has(s.point)&&!priorities.includes(s.name))priorities.push(s.name);
-  for(const s of visible)if(!priorities.includes(s.name))priorities.push(s.name);
+  const queued=new Set(priorities);
+  for(const s of visible)if(rrFerryStops.has(s.point))queued.add(s.name);
+  for(const s of visible)queued.add(s.name);
+  priorities.length=0;
+  for(const name of queued)priorities.push(name);
  }
- // Avoid putting enlarged labels beneath the map legend or zoom controls.
- const mapBounds=container.getBoundingClientRect();
- const overlayRects=[...container.querySelectorAll('.map-legend,.zoom-control')]
-  .map(el=>{const b=el.getBoundingClientRect();return {x:b.left-mapBounds.left,y:b.top-mapBounds.top,w:b.width,h:b.height}})
-  .filter(r=>r.w>0&&r.h>0);
  const segments=[],highlighted=selectedPath.length>1;
  const addSegment=(a,b,ferry=false)=>{
   const pa=P[a],pb=P[b];
@@ -2649,6 +2664,15 @@ function drawMap(){rrShowFerries();
  const segGrid=highlighted?rrScreenGrid():rrLabelTracks(sc,offX,offY),dotGrid=rrScreenGrid();let placedGrid,named,plan,misses;
  for(const g of segments)segGrid.add(g[0],g[1],g[2],g[3],g);
  for(const v of visible){const m=v.m;dotGrid.add(Math.min(m.x1,m.x2)-m.r,Math.min(m.y1,m.y2)-m.r,Math.max(m.x1,m.x2)+m.r,Math.max(m.y1,m.y2)+m.r,v)}
+ let trackHits;
+ if(overview&&!localMarks){
+  const key=JSON.stringify([sc,offX,offY,segments]);
+  if(key!==rrOverviewTrackKey){
+   rrOverviewTrackKey=key;
+   rrOverviewTrackHits=new Map();
+  }
+  trackHits=rrOverviewTrackHits;
+ }
  const RR_TRIP_ROOM=22,tripDots=rrTrip?selectedNames.map(n=>byVisible.get(n)).filter(Boolean):[];
  const rrTripCrowded=s=>tripDots.some(o=>o!==s&&Math.hypot(o.sx-s.sx,o.sy-s.sy)<RR_TRIP_ROOM);
  // A spot for one name (opt.noNames: as if no other name were placed; opt.noHide: no mark gives way). null: no name here;
@@ -2687,8 +2711,7 @@ function drawMap(){rrShowFerries();
    if(rrMapTextCache.size>=2400)rrMapTextCache.clear();
    rrMapTextCache.set(cacheKey,layouts);
   }
-  const across=rrLabelAcross(s)||['E','W','N','S','EN','ES','WN','WS'];
-  const dirs=overview?['E','W','N','S','EN','WN','ES','WS']:[...across.filter(d=>d.length===1),...across.filter(d=>d.length===2)];
+  const dirs=overview?['E','W','N','S','EN','WN','ES','WS']:rrLabelAcross(s)||['E','W','N','S','EN','ES','WN','WS'];
   let chosen=null;
   // Retry on a different side or wrap at a word or hyphen. Never shift a name away from its own mark.
   const tucked=s.sx<24||s.sy<24||s.sx>W-24||s.sy>H-24||overlayRects.some(p=>s.sx>=p.x-8&&s.sx<=p.x+p.w+8&&s.sy>=p.y-8&&s.sy<=p.y+p.h+8);
@@ -2748,12 +2771,19 @@ function drawMap(){rrShowFerries();
      const pad=pass.port?Math.ceil(RR_OUTLINED_ROUTE_WIDTH/2)+1:highlighted?RR_ROUTE_LABEL_CLEARANCE:2;
      const x0=Math.min(x,bounds.x)-pad,y0=Math.min(y,bounds.y)-pad;
      const rr={x:x0,y:y0,w:Math.max(x+width,bounds.x+bounds.w)+pad-x0,h:Math.max(y+height,bounds.y+bounds.h)+pad-y0};
-     let track=0;
-     if(segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d,ferry])=>{
-      if(pass.ink)return rrMarkGap(r,{x1:a,y1:b,x2:c,y2:d,r:RR_OUTLINED_ROUTE_WIDTH/2})<pass.ink;
-      if(!pass.lines||ferry)return lineRect(a,b,c,d,rr);
-      track+=rrClipLen(a,b,c,d,rr);return false;
-     }))continue;
+     const hitKey=trackHits&&[rr.x,rr.y,rr.w,rr.h,+pass.lines].join('|');
+     let track=trackHits?.get(hitKey);
+     if(track===undefined){
+      track=0;
+      const blocked=segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d,ferry])=>{
+       if(pass.ink)return rrMarkGap(r,{x1:a,y1:b,x2:c,y2:d,r:RR_OUTLINED_ROUTE_WIDTH/2})<pass.ink;
+       if(!pass.lines||ferry)return lineRect(a,b,c,d,rr);
+       track+=rrClipLen(a,b,c,d,rr);return false;
+      });
+      if(blocked)track=Infinity;
+      if(trackHits&&trackHits.size<1024)trackHits.set(hitKey,track);
+     }
+     if(track===Infinity)continue;
      if(compact&&!hub&&!mustName&&track>width*.55)continue;
      const c={...r,anchor,lines,lh,dir,layout,fontSize,overLines:track>0};
      // At national scale a long name can look like it belongs to a different dot
@@ -3345,10 +3375,12 @@ const JOURNEY_MAX_RESULTS=260;
 function fmtDuration(n){const h=Math.floor(n/60),m=n%60;return h?(m?`${h}h ${String(m).padStart(2,'0')}m`:`${h}h`):`${m} min`}
 // Day marks (+1) count Radeland days from a reference day: the stop being looked at (timetable, route and train details) or
 // the journey's first departure, so a mark only shows where a train really runs past midnight; the day dividers give the day.
+// Boards (departures, arrivals) pass base null: no day marks, like real station boards - a rolling list of the next trains,
+// where a delay past midnight reads "23:58, expected 00:08" (owner 2026-12-16).
 function rrDayIdx(s){return Math.floor(timeOrdinal(s)/1440)}
 function timeMarkup(s,base=0){
  if(!/^\d{1,2}:\d{2}(\s*\+\d+)?$/.test(String(s)))return String(s);
- const total=timeOrdinal(s),day=Math.floor(total/1440)-base,hm=rrMinutesToInput(total);
+ const total=timeOrdinal(s),day=base==null?0:Math.floor(total/1440)-base,hm=rrMinutesToInput(total);
  // Keep time and the day-offset together as one non-wrapping unit.
  return `<span class="time-value"><span class="time-primary">${hm}</span>${day?` <span class="day-offset">${day>0?'+':'−'}${Math.abs(day)}</span>`:''}</span>`;
 }
@@ -3386,10 +3418,11 @@ function shiftTimeString(s,mins){
  return `${h}:${m}${day?` +${day}`:''}`;
 }
 function delayedTimeMarkup(s,status,base=0){
+ if(base==null)s=String(s).replace(/\s*\+\d+$/,'');   // boards: no day marks, in the label either
  if(statusTone(status)==='cancelled')return `<span class="time-cancelled" aria-label="Cancelled, was due ${s}"><span aria-hidden="true">${timeMarkup(s,base)}</span></span>`;   // crossed out (user 2026-11-20)
  const delay=delayMinutes(status);
  if(delay<=0)return timeMarkup(s,base);
- return `<span class="time-delayed" aria-label="Due ${s}; expected ${shiftTimeString(s,delay)}"><span class="scheduled-time" aria-hidden="true">${timeMarkup(s,base)}</span> <span class="retime-box" aria-hidden="true">${timeMarkup(shiftTimeString(s,delay),base)}</span></span>`;
+ return `<span class="time-delayed" aria-label="Due ${s}; expected ${base==null?shiftTimeString(s,delay).replace(/\s*\+\d+$/,''):shiftTimeString(s,delay)}"><span class="scheduled-time" aria-hidden="true">${timeMarkup(s,base)}</span> <span class="retime-box" aria-hidden="true">${timeMarkup(shiftTimeString(s,delay),base)}</span></span>`;
 }
 function clockText(v){const day=Math.floor(v/1440);return timeMarkup(String(Math.floor(v/60)%24).padStart(2,'0')+':'+String(v%60).padStart(2,'0')+(day?' +'+day:''))}
 function clockTextDelayed(original,status){return delayedTimeMarkup(original,status)}
