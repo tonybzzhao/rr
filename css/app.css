@@ -1064,9 +1064,10 @@ body{font-size:14px}
 .rr-service-identity{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;
  color:inherit;vertical-align:middle;font:inherit;min-width:0;max-width:100%;text-align:left}
 .rr-service-identity>span{color:inherit;font:inherit;white-space:normal;overflow-wrap:anywhere}
-.rr-service-logo{height:.5em;width:1.08em;flex:0 0 1.08em;display:block;color:var(--rr-service-identity-color);fill:currentColor}
+:root{--rr-logo-w:1.08em}   /* the RR mark's width; operator logos are sized from it (see .rr-oao-logo) */
+.rr-service-logo{height:calc(var(--rr-logo-w) * 50 / 108);width:var(--rr-logo-w);flex:0 0 var(--rr-logo-w);display:block;color:var(--rr-service-identity-color);fill:currentColor}
 /* Match the RR mark size in Train details and Station information. */
-.info-grid .rr-service-logo,.station-services .rr-service-logo{height:.625em;width:1.35em;flex:0 0 1.35em}
+.info-grid,.station-services{--rr-logo-w:1.35em}
 .info-grid .rr-service-identity{justify-content:flex-start}
 .journey-leg-heading .rr-service-identity{font-size:inherit;font-weight:700}
 .station-fac-link{justify-content:flex-start;gap:7px}
@@ -2522,8 +2523,11 @@ body{font-size:14px}
 .service.rr-oao-badge,.train-number.rr-oao-badge{
  background:var(--service-color);border:0;box-shadow:none;
 }
+/* One scaling law for operator logos (owner 2026-12-15): wherever they appear, an open-access logo keeps
+   Station information > Mainline's proportion to the RR mark - at most 1.45/1.35 of the mark's width and .9/1.35 of it tall. */
 .rr-oao-logo{
- display:block;block-size:.9em;aspect-ratio:var(--rr-oao-logo-ratio);flex:none;
+ display:block;block-size:auto;aspect-ratio:var(--rr-oao-logo-ratio);flex:none;
+ inline-size:min(calc(var(--rr-logo-w) * 1.45 / 1.35),calc(var(--rr-logo-w) * .9 / 1.35 * var(--rr-oao-logo-ratio)));
  background:var(--rr-oao-logo-light) center/contain no-repeat;
 }
 :root[data-theme="dark"] .rr-oao-logo{background-image:var(--rr-oao-logo-dark)}

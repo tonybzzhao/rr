@@ -152,9 +152,11 @@ body,.app{background:var(--rr-canvas)}
 .jt-node .jt-time{font-size:var(--fs-primary)}
 .jt-leg-list .jt-node .jt-station{font-size:var(--fs-primary)!important;line-height:1.15}
 /* A long station name wraps below its first line; the time, the dot and the platform stay on that first line
-   (baseline-aligned; the dot sits at the first line's centre: 6 px padding + half a 1.15 line). Single-line rows
-   look as before. */
-.jt-node{align-items:baseline;--jt-first-mid:calc(6px + var(--fs-primary) * .575)}
+   (baseline-aligned). Time, dot, name and platform share one centreline: the centre of the capitals (owner
+   2026-12-15). The dot sits there (6 px padding + .525 of the name's size, the cap middle of a 1.15 line), and the
+   smaller platform text is lifted by half the cap-height difference (caps are 2/3 of the size). */
+.jt-node{align-items:baseline;--jt-first-mid:calc(6px + var(--fs-primary) * .525)}
+.jt-node>.jt-plat{position:relative;top:calc((var(--fs-small) - var(--fs-primary)) / 3)}
 .jt-node>.jt-spine{align-self:stretch}
 .jt-node>.jt-spine .jt-dot{top:var(--jt-first-mid)}
 .jt-node>.jt-spine::before{height:var(--jt-first-mid)}
@@ -820,7 +822,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 /* Route and network details: the line badge and the network name lead the page, at the train details' badge size. */
 .route-hero .route-badges{gap:8px;margin-bottom:12px}
 .route-hero .route-op,.system-hero .system-name{font-size:20px;line-height:1.25;font-weight:700;color:var(--ink-strong);margin:0}
-.route-hero .route-op .rr-service-logo,.system-hero .system-name .rr-service-logo{height:.62em;width:1.34em;flex:0 0 1.34em}
+.route-hero .route-op,.system-hero .system-name{--rr-logo-w:1.34em}
 .route-hero .route-op .rr-system-link{font-size:inherit}
 @media(max-width:750px){.route-hero .route-op,.system-hero .system-name{font-size:18px}}
 
@@ -864,6 +866,8 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary,.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
 .journey-summary-time strong .time-primary{font-size:var(--fs-display)!important}
 .journey-hero .station,.journey-summary-time .station{font-size:var(--fs-primary)!important;line-height:1.15}
+/* Summary card: the duration line sits 18 px under the station names' last baseline (owner picked 18 of 21/18/16 px, 2026-12-15). */
+.journey-summary-time{margin-bottom:10px}
 /* Journey results rows: times, station names and duration in medium; train badges stay bold. */
 .journey-clock,.journey-clock .time-primary,.journey-clock .retime-box,.journey-clock .retime-box .time-primary,.journey-row-meta .duration{font-weight:var(--fw-regular)!important}
 /* Train details: tighter header and fact rows. */
@@ -1294,6 +1298,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* each change on its own line (user 2026-11-22 "if two changes, break to two lines instead of · between changes") */
 
 .jt-meta .time-value{align-items:baseline}
+/* The stops toggle (18 px chevron + 2 px padding) overhangs its text line equally above and below, so a card with
+   stops is exactly as tall as a non-stop card (owner 2026-12-15). The chevron and tap area keep their size. */
+.jt-meta .jt-calls-toggle{margin-block:calc((1lh - 18px) / 2 - 2px)}
 .jt-meta .time-value .day-offset{font-size:.72em;margin:0 0 0 3px}
 
 /* Radeland time shares the preference controls' height and neutral palette. */
