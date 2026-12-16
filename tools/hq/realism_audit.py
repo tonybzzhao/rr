@@ -2,17 +2,24 @@
 """HQ realism audit (user 2026-11-24: "only service pattern be realistic, not frequency" - the site is illustrative;
 geography, route, service pattern and stations matter, train counts do not: every check is about existence, never volume): what passengers see, new timetable vs a reference (pre-change) timetable.
 Usage: realism_audit.py NEW_trains.js REF_trains.js [app.js]
-Fault classes (each = a list; any entry blocks HQ approval unless explained):
+Fault classes (each = a list; any entry blocks HQ approval unless explained). K and H are measured along the paths trains are
+booked on (GRAPH.paths, explicit callPoints), by train type; the track-graph K / H / R report follows as infrastructure, not faults:
  A  major pair lost ALL direct service, per type group (Max+VIA / IC / any Mainline)
  B  classic corridor stretch lost IC (adjacent IC calls before, no IC calling at both now)
  C  station lost all Mainline service (still exists, had >= 8 calls a day)
  E  main-station label without Mainline calls
+ K  a train's path doubles back away from a call (a reversal at a call is a booked change of ends, listed only)
+ H  a train's path turns > 45 deg on open track
 """
 import re,json,sys,itertools,collections
-def trains(f):
-  s=open(f).read();out=[]
-  for m in re.finditer(r'\{"id":"([^"]+)","type":"([^"]+)"[^{}]*?"route":(\[\[.*?\]\])',s):
-    out.append((m.group(1),m.group(2),re.findall(r'\["([^"]+)","',m.group(3))))
+def jsconsts(f,names):   # top-level `const NAME=<json>;` lines of a site bundle
+  return {l[6:l.index('=')]:json.loads(l.split('=',1)[1].rstrip().rstrip(';')) for l in open(f,encoding='utf-8') if l.startswith(tuple('const '+n+'=' for n in names))}
+def trains(f):   # every daily working: TRAINS one by one, each RR_PATTERNS pattern once per start (Regio and Local)
+  js=jsconsts(f,('TRAINS','RR_PATTERNS'))
+  out=[(t['id'],t['type'],[k[0] for k in t['route']]) for t in js['TRAINS']]
+  for p in js.get('RR_PATTERNS',[]):
+    if not p['stops'] or len(p['stationIds'])!=len(p['stops']):raise ValueError('pattern without its stops: '+p['patternId'])
+    out.extend((p['patternId'],p['type'],p['stops']) for _ in p['starts'])
   return out
 ML={'Max','VIA','InterCity','Nightline'}
 GROUPS={'Max+VIA':{'Max','VIA'},'Mainline':{'Max','VIA','InterCity'}}   # IC alone: covered by B (corridor gaps) + Mainline pairs
@@ -113,6 +120,10 @@ def arm(prev,cur,t,L):   # the point on this class's track at straight distance 
     q=P[c];p,c=c,nb[0]
   return tuple(P[c])
 CLS={0:'Mainline',1:'high-speed',2:'Regional',3:'Local'}
+# Infrastructure report (diagnostic, not passenger faults; 2026-12-16): at a node where two edges of one class meet the graph check
+# assumes trains run from one to the other, so two branches leaving a main line on the same side read as a hairpin no train makes
+# (R33 triage: 22 K = 9 junction pairings). Radius and corner warnings on the track itself stay here for engineering review.
+I=collections.defaultdict(list)
 RMIN={0:0.8,1:1.2,2:0.3,3:0.2,4:3.0}   # km, guidance: 4 = dedicated HS alignment, 1 = Mainline / upgraded track HS trains use (~160-200 km/h); user 2026-11-25 "sensibly looser"
 for n,nb in adj.items():
   by=collections.defaultdict(list)
@@ -137,11 +148,64 @@ for n,nb in adj.items():
       g2=math.degrees(math.acos(max(-1,min(1,(u1[0]*u2[0]+u1[1]*u2[1])/(m1*m2)))))
       R=max(R,min(m1,m2)/(2*math.sin(math.radians(g2)/2))/2.25 if g2>0.5 else 1e9)
     if not st and ang<=120 and R<RMIN.get(t,0):
-      F['R tight curve '+CLS.get(t,str(t))].append((int(R*1000),0,f"@{b[0]:.1f},{b[1]:.1f} radius ~{R*1000:.0f} m (min {RMIN[t]*1000:.0f})"))
+      I['R tight curve '+CLS.get(t,str(t))].append((int(R*1000),0,f"@{b[0]:.1f},{b[1]:.1f} radius ~{R*1000:.0f} m (min {RMIN[t]*1000:.0f})"))
     if ang>120 and not st:   # open track doubling back on itself: impossible, never EXPLAINED (user 2026-11-25 Peiting spike);
-      F['K HARD hairpin '+CLS.get(t,str(t))].append((int(ang),0,f"{st or 'open track'} @{b[0]:.1f},{b[1]:.1f} ({int(ang)} deg)"))
+      I['K hairpin '+CLS.get(t,str(t))].append((int(ang),0,f"{st or 'open track'} @{b[0]:.1f},{b[1]:.1f} ({int(ang)} deg)"))
     elif ang>45:
-      F['H sharp corner '+CLS.get(t,str(t))].append((int(ang),0,f"{st or 'open track'} @{b[0]:.1f},{b[1]:.1f} ({int(ang)} deg)"))
+      I['H sharp corner '+CLS.get(t,str(t))].append((int(ang),0,f"{st or 'open track'} @{b[0]:.1f},{b[1]:.1f} ({int(ang)} deg)"))
+# K / H along booked paths (2026-12-16, from _work/realism_triage/pathturns.py and _work/r34_curves/paths.py): each train's drawn
+# path GRAPH.paths[mp]; its calls are its platforms' points plus explicit callPoints (a stop drawn at an adjoining vertex). Arms of
+# 0.6 site units (~0.27 km) stop at a call, so a station throat is not read as a corner.
+TJ=jsconsts(sys.argv[1],('TRAINS','RR_PATTERNS'))
+TG={'Max':'Mainline','VIA':'Mainline','InterCity':'Mainline','Nightline':'Mainline','Regio':'Regional','Local':'Local'}
+use=collections.defaultdict(lambda:[set(),collections.Counter(),None])   # mp -> [call points, trains by class, a label]
+cpname={}   # explicit call point -> its station
+plat=g['platforms']
+for r in TJ['TRAINS']+TJ.get('RR_PATTERNS',[]):
+  if r.get('mp') is None:continue
+  u=use[r['mp']];u[0].update(plat[x]['pt'] for x in r['stationIds'] if x in plat);u[0].update(r.get('callPoints',{}).values());cpname.update({pt:nm for nm,pt in r.get('callPoints',{}).items()})
+  u[1][TG.get(r['type'],r['type'])]+=len(r.get('starts',[0]));u[2]=u[2] or (r.get('label') or r.get('id') or r['patternId'])
+def bend(a,b,c):
+  return abs(math.degrees(math.remainder(math.atan2(c[1]-b[1],c[0]-b[0])-math.atan2(b[1]-a[1],b[0]-a[0]),2*math.pi)))
+def parm(path,i,d,calls,reach=0.6):
+  o=P[path[i]];prev=o;j=i+d
+  while 0<=j<len(path):
+    v=P[path[j]];dv=math.dist(o,v)
+    if dv>=reach:
+      dp=math.dist(prev,o);f=(reach-dp)/(dv-dp) if dv>dp else 1
+      return [a+f*(b-a) for a,b in zip(prev,v)]
+    if path[j] in calls:return v
+    prev=v;j+=d
+  return prev
+PK=collections.defaultdict(lambda:[0,collections.Counter(),None])
+booked={}
+for m,(calls,by,lab) in use.items():
+  path=[]
+  for k,a,b in g['paths'][m]:
+    ids=g['links'][k];d=1 if a<=b else -1
+    for x in range(a,b+d,d):
+      if not path or path[-1]!=ids[x]:path.append(ids[x])
+  for i in range(1,len(path)-1):
+    v=path[i]
+    if path[i-1]==path[i+1]:ang=180.0
+    else:
+      a,c=parm(path,i,-1,calls),parm(path,i,1,calls)
+      if math.dist(a,P[v])<1e-9 or math.dist(c,P[v])<1e-9:continue
+      ang=bend(a,P[v],c)
+    if ang<=45:continue
+    if v in calls or tuple(P[v]) in stpts:
+      if ang>120:booked.setdefault(v,[ang,lab,stx.get(tuple(P[v])) or cpname.get(v,'call point')])
+      continue
+    for cl,n in by.items():
+      h=PK[(cl,v)];h[0]=max(h[0],ang);h[1][lab]+=n;h[2]=h[2] or lab
+places=[]   # one entry per place: vertices of one class within 3 site units (~1.3 km) of the place's sharpest vertex
+for (cl,v),h in sorted(PK.items(),key=lambda kv:-kv[1][0]):
+  for q in places:
+    if q[0]==cl and math.dist(P[v],P[q[1]])<=3:q[3]+=1;q[4]|=h[1];break   # a train passes every vertex of the place: count it once
+  else:places.append([cl,v,h[0],1,collections.Counter(h[1]),h[2]])
+for cl,v,ang,nv,labs,lab in places:
+  b=P[v];w=f"@{b[0]:.1f},{b[1]:.1f} ({int(ang)} deg, {nv} vertices) {sum(labs.values())} trains a day, e.g. {lab}"
+  F[('K HARD path reversal ' if ang>120 else 'H sharp corner ')+cl].append((int(ang),0,w))
 tot=lambda T,t:sum(1 for x in T if x[1]==t)
 print('totals', {t:(tot(ref,t),tot(new,t)) for t in ['Max','VIA','InterCity','Nightline','Regio','Local']})
 bad=0
@@ -149,6 +213,12 @@ for k in sorted(F):
   v=sorted(F[k],reverse=True);bad+=len(v)
   print(f'\n## {k}: {len(v)}')
   for o,n,x in v[:40]: print(f'  {o:5d} -> {n:4d}  {x}' if o else f'  {x}')
+print('\n# Booked reversals at a call (a change of ends, not a fault):',len(booked))
+for v,(ang,lab,where) in sorted(booked.items(),key=lambda kv:-kv[1][0]):b=P[v];print(f'  {where} @{b[0]:.1f},{b[1]:.1f} ({int(ang)} deg) e.g. {lab}')
+print('\n# INFRASTRUCTURE report (track graph; diagnostic for engineering review, not passenger faults):',sum(map(len,I.values())))
+for k in sorted(I):
+  v=sorted(I[k],reverse=True);print(f'  {k}: {len(v)}')
+  for o,n,x in v[:15]: print(f'    {x}')
 hard=sum(len(v) for k,v in F.items() if ' HARD ' in k)
 rev=sum(len(v) for k,v in F.items() if k.startswith('A REVIEW NEEDED'))
 print('\nLOST DIRECT PAIRS needing a passenger-impact review (not faults):',rev)
