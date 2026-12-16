@@ -803,7 +803,7 @@ body{font-size:14px}
 .journey-more{width:calc(100% - 40px);margin-left:20px;margin-right:20px}
 /* Filled controls match the station and time pickers. */
 .journey-via-controls[hidden],.journey-via-controls [hidden]{display:none!important}
-.journey-via-controls{display:grid;gap:6px}
+.journey-via-controls{container:via / inline-size;display:grid;gap:6px}
 .journey-via-station{display:grid;grid-template-columns:var(--journey-station-label) minmax(0,1fr) var(--journey-station-action);align-items:center;gap:var(--journey-station-gap)}
 .journey-via-station>label{font-size:13px;font-weight:500;color:var(--muted-slate)}
 .journey-via-value{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;border-radius:9px;background:var(--rr-canvas)}
@@ -831,6 +831,15 @@ body{font-size:14px}
 .journey-via-stopover .journey-min-field{width:45px;justify-content:center;min-height:28px;padding:0;background:transparent}
 .journey-via-stopover .journey-min-field input{width:3ch;height:28px;text-align:end;font-variant-numeric:tabular-nums}
 .journey-departure-date{display:block;color:var(--ink-soft);font-size:11px;font-weight:500}
+/* Reserve at least a station name's worth of space before sharing with minutes. */
+@container via (max-width:301px){
+ .journey-via-station{align-items:start}
+ .journey-via-station>label{display:flex;align-items:center;min-height:36px}
+ .journey-via-value{grid-template-columns:minmax(0,1fr);gap:4px;background:transparent}
+ .journey-via-value>.search-picker .picker-control{border-radius:9px}
+ .journey-via-stopover{margin:0;background:var(--rr-canvas);justify-content:center;gap:4px;min-height:34px}
+ .journey-via-stopover::before{display:none}
+}
 .journey-via-error{margin-block:8px 0;color:var(--ink-soft);font-size:12px;overflow-wrap:anywhere}
 .journey-options{margin-top:14px;border-top:1px solid var(--stroke-soft)}
 .journey-options summary{display:flex;align-items:center;gap:8px;min-height:44px;padding-inline:4px var(--rr-disclosure-inset);list-style:none;color:var(--ink-strong);font-size:13px;font-weight:600;cursor:pointer}
@@ -842,9 +851,12 @@ body{font-size:14px}
 .journey-changes-stepper button:focus-visible,.journey-option-field .journey-min-field:focus-within,.journey-option-chip:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
 #journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--rr-canvas);color:var(--ink-strong);font-size:11px}
 #journeyOptionsCount[hidden],.journey-applied-options[hidden]{display:none}
-.journey-option-fields{display:grid;gap:8px;padding:2px 0 4px}
+.journey-option-fields{container:options / inline-size;display:grid;gap:8px;padding:2px 0 4px}
 .journey-option-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;min-height:38px;padding-inline-start:4px;font-size:13px;font-weight:500;color:var(--ink-soft)}
-.journey-option-field>span:first-child{overflow-wrap:anywhere}
+.journey-option-field>span:first-child{overflow-wrap:normal}
+@container options (max-width:239px){
+ .journey-option-field{grid-template-columns:minmax(0,1fr);gap:4px}
+}
 .journey-min-field,.journey-changes-stepper,.journey-train-toggle{min-width:0;width:100%;min-height:38px;border:0;border-radius:8px;background:var(--rr-canvas);color:var(--ink-strong);font:inherit}
 .journey-changes-stepper{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;text-align:center}
 .journey-changes-stepper button{display:grid;place-items:center;width:36px;height:38px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
@@ -1881,25 +1893,6 @@ body{font-size:14px}
 /* End v62 responsive French typography & bilingual logos. */
 
 
-/* Narrowest phones retain their two-row French details header.
-   Tablets use the same one-row flex treatment as desktop in v70 below. */
-@media(max-width:370px){
- html[lang="fr"] .app .details-head:has(#focusRoute:not([hidden])){
-  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:24px 34px;
-  align-content:center;row-gap:0;height:64px;min-height:64px;
-  flex:0 0 64px;padding-top:3px;padding-bottom:3px
- }
- html[lang="fr"] .app .details-head:has(#focusRoute:not([hidden])) .details-heading{
-  grid-column:1;grid-row:1;width:100%;max-width:100%;min-width:0
- }
- html[lang="fr"] .app .details-head:has(#focusRoute:not([hidden])) .details-heading h2{
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
- }
- html[lang="fr"] .app .details-head:has(#focusRoute:not([hidden])) .details-actions{
-  grid-column:1;grid-row:2;justify-self:end;margin-left:0
- }
-}
-/* End v63 French narrow-panel header adaptation. */
 
 
 /* v64: all preference/swap pictograms render from real vector outlines.
@@ -2306,7 +2299,7 @@ body{font-size:14px}
 }
 
 /* Details panel title stays on one line beside its actions. */
-.app .details-head .details-heading h2{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;hyphens:none}
+.app .details-head .details-heading h2{white-space:normal;overflow-wrap:normal;hyphens:none;text-wrap:balance}
 
 /* Visible keyboard focus on map stations. */
 #map .mapnode:focus{outline:none}
