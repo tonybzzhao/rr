@@ -1407,3 +1407,11 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .journey-row-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 0 100%;max-width:100%}
 .journey-row-summary .journey-change-toggle{padding-inline-start:0;min-height:var(--badge-s-h)}   /* as tall as the badges, so a wrapped line keeps the card's bottom spacing */
 .journey-row-summary .duration{white-space:nowrap}
+
+/* Secondary notices retain the message badge. The text occupies its own row. */
+.jt-status .rr-alert-notice .rr-alert-badge{position:relative;font-size:var(--badge-s-fs);height:var(--badge-s-h);width:var(--badge-s-h)}
+.jt-status .rr-alert-notice .rr-alert-badge::before{content:"";position:absolute;inset:-4px}
+.jt-status .rr-alert-notice .rr-alert-badge:is(:hover,[aria-expanded=true]){box-shadow:inset 0 0 0 var(--badge-outline) currentColor}
+.jt-status .rr-alert-notice .rr-alert-badge:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
+.jt-card .jt-notice{margin:8px 0 0;padding-inline-start:8px;border-inline-start:2px solid color-mix(in srgb,var(--status-info) 45%,transparent);font-weight:var(--fw-regular);font-size:var(--fs-small);line-height:1.4;color:var(--muted-slate);overflow-wrap:anywhere}
+.jt-card .jt-notice[hidden]{display:none}
