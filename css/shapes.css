@@ -973,6 +973,12 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    times and day offsets would leave too little space for the dots. */
 .journey-row-open:has(.time-delayed){container-type:inline-size}
 .journey-times:has(.time-delayed) .journey-clock{font-size:var(--fs-primary)}
+/* Centre the digits themselves on the dots, including the smaller struck
+   time. Retain the line height so wrapping and the card height stay stable. */
+.journey-times:has(.time-delayed) .journey-clock>.time-value{display:flex;align-items:center}
+@supports (text-box:trim-both cap alphabetic){
+ .journey-times:has(.time-delayed) .time-primary{text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
+}
 .journey-times:has(.time-delayed) .journey-clock:last-child{text-align:right}
 .journey-times:has(.time-delayed):has(.journey-departure-date){row-gap:2px}
 .journey-times:has(.time-delayed) .journey-clock:has(.journey-departure-date){display:contents}
