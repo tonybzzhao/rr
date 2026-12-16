@@ -770,7 +770,9 @@ function rrDwellMinutes(t,index){
 }
 function rrWithBoardTime(t){
  const rel=rrRelative(stopOrdinal(t,t.hereIndex)-(t.isArrival?rrDwellMinutes(t,t.hereIndex):0),RR_NOW,2);
- const tomorrow=RR_NOW+rel>=1440;
+ // A 23:58 service delayed to 00:08 is still today's working. Keep its
+ // delay and notice. The board divider and explicit date use the revised time.
+ const tomorrow=RR_NOW+rel-stopDelay(t,t.hereIndex)>=1440;
  // Tomorrow's running is not known yet: show it as planned.
  return tomorrow?{...t,boardRel:rel,tomorrow,status:'On time'}:{...t,boardRel:rel,tomorrow};
 }
@@ -1418,7 +1420,7 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
  if(all.includes(from)){
   const up=upcoming(from).filter(t=>trains.includes(t)||(t.type===type&&t.network===net&&lanes.includes(keyOf(t))&&(type!=='Regio'||t.line===line))),groups=new Map();
   for(const t of up){if(!groups.has(t.dest))groups.set(t.dest,[]);if(groups.get(t.dest).length<3)groups.get(t.dest).push(t)}
-  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${[...groups].map(([dest,list])=>`<div class="route-dir"><div class="rr-card-sub">Towards ${rrStnText(dest)}</div>${list.map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">${t.dest}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`;
+  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${[...groups].map(([dest,list])=>`<div class="route-dir"><div class="rr-card-sub">Towards ${rrStnText(dest)}</div>${list.map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">${t.dest}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`;
  }
  const many=lanes.length>1;
  const localLayout=branched&&many?rrLocalRouteLayout(Object.values(runs),all):null;
@@ -1469,7 +1471,7 @@ function rrRingRoute(type,net,line,from=currentStation){
  let deps='';
  if(order.includes(from)){const up=upcoming(from).filter(ofRing),g=new Map();
   for(const t of up){if(!g.has(t.ring))g.set(t.ring,[]);if(g.get(t.ring).length<3)g.get(t.ring).push(t)}
-  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${['cw','ccw'].filter(w=>g.has(w)).map(w=>`<div class="route-dir"><div class="rr-card-sub ring-dir">${rrRingIcon({ring:w})}<span>${rrRingName(w)}</span></div>${g.get(w).map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">via ${(rrVia(t,false).map(rrStnText).join(' · '))||rrStnText(t.dest)}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`}
+  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${['cw','ccw'].filter(w=>g.has(w)).map(w=>`<div class="route-dir"><div class="rr-card-sub ring-dir">${rrRingIcon({ring:w})}<span>${rrRingName(w)}</span></div>${g.get(w).map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">via ${(rrVia(t,false).map(rrStnText).join(' · '))||rrStnText(t.dest)}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`}
  // the ring as a long oval (user 2026-11-20): stations evenly down both sides - clockwise down the right side from the station
  // you came from, then up the left
  const h=Math.ceil(order.length/2),right=order.slice(0,h),left=order.slice(h).reverse();
@@ -1833,8 +1835,11 @@ function rrTraveledColor(color){
 }
 const rrFoldOpen=new Set();   // trains whose passed stops are unfolded (kept across live refreshes)
 function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusRoute').hidden=!t;if(!t){detail.innerHTML='<div class="empty">Select a train.</div>';return}const c=C[t.type],here=rrTrainProgressIndex(t),isArrival=here===t.route.length-1||(here>0&&viewMode==='arrivals');
- const callDay=rrDayIdx(isArrival?rrBookedArrival(t,here):t.route[here][1]);
- const callTime=i=>stopTimeMarkup(t,i,callDay,i===t.route.length-1||(i===here&&isArrival));
+ // The selected clock already has a date. Other calls count from that
+ // date, including when a delay has moved the selected call past midnight.
+ const booked=isArrival?rrBookedArrival(t,here):t.route[here][1];
+ const callDay=Math.floor((timeOrdinal(booked)+stopDelay(t,here))/1440);
+ const callTime=i=>stopTimeMarkup(t,i,i===here?null:callDay,i===t.route.length-1||(i===here&&isArrival));
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
  const fold=here>=5?here-2:0,ckDay=rrTrainDayBase(t);
  const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${callTime(i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:rrFerryCall(t,i)}</div>`).join('');
@@ -3399,9 +3404,9 @@ let routeOutline=false;   // the selected route belongs to outline-badge trains 
 let viewMode='departures',journeyResults=[],selectedJourney=null,journeyShown=12,selectedLegPaths=[],appliedJourneyQuery=null,journeyEditing=false;
 const JOURNEY_MAX_RESULTS=260;
 function fmtDuration(n){const h=Math.floor(n/60),m=n%60;return h?(m?`${h}h ${String(m).padStart(2,'0')}m`:`${h}h`):`${m} min`}
-// Day marks (+1) count Radeland days from a reference day: the stop being looked at (timetable, route and train details) or
+// Day marks (+1) count Radeland days from a reference day: the selected call in Train details or
 // the journey's first departure, so a mark only shows where a train really runs past midnight; the day dividers give the day.
-// Boards (departures, arrivals) pass base null: no day marks, like real station boards - a rolling list of the next trains,
+// Boards, next departures and the selected train clock pass base null: no day marks, like real station boards - a rolling list of the next trains,
 // where a delay past midnight reads "23:58, expected 00:08" (owner 2026-12-16).
 function rrDayIdx(s){return Math.floor(timeOrdinal(s)/1440)}
 function timeMarkup(s,base=0){
@@ -3444,7 +3449,7 @@ function shiftTimeString(s,mins){
  return `${h}:${m}${day?` +${day}`:''}`;
 }
 function delayedTimeMarkup(s,status,base=0){
- if(base==null)s=String(s).replace(/\s*\+\d+$/,'');   // boards: no day marks, in the label either
+ if(base==null)s=rrMinutesToInput(timeOrdinal(s));   // boards: no day marks, in the label either
  if(statusTone(status)==='cancelled')return `<span class="time-cancelled" aria-label="Cancelled, was due ${s}"><span aria-hidden="true">${timeMarkup(s,base)}</span></span>`;   // crossed out (user 2026-11-20)
  const delay=delayMinutes(status);
  if(delay<=0)return timeMarkup(s,base);
