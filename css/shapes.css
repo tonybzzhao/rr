@@ -887,7 +887,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .train-hero .service-title{padding-top:0}
 @supports (text-box:trim-both cap alphabetic){
  .train-hero .depart-time{font-size:var(--fs-hero)}
- .train-hero .depart-time:not(:has(.time-delayed,.time-cancelled)){text-box:trim-start cap alphabetic}
+ .train-hero .depart-time:not(:has(.time-delayed)){text-box:trim-start cap alphabetic}
  .train-hero .service-dest{font-size:var(--fs-hero);text-box:trim-end cap alphabetic}
  .journey-summary-time strong{display:block;font-size:var(--fs-display)}
  .journey-summary-time strong:not(:has(.time-delayed,.time-cancelled)){text-box:trim-start cap alphabetic}
