@@ -1625,27 +1625,17 @@ function rrAlertFlag(t){
  const a=rrVisibleAlert(t);if(!a||rrAlertTier(a)==='info')return '';
  return `<svg class="rr-alert-flag rr-alert-${a.kind}" viewBox="0 0 32 32" role="img" aria-label="${a.works?'Engineering works':'Service alert'}" focusable="false"><use href="#${rrAlertIconId(a)}"></use></svg>`;
 }
-// journey legs: a small badge with the alert icon after the status; hover, focus or tap shows the message (user 2026-11-22).
-// The message is the badge's accessible name (aria-labelledby), so screen readers and the French text node both follow it.
-// Routine notices expand in flow. Disruption badges still use the existing tooltip.
+// All journey messages share the same in-flow disclosure and accessible name.
 function rrAlertTip(t,id){
  const a=rrVisibleAlert(t);if(!a)return '';
- if(a.kind==='notice')return `<span class="rr-alert-tip rr-alert-notice"><button type="button" class="rr-alert-badge" aria-expanded="false" aria-controls="${id}" aria-labelledby="${id}"><svg class="rr-alert-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#${rrAlertIconId(a)}"></use></svg></button></span>`;
- return `<span class="rr-alert-tip rr-alert-${a.kind}"><button type="button" class="rr-alert-badge" aria-labelledby="${id}"><svg class="rr-alert-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#${rrAlertIconId(a)}"></use></svg></button><span class="rr-alert-pop" role="tooltip" id="${id}">${a.en}</span></span>`;
+ return `<span class="rr-alert-tip rr-alert-${a.kind}"><button type="button" class="rr-alert-badge" aria-expanded="false" aria-controls="${id}" aria-labelledby="${id}"><svg class="rr-alert-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#${rrAlertIconId(a)}"></use></svg></button></span>`;
 }
 function rrWireAlertTips(root){root.querySelectorAll('.rr-alert-tip').forEach(tip=>{const b=tip.querySelector('.rr-alert-badge');
- if(b.hasAttribute('aria-controls')){
   const note=tip.closest('.jt-card').querySelector('.jt-notice');
   function expand(open){note.hidden=!open;b.setAttribute('aria-expanded',String(open))}
   b.addEventListener('click',e=>{e.stopPropagation();expand(note.hidden)});
   b.addEventListener('keydown',e=>{if(e.key==='Escape'&&!note.hidden){e.stopPropagation();expand(false)}});
-  return;
- }
- b.addEventListener('click',e=>{e.stopPropagation();tip.classList.remove('is-dismissed');tip.classList.toggle('is-open')});   // tap on a phone
- tip.addEventListener('keydown',e=>{if(e.key==='Escape'){tip.classList.remove('is-open');tip.classList.add('is-dismissed')}});
- tip.addEventListener('mouseleave',()=>tip.classList.remove('is-dismissed'));
- tip.addEventListener('focusout',()=>{tip.classList.remove('is-open','is-dismissed')})})}
-document.addEventListener('pointerdown',e=>{for(const tip of document.querySelectorAll('.rr-alert-tip.is-open'))if(!tip.contains(e.target))tip.classList.remove('is-open')});
+})}
 function rrAlertMarkup(t,cls='rr-alert-banner'){
  const a=rrVisibleAlert(t);if(!a)return '';
  return `<span class="${cls} rr-alert-${a.kind}"><svg class="rr-alert-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#${rrAlertIconId(a)}"></use></svg><span class="rr-alert-text">${a.en}</span></span>`;
@@ -4520,7 +4510,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   rows+=rrJourneyNode(leg,t,leg.fromIdx,leg.from,'board',index||walking?'dot':'none','solid',index,leg.toIdx,rrJourneyBoardDay(leg));
   rows+=`<li class="jt-row jt-ride"><div class="jt-time"></div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"></div><div class="jt-card">
    <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span><span class="jt-status">${statusTag(stopStatus(t,leg.fromIdx))}${rrAlertTip(t,'jt-alert-'+index)}</span></h3>
-   ${notice?.kind==='notice'?`<p class="jt-notice" id="jt-alert-${index}" hidden>${notice.en}</p>`:''}
+   ${notice?`<p class="jt-notice rr-alert-${notice.kind}" id="jt-alert-${index}" hidden>${notice.en}</p>`:''}
    <div class="jt-towards">${t.ring?`<span>${rrDestText(t)}</span>${rrRingTag(t)}`:`<span class="jt-towards-label">towards</span> <span>${t.dest}</span>${rrFastTag(t)}`}</div>
    <div class="jt-meta"><span>${fmtDuration(leg.arr-leg.dep)}</span><span class="jt-sep" aria-hidden="true">·</span>${calls.length?`<button type="button" class="jt-calls-toggle" aria-expanded="false" aria-controls="${callsId}"><span>${stopsLabel}</span>${RR_DISCLOSURE_CHEVRON}</button>`:`<span>${stopsLabel}</span>`}</div>
    ${calls.length&&seaCalls.size?RR_FERRY_HINT:''}
@@ -4609,9 +4599,9 @@ function rrRefreshOpenDetails(runningChanged, dayChanged){
   }
  }else if(runningChanged&&selectedJourney&&detail.querySelector('.jt-timeline')){
   const calls=[...detail.querySelectorAll('.jt-calls-toggle')].map(b=>b.getAttribute('aria-expanded')==='true');
-  const openNotices=new Set([...detail.querySelectorAll('.rr-alert-notice button[aria-expanded="true"]')].map(b=>b.getAttribute('aria-controls')));
+  const openNotices=new Set([...detail.querySelectorAll('.rr-alert-tip button[aria-expanded="true"]')].map(b=>b.getAttribute('aria-controls')));
   fillJourneyDetails(selectedJourney);
-  detail.querySelectorAll('.rr-alert-notice button').forEach(b=>{if(openNotices.has(b.getAttribute('aria-controls')))b.click()});
+  detail.querySelectorAll('.rr-alert-tip button').forEach(b=>{if(openNotices.has(b.getAttribute('aria-controls')))b.click()});
   detail.querySelectorAll('.jt-calls-toggle').forEach((b,i)=>{if(calls[i])b.click()});
  }else return;
  detail.scrollTop=top;
