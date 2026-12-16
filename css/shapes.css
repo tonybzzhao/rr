@@ -229,11 +229,10 @@ body,.app{background:var(--rr-canvas)}
 #focusRoute{background:var(--rr-canvas)!important;color:var(--ink-strong)!important;box-shadow:none!important;font-weight:500}
 #focusRoute:hover{background:color-mix(in srgb,var(--ink-strong) 8%,var(--rr-canvas))!important}
 #focusRoute svg,#focusRoute .rr-action-icon{color:var(--ink-strong)!important}
-/* Tablet widths: the panel is too narrow for the title and the labelled
-   button, so View route keeps its filled surface and icon and its label is read
-   out by screen readers only. */
-@media(min-width:751px) and (max-width:990px){
- #focusRoute{width:36px;height:36px;padding:0!important;gap:0!important}
+/* Keep the localised route action accessible when only the icon fits. */
+.details-head{container:detail-head / inline-size}
+@container detail-head (max-width:282px){
+ .app .details-head .details-actions #focusRoute{width:36px;height:36px;padding:0!important;gap:0!important;justify-content:center}
  #focusRoute span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 
@@ -352,12 +351,12 @@ body,.app{background:var(--rr-canvas)}
 /* Journey planner inside the Journeys tab */
 .journey-planner-slot{margin:0 0 12px;display:block!important}
 .journey-planner-slot .map-tools,.app.detail-open .journey-planner-slot .map-tools{
- --journey-station-label:36px;
+ --journey-station-label:41px;
  --journey-station-action:44px;
  --journey-station-gap:8px;
  display:grid!important;
  grid-template-columns:var(--journey-station-label) minmax(0,1fr) var(--journey-station-action)!important;
- grid-template-areas:"flabel from swap" "tlabel to swap" ". add ."!important;
+ grid-template-areas:"flabel from swap" "tlabel to swap" ". add add"!important;
  grid-template-rows:auto!important;
  align-items:center;
  gap:6px var(--journey-station-gap)!important;
@@ -366,7 +365,7 @@ body,.app{background:var(--rr-canvas)}
 }
 .journey-planner-slot .map-tools:has(#journeyViaFields:not([hidden])),
 .app.detail-open .journey-planner-slot .map-tools:has(#journeyViaFields:not([hidden])){
- grid-template-areas:"flabel from swap" "tlabel to swap" "via via via" ". add ."!important;
+ grid-template-areas:"flabel from swap" "tlabel to swap" "via via via" ". add add"!important;
 }
 .journey-planner-slot .map-tools>label[for="fromInput"]{grid-area:flabel}
 .journey-planner-slot .map-tools>label[for="toInput"]{grid-area:tlabel}
@@ -465,7 +464,7 @@ body,.app{background:var(--rr-canvas)}
 /* Journey date: short-form label over a native date picker */
 .rr-when-date{position:relative;flex:0 0 auto!important;display:flex;align-items:center;padding:0 10px;font-size:13px;color:var(--ink-strong);white-space:nowrap;cursor:pointer}
 .rr-when-date input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
-.depart-date{font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;white-space:nowrap}
+.depart-date{text-align:right;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;white-space:nowrap}
 
 /* Journey results: a summary card (route as a mini line, then count and search time) */
 .journey-results-head{margin:0 0 var(--rr-gap)!important;padding:var(--rr-card-pad)!important;border-radius:var(--rr-radius-card);background:var(--surface);box-shadow:var(--rr-card-shadow)}
@@ -593,6 +592,9 @@ body,.app{background:var(--rr-canvas)}
 .station-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .station-action{display:flex!important;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 12px!important;border:0!important;border-radius:var(--rr-radius-control)!important;background:var(--rr-canvas)!important;box-shadow:none!important;font:inherit;font-size:13px;font-weight:500;color:var(--ink-strong);text-align:left;cursor:pointer}
 .station-action:hover{background:var(--hair)!important}
+@container (max-width:294px){
+ .station-actions .station-action:nth-child(n+3){grid-column:1/-1;padding-block:8px!important}
+}
 .station-action .rr-arrow-icon{width:16px;height:16px;flex:none;fill:currentColor;color:var(--ink-soft)}
 
 /* Facilities with hours: tile shows a live open/closed dot; tapping opens the hours as a full-width panel under its row */
@@ -678,7 +680,7 @@ body,.app{background:var(--rr-canvas)}
 .route-dep{grid-template-columns:52px auto minmax(0,1fr) auto!important;padding:6px 0!important}
 /* Align the numbers with the first destination line, centred on the 22px badge. */
 .route-dep-main{display:flex;flex-direction:column;gap:2px;min-width:0;padding-block-start:2px}
-.route-dep-dest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route-dep-dest{white-space:normal;overflow-wrap:anywhere}
 .route-dep-status .status-tag{font-size:11px;padding:1px 5px}
 .route-dep-plat{font-size:13px;font-weight:700;color:var(--ink-strong);min-width:20px;text-align:right}
 .route-row.all-stop .route-lane.stops::after{display:none}
@@ -1021,6 +1023,11 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .trainrow .dest{display:inline-flex;align-items:center;gap:5px}
 .rr-ring-icon{width:18px;height:18px;flex:none;fill:currentColor}
 .rr-when-date,.rr-when-time{display:inline-flex!important;align-items:center;justify-content:center!important;gap:7px;padding:0 10px!important}
+/* Give date its own row when date, time and Now cannot fit together. */
+@container rrwhen (max-width:245px){
+ .journey-when .rr-when-date{flex-basis:100%!important}
+ .journey-when .rr-when-time{flex:1 1 auto!important}
+}
 .rr-when-icon{width:17px;height:17px;flex:none;fill:currentColor;color:var(--ink-soft)}
 /* the time field is as wide as its time, so the clock and the time sit together in the middle, like the calendar and "Today" */
 .rr-when-time input[type="time"]{flex:0 0 auto!important;width:auto!important;field-sizing:content;min-width:0;max-width:5.2em;padding:0!important;text-align:left!important}
@@ -1252,7 +1259,8 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .app.system-focus .rail.unified{opacity:.18!important}   /* a focused network stands out over a well-faded base */
 #journeyPanel:focus{outline:none}   /* focused only as the Edit landing spot on touch screens */
 /* the board filter shows only the kinds of train serving the station; the chips share the row equally (user 2026-11-22) */
-.service-filter{grid-template-columns:repeat(var(--rr-chips,4),minmax(0,1fr))!important}
+/* Equal shares until a translated label needs the shorter chips' spare room. */
+.service-filter{grid-template-columns:repeat(var(--rr-chips,4),minmax(max-content,1fr))!important}
 .service-chip[hidden]{display:none!important}
 /* Fast badge beside a long destination (2026-11-22): the badge wraps onto the next line flush with the name, not indented by a
    margin; on one line it stays centred on the name. */
