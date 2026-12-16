@@ -1425,7 +1425,8 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* Train details use the same inset as the panel heading. Compensate for
    row padding at the edges, leaving the inner rhythm and hit areas alone. */
 .details-body > .train-hero {
- padding-block:var(--inner-pad)!important;
+ /* Leave room for descenders and the airport pictogram below the trimmed baseline. */
+ padding-block:var(--inner-pad) calc(var(--inner-pad) + 3px)!important;
 }
 .details-body > .train-hero .destination-label { margin-top:var(--inner-pad) }
 .details-body > .train-hero + .rr-alert-banner {
@@ -1465,3 +1466,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 @container (max-width:280px){
  .jt-row{grid-template-columns:var(--jt-time-col) 20px minmax(0,1fr) auto;column-gap:6px!important}
 }
+
+/* Keep the disclosure with the final count. The dot sits entirely in the
+   column gap, outside the visible text area when the second count wraps. */
+.journey-row-summary .journey-counts{flex-wrap:wrap;overflow:clip;gap:0 1em}
+.journey-counts .journey-last-count{display:inline-flex;align-items:center;gap:5px;position:relative}
+.journey-counts-separator{position:absolute;inset-inline-end:100%;width:1em;text-align:center}

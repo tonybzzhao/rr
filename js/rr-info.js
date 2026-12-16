@@ -3481,6 +3481,11 @@ function rrJourneyTimeEnds(j,base){
  ];
 }
 function rrJourneySummary(j){
+ const breaks=j.stopovers?.filter(stop=>stop.minutes>0).length||0;
+ if(breaks){
+  const stops=breaks+' '+(breaks===1?'stopover':'stopovers');
+  return j.change?j.change+' '+(j.change===1?'change':'changes')+' · '+stops:stops;
+ }
  return j.change||j.walks?.length?`${j.change} ${j.change===1?'change':'changes'}`:'Direct';
 }
 function rrJourneyOptions(value={}){
@@ -3728,7 +3733,7 @@ function rrOfferOpenChange(event,best,state,board,boardState,walk){
 }
 function rrOpenChangeJourneys(runs,origins,destinations,options,fromWindow,toWindow,allowWalking){
  const {window,stopovers,maxChanges}=options;
- const multiple=stopovers.length>1;
+ const multiple=stopovers.length>1||Number.isFinite(maxChanges)&&maxChanges>2;
  const budgets=multiple?(maxChanges===Infinity?[0,1,2,Infinity]:Array.from({length:maxChanges+1},(_,i)=>i)):[Infinity];
  const states=budgets.length*(stopovers.length+1);
  const deadline=window?Math.min(window.arrBy,window.depBefore+(window.horizon??1440)):Infinity;
@@ -3875,18 +3880,21 @@ function findRailJourneys(from,to,value=false,allowWalking=true){
  const origins=rrPlace(from),destinations=rrPlace(to);
  if([...origins].some(n=>destinations.has(n)))return [];
  const {stopovers}=options;
- if(stopovers.filter(stop=>stop.minutes).length>options.maxChanges)return [];
+ // The path finder counts vehicle boundaries. Reserve one boundary per
+ // requested timed break, then report only ordinary interchanges to riders.
+ const timed=stopovers.filter(stop=>stop.minutes>0).length;
+ options.maxChanges+=timed;
  const direct=[],departures=[],arrivals=[],eligible=[];
  const window=options.window;
  const fromWindow=dep=>!window||dep>=window.depFrom&&dep<window.depBefore;
  const toWindow=arr=>!window||arr>=window.arrFrom&&arr<=window.arrBy;
  const results=items=>rrJourneyResults(items.flatMap(j=>{
   const visits=rrJourneyStopovers(j,stopovers);
-  return visits.length===stopovers.length?[Object.assign(j,{stopovers:visits})]:[];
+  return visits.length===stopovers.length?[Object.assign(j,{stopovers:visits,change:j.change-timed})]:[];
  }));
  const callsAtBoth=train=>train.route.some(([station])=>origins.has(station))
                          &&train.route.some(([station])=>destinations.has(station));
- if(stopovers.length>1){
+ if(stopovers.length>1||Number.isFinite(options.maxChanges)&&options.maxChanges>2){
   const trains=options.maxChanges?TRAINS:TRAINS.filter(callsAtBoth);
   const runs=trains.flatMap(t=>rrJourneyRuns(t,options));
   return results(rrOpenChangeJourneys(runs,origins,destinations,options,fromWindow,toWindow,allowWalking));
@@ -4252,7 +4260,7 @@ function rrJourneyConnectionList(journey){
    place.innerHTML=`<svg class="rr-action-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#rr-ui-${icon}"></use></svg><span class="rr-sr-only"></span><span></span>`;
    const prefix=place.children[1];
    prefix.textContent=label+' ';
-   prefix.dataset.rrFr=icon==='change'?'Marcher de ':'Correspondance à ';
+   prefix.dataset.rrFr=icon==='change'?'Marcher de ':icon==='clock'?'Arrêt prolongé à ':'Correspondance à ';
    const name=place.lastElementChild;
    name.textContent=station;
    if(destination){
@@ -4272,7 +4280,7 @@ function rrJourneyConnectionList(journey){
   const walk=journey.walks?.find(part=>part.before===i);
   const stop=journey.stopovers.find(stop=>stop.index===i-1&&stop.minutes);
   const next=journey.legs[i];
-  if(stop)add('Stopover at',stop.station,stop.minutes);
+  if(stop)add('Stopover at',stop.station,stop.minutes,'clock');
   else if(walk)add('Walk from',walk.from,(next?.dep??walk.arr)-walk.dep,'change',walk.to);
   else if(i>0&&next){
    const previous=journey.legs[i-1];
@@ -4289,7 +4297,18 @@ function rrJourneyConnectionToggle(card,list,id){
  list.id=id;
  button.type='button';button.className='change journey-change-toggle';
  button.innerHTML=RR_DISCLOSURE_CHEVRON;
- button.prepend(...current.childNodes);
+ const counts=current.textContent.split(' · ');
+ if(counts.length===2){
+  const first=document.createElement('span'),last=document.createElement('span');
+  const separator=document.createElement('span');
+  first.textContent=counts[0];
+  separator.className='journey-counts-separator';
+  separator.textContent=' · ';
+  last.className='journey-last-count';
+  last.append(separator,counts[1],button.firstElementChild);
+  button.classList.add('journey-counts');
+  button.append(first,last);
+ }else button.prepend(...current.childNodes);
  button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',id);
  button.addEventListener('click',()=>{
   const open=list.hidden;
@@ -4903,6 +4922,8 @@ function rrFrenchText(source){
   .replace(/\b1 journey\b/g,'1 trajet')
   .replace(/\b(\d+) changes\b/g,(_,n)=>n+' correspondances')
   .replace(/\b1 change\b/g,'1 correspondance')
+  .replace(/\b1 stopover\b/g,'1 arrêt prolongé')
+  .replace(/\b(\d+) stopovers\b/g,(_,n)=>n+' arrêts prolongés')
   .replace(/^Train (.+?) from (.+)$/,(_,n,st)=>'Train '+n+' au départ de '+st)
   .replace(/\bChange at ([^·]+?)(?=\s*·|$)/g,(_,name)=>'Correspondance à '+name.trim())
   .replace(/^Stopover at (.+)$/,'Arrêt prolongé à $1')
