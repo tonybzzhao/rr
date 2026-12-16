@@ -1849,14 +1849,15 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
 let rrTrainReturn=null;   // the journey a train page was opened from (its train number in a journey result), for Back to journey
 function chooseTrain(t,openDrawer=true,ret=null){rrTrainReturn=ret&&{...ret,trainId:t.id};rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;selectedTrain=t;routeOutline=rrOutline(t);selectedPath=getTrainPath(t);selectedNames=t.route.map(r=>r[0]);routeColor=rrMapColor(t);manualTrace=false;fillDetails(t);detail.scrollTop=0;drawBoard();drawRoute();drawMap();if(openDrawer){app.classList.add('detail-open');requestAnimationFrame(()=>{resize();focusRoute()})}}
 function clear(){rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;selectedTrain=null;selectedPath=[];selectedNames=currentStation?[currentStation]:[];manualTrace=false;routeWorld.replaceChildren();drawBoard();$('focusRoute').hidden=true;detail.innerHTML=`<div class="empty">Select ${viewMode==='arrivals'?'an arrival':'a departure'}.</div>`;app.classList.remove('detail-open');requestAnimationFrame(resize);drawMap()}
-// Shared schematic edges get smooth, adjacent half-width colour bands using
-// a single perpendicular gradient stroke; transfer-ring halves match these bands.
+// The first traversal orients both lanes, even when the return leg runs backwards.
+// Only the lookup key is undirected. Survey point IDs carry no direction.
 const RR_ROUTE_WIDTH=5.5,RR_OUTLINED_ROUTE_WIDTH=6.5;
 const RR_ROUTE_LABEL_CLEARANCE=7;   // half the 10 px route casing, plus 2 px of space
 let rrJourneyEdges=new Map(),rrRouteRenderedScale=null;
+const rrSharedBands=[];
 function rrTrackKey(a,b){return a<b?`${a}:${b}`:`${b}:${a}`}
 function rrTrackNormal(a,b){
- const p=P[Math.min(a,b)],q=P[Math.max(a,b)];
+ const p=P[a],q=P[b];
  const dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy)||1;
  return {x:-dy/len,y:dx/len};
 }
@@ -1867,7 +1868,7 @@ function rrJourneyEdgeIndex(legs){
    const a=path[i-1],b=path[i];if(a===b)continue;
    const key=rrTrackKey(a,b);
    let edge=edges.get(key);
-   if(!edge){edge={a:Math.min(a,b),b:Math.max(a,b),colors:[],outline:true};edges.set(key,edge)}
+   if(!edge){edge={a,b,colors:[],outline:true};edges.set(key,edge)}
    if(!edge.colors.includes(color))edge.colors.push(color);
    edge.outline&&=!!outline;   // hollow only where every leg on this track is an outline-badge train
   }
@@ -1898,8 +1899,27 @@ function rrRouteStroke(d,stroke,outline,attributes={}){
  if(outline)path.style.strokeWidth=String(RR_OUTLINED_ROUTE_WIDTH);
  return path;
 }
+// Draw a continuous band through each bend. Bisect adjacent normals and
+// bound the join at tight turns so a short survey edge cannot grow a spike.
+function rrBandOffsets(points){
+ const normals=points.slice(1).map((b,i)=>rrTrackNormal(points[i],b));
+ return points.map((id,i)=>{
+  const a=normals[i-1]||normals[0],b=normals[i]||a;
+  const k=1/Math.max(1,1+a.x*b.x+a.y*b.y);
+  return {x:P[id][0],y:P[id][1],dx:(a.x+b.x)*k,dy:(a.y+b.y)*k};
+ });
+}
+// Keep offsets in screen pixels during a pinch, without rebuilding the route.
+function rrFitSharedBands(sc){
+ if(sc===rrRouteRenderedScale)return;
+ rrRouteRenderedScale=sc;
+ for(const {lane,offsets,shift} of rrSharedBands){
+  const k=shift/Math.max(sc,1e-6);
+  lane.setAttribute('d',offsets.map(({x,y,dx,dy},i)=>(i?'L':'M')+(x+dx*k)+' '+(y+dy*k)).join(''));
+ }
+}
 function drawRoute(){rrShowFerries();
- routeWorld.replaceChildren();rrRouteRenderedScale=fit*zoom;
+ routeWorld.replaceChildren();rrSharedBands.length=0;rrRouteRenderedScale=null;
  rrJourneyEdges=new Map();
  if(!selectedPath.length)return;
  for(const path of rrHighlightedWalks()){
@@ -1931,57 +1951,43 @@ function drawRoute(){rrShowFerries();
   return;
  }
  rrJourneyEdges=rrJourneyEdgeIndex(segments);
- const sc=Math.max(1e-6,fit*zoom),coloured=[],cores=[],gradients=se('defs');
- // Keep a continuous stroke through survey vertices. Separate SVG paths
- // can leave seams at every segment cap on high-density screens.
- const drawn=new Set(),runs=[];
+ const coloured=[],cores=[],drawn=new Set();
  for(const {path} of segments){
   let run=null;
   for(let i=1;i<path.length;i++){
    const a=path[i-1],b=path[i];
    if(a===b)continue;
    const edge=rrJourneyEdges.get(rrTrackKey(a,b));
-   if(rrSea(a,b)||drawn.has(edge)||edge.colors.length!==1){run=null;continue}
+   if(rrSea(a,b)||drawn.has(edge)){run=null;continue}
    drawn.add(edge);
-   const color=edge.colors[0],outline=edge.outline;
-   if(!run||run.color!==color||run.outline!==outline){
-    run={color,outline,points:[a]};
-    runs.push(run);
+   const {colors,outline}=edge;
+   if(!run||run.outline!==outline||run.colors.length!==colors.length||colors.some((c,k)=>c!==run.colors[k])){
+    run={colors,outline,points:[a]};
+    coloured.push(run);
    }
    run.points.push(b);
   }
  }
- for(const {points,color,outline} of runs){
-  const d=makePath(points);
-  coloured.push(rrRouteStroke(d,rrVisibleServiceAccent(color),outline));
+ for(const {points,colors,outline} of coloured){
+  const d=makePath(points),inks=colors.map(rrVisibleServiceAccent);
+  const base=rrRouteStroke(d,inks[0],outline);
+  routeWorld.append(base);
+  if(inks.length>1){
+   // A full-width underlay prevents a hairline gap even at fractional zoom.
+   const width=RR_OUTLINED_ROUTE_WIDTH,band=width/inks.length,offsets=rrBandOffsets(points);
+   base.style.strokeWidth=String(width);
+   base.dataset.sharedColors=inks.join(',');
+   for(let i=1;i<inks.length;i++){
+    const lane=rrRouteStroke('',inks[i],false);
+    rrSharedBands.push({lane,offsets,shift:(i+.5)*band-width/2});
+    lane.style.strokeWidth=String(band);
+    routeWorld.append(lane);
+   }
+  }
   if(outline)cores.push(se('path',{d,class:'route-line-core'}));
  }
- let gradientIndex=0;
- for(const edge of rrJourneyEdges.values()){
-  if(edge.colors.length===1||rrSea(edge.a,edge.b))continue;
-  const a=P[edge.a],b=P[edge.b],d=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
-  const n=edge.colors.length;
-  if(edge.outline)cores.push(se('path',{d,class:'route-line-core'}));
-  // One full-width stroke, split into adjacent, equal-width colour bands.
-  // Unlike independently offset short segments, a perpendicular hard-stop
-  // gradient has no overlapping round caps or zigzag seams at graph nodes.
-  const normal=rrTrackNormal(edge.a,edge.b),halfWidth=(edge.outline?RR_OUTLINED_ROUTE_WIDTH:RR_ROUTE_WIDTH)/(2*sc);
-  const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
-  const id=`rr-shared-track-${gradientIndex++}`;
-  const gradient=se('linearGradient',{id,gradientUnits:'userSpaceOnUse',
-   x1:mx-normal.x*halfWidth,y1:my-normal.y*halfWidth,
-   x2:mx+normal.x*halfWidth,y2:my+normal.y*halfWidth});
-  for(let i=0;i<n;i++){
-   const color=edge.colors[i];
-   const start=100*i/n,end=100*(i+1)/n;
-   gradient.append(se('stop',{offset:`${start}%`,'stop-color':rrVisibleServiceAccent(color)}),
-    se('stop',{offset:`${end}%`,'stop-color':rrVisibleServiceAccent(color)}));
-  }
-  gradients.append(gradient);
-  coloured.push(rrRouteStroke(d,`url(#${id})`,edge.outline,{
-   'data-shared-colors':edge.colors.map(rrVisibleServiceAccent).join(',')}));
- }
- routeWorld.append(gradients,...coloured,...cores);
+ rrFitSharedBands(fit*zoom);
+ routeWorld.append(...cores);
 }
 function rrProjectScreenPoint(x,y){const sc=fit*zoom;return{x:x*sc+offX,y:y*sc+offY}}
 function resize(deferLabels=false){const w=container.clientWidth,h=container.clientHeight;if(w&&h&&w===W&&h===H)return;   // same size: the map is already drawn for it
@@ -2011,6 +2017,7 @@ let rrDrawnAt={x:0,y:0,sc:1},rrRedrawTimer=0,rrRedrawFrame=0;
 // to the km on any screen (halts 1.2 km apart ~70 px apart, on a phone too); there every station in view is named.
 function rrMaxZoom(){return Math.max(1,60/(RR_UNITS_PER_KM*(fit||1)))}
 function rrPlaceWorld(){clampPan();const sc=fit*zoom;
+ rrFitSharedBands(sc);
  for(const group of $('trainFerryPaths').children)group.fitRails?.(sc);
  offX=(W-(graphWidth*sc))/2-minX*sc+panX;offY=(H-(graphHeight*sc))/2-minY*sc+panY;world.setAttribute('transform',`translate(${offX} ${offY}) scale(${sc})`);
  rrEnsureTrackLayers(rrMapDetail());
@@ -2024,7 +2031,7 @@ function rrPlaceWorld(){clampPan();const sc=fit*zoom;
  const t=Math.abs(k-1)<1e-9&&offX===rrDrawnAt.x&&offY===rrDrawnAt.y?'':`translate(${offX} ${offY}) scale(${k}) translate(${-rrDrawnAt.x} ${-rrDrawnAt.y})`;
  layer.setAttribute('transform',t);labels.setAttribute('transform',t);tooltip.style.display='none';$('zoomOut').disabled=zoom<=1.000001}
 function rrCancelMapRedraw(){clearTimeout(rrRedrawTimer);cancelAnimationFrame(rrRedrawFrame);rrRedrawTimer=rrRedrawFrame=0}
-function rrRedraw(){rrCancelMapRedraw();const sc=fit*zoom;if(selectedJourney&&selectedLegPaths.length>1&&Math.abs((rrRouteRenderedScale??0)-sc)>1e-6)drawRoute();drawMap()}
+function rrRedraw(){rrCancelMapRedraw();rrFitSharedBands(fit*zoom);drawMap()}
 function rrRedrawSoon(pause=0){clearTimeout(rrRedrawTimer);if(pause)rrRedrawTimer=setTimeout(rrRedraw,pause);else if(!rrRedrawFrame)rrRedrawFrame=requestAnimationFrame(rrRedraw)}
 function updateWorld(){rrPlaceWorld();rrRedraw()}
 {const drawMap0=drawMap;drawMap=function(){drawMap0();rrApplySystemFocus()}}   // every redraw keeps the network focus
