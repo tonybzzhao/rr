@@ -1612,7 +1612,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rowstatus:has(.rr-road-icon),.route-dep-status:has(.rr-road-icon){display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .rr-road-note{display:inline-flex;align-items:center;gap:6px;line-height:1.35;min-width:0}
 .jt-card>.rr-road-note,.journey-row-meta>.rr-road-note{color:var(--muted-slate);font-size:var(--fs-small);font-weight:var(--fw-regular)}
+.jt-card-head:has(+.rr-road-note) .jt-status{flex-basis:100%}
 .jt-card>.rr-road-note{display:flex;margin-top:8px}
+.jt-card>.rr-road-note+.jt-towards{margin-top:4px}
 .train-hero.rr-replaced .service-title{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .rr-bus-clock,.rr-bus-clock dt{display:flex;align-items:center}
 .rr-bus-clock{grid-column:1/-1;justify-content:space-between;gap:10px;padding-bottom:6px;font-weight:var(--fw-bold);line-height:1.35}
