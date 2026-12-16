@@ -1579,3 +1579,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .jt-node:has(>.jt-time .time-delayed){--jt-first-mid:19px}
 .jt-node:has(>.jt-time .time-delayed)>.jt-station{padding-top:calc(var(--jt-first-mid) - var(--fs-primary) * .525)}
 .jt-node>.jt-time:has(.time-delayed){align-self:start}
+
+/* Replacement transport uses the original rail service identity. */
+.rr-road-icon{width:20px;height:20px;flex:none;vertical-align:middle;color:inherit}
+.rr-train-link:has(.rr-road-icon){width:auto;gap:4px}
+.rowstatus:has(.rr-road-icon),.route-dep-status:has(.rr-road-icon){display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.rr-train-link .rr-road-icon{width:1.15em;height:1.15em}
+.rr-road-card{display:grid;gap:6px;box-sizing:border-box;width:100%;background:var(--rr-canvas);color:inherit;border:0;border-radius:12px;margin:0 0 var(--tray-pad);padding:var(--inner-pad);text-align:left;font:inherit;line-height:1.4}
+.rr-road-card strong{display:flex;gap:6px;align-items:center}
+.rr-road-card>span:last-child{font-size:14px;color:var(--muted)}
+button.rr-road-card{cursor:pointer}
