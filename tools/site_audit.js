@@ -792,8 +792,8 @@
   app.classList.remove('detail-open');await settle();app.classList.add('detail-open');await settle();see('deepest zoom, panel closed and reopened');
   clear();app.classList.remove('detail-open');setCurrentStation(null);await settle();zoom=v0.zoom;panX=v0.panX;panY=v0.panY;updateWorld();out.counts['details-open map views checked']=nd}
  // Radeland time (user 2026-11-22: "show in radeland time zone"): every time shown and typed is Radeland time, whatever the
- // visitor's zone. "now" is the real clock in Radeland time (UTC−1, summer UTC±0), worked out here from UTC; the app reads the
- // visitor's offset only to build that clock; a train's times show exactly as in the timetable, with a day mark only past
+ // visitor's zone. "now" is the real clock in Radeland time (UTC−1, summer UTC±0), worked out here from UTC; the app never
+ // reads the visitor's offset; a train's times show exactly as in the timetable, with a day mark only past
  // midnight from the train's own first call; daily items (opening hours, first / last trains) never carry a day mark; the
  // site never states the zone (user: "show radeland time do not specify it on website").
  {let ntz=0;const u=new Date(),want=((u.getUTCHours()*60+u.getUTCMinutes()+rrRadelandOffset())%1440+1440)%1440,got=rrNowMinutes();ntz++;
@@ -801,7 +801,7 @@
   const rd=new Date(u.getTime()+rrRadelandOffset()*60000),rk=rd.getUTCFullYear()+'-'+String(rd.getUTCMonth()+1).padStart(2,'0')+'-'+String(rd.getUTCDate()).padStart(2,'0');
   if(rrIsoDate(rrDay(0))!==rk)bad('today is not Radeland\'s date',rrIsoDate(rrDay(0))+' vs '+rk);
   const src=await (await fetch('js/rr-info.js',{cache:'no-store'})).text(),tzUses=(src.match(/getTimezoneOffset/g)||[]).length;
-  if(tzUses!==1)bad('visitor time zone used outside the Radeland clock',tzUses+' uses of getTimezoneOffset');
+  if(tzUses!==0)bad('visitor time zone used in the Radeland clock',tzUses+' uses of getTimezoneOffset');
   const plain=h=>h.replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
   for(const t of TRAINS){const base=rrDayIdx(t.route[0][1]);for(const [st,tm] of t.route){ntz++;const m=String(tm).match(/^(\d\d:\d\d)(?:\s*\+(\d+))?$/);if(!m)continue;
    const d=(+(m[2]||0))-base,exp=m[1]+(d?' '+(d>0?'+':'−')+Math.abs(d):'');
@@ -919,7 +919,7 @@
  {let nh=0,nt=0;const mid=e=>{const r=e.getBoundingClientRect();return r.top+r.height/2};
   // a long station name wraps below its first line; the time sits level with that first line (owner 2026-12-15)
   const firstLineMid=e=>{const g=document.createRange();g.selectNodeContents(e);const l=[...g.getClientRects()].find(x=>x.height>0);return l?l.top+l.height/2:mid(e)};
-  const openAt=(n,ord,d)=>{const h=STATION_HOURS[rrStationTier(n)]?.['RR Services'];if(!h)return false;const dd=(d.getDay()+Math.floor(ord/1440))%7,m=((ord%1440)+1440)%1440,t=dd===0?h.sun:dd===6?h.sat:h.wk;return !!t&&m>=t[0]&&m<t[1]};
+  const openAt=(n,ord,d)=>{const h=STATION_HOURS[rrStationTier(n)]?.['RR Services'];if(!h)return false;const dd=(d.getUTCDay()+Math.floor(ord/1440))%7,m=((ord%1440)+1440)%1440,t=dd===0?h.sun:dd===6?h.sat:h.wk;return !!t&&m>=t[0]&&m<t[1]};
   const lineOK=(st,id)=>{const tm=st.querySelector('.stop-time'),nm=st.querySelector('.stop-name');if(Math.abs(mid(tm)-mid(nm))>2)bad('City check-in stop: time and name out of line',id);
    const m=st.querySelector('.stop-marker:not(.stop-marker-cont)').getBoundingClientRect(),c=st.querySelector('.stop-marker-cont'),cb=getComputedStyle(c,'::before'),cr=c.getBoundingClientRect(),sr=st.getBoundingClientRect();
    const route=getComputedStyle(st.closest('.stop-list')).getPropertyValue('--route').trim(),probe=document.createElement('i');probe.style.color=route;document.body.append(probe);const rc=getComputedStyle(probe).color;probe.remove();
@@ -944,13 +944,25 @@
    const ink=(el,ch)=>{const s=getComputedStyle(el);cv.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const m=cv.measureText(ch);const g=document.createRange();g.selectNodeContents(el);const L=[...g.getClientRects()].filter(x=>x.height>0);if(!L.length)return null;const off=l=>(l.height-(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent))/2+m.fontBoundingBoxAscent;return{cap:L[0].top+off(L[0])-m.actualBoundingBoxAscent,base:L.at(-1).top+off(L.at(-1)),desc:cv.measureText('p').actualBoundingBoxDescent}};
    const cardGaps=lab=>{const tl=[...detail.querySelectorAll('.jt-timeline')].find(e=>e.offsetParent),hero=[...detail.querySelectorAll('.journey-hero')].find(e=>e.offsetParent);if(!tl||!hero)return;
     const n=[...tl.querySelectorAll('.jt-node')].filter(e=>e.offsetParent);if(n.length<2)return;const T=tl.getBoundingClientRect(),H=hero.getBoundingClientRect();
-    const t0=ink(n[0].querySelector('.jt-time .time-primary')||n[0].querySelector('.jt-time'),'1'),b0=ink(n.at(-1).querySelector('.jt-station'),'H'),h0=ink(hero.querySelector('.journey-summary-time strong .time-primary')||hero.querySelector('.journey-summary-time strong'),'1');if(!t0||!b0||!h0)return;
-    const top=t0.cap-T.top,bottom=T.bottom-b0.base-b0.desc/2,heroTop=h0.cap-H.top;   /* bottom: baseline + half the descender */
+    // Measure both clocks. Either side can have an earlier time above it.
+    const clockInk=e=>[...e.querySelectorAll('.time-primary')].map(x=>ink(x,'1')).filter(Boolean);
+    const t0=clockInk(n[0].querySelector('.jt-time')),h0=clockInk(hero.querySelector('.journey-summary-time'));
+    const last=n.at(-1),b0=[ink(last.querySelector('.jt-station'),'H'),...clockInk(last.querySelector('.jt-time'))].filter(Boolean);
+    if(!t0.length||!b0.length||!h0.length){bad('Journey details: missing clock ink',lab);return}
+    const top=Math.min(...t0.map(x=>x.cap))-T.top,bottom=T.bottom-Math.max(...b0.map(x=>x.base+x.desc/2)),heroTop=Math.min(...h0.map(x=>x.cap))-H.top;
     if(Math.abs(top-bottom)>2||Math.abs(top-heroTop)>2)bad('Journey details: timeline card top and bottom gaps uneven',lab+': top '+top.toFixed(1)+', bottom '+bottom.toFixed(1)+', summary top '+heroTop.toFixed(1))
     /* time, dot, station name and platform share one centreline: the centre of the capitals on the first line (owner 2026-12-15) */
     const capMid=(el,ch)=>{const s=getComputedStyle(el);cv.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const m=cv.measureText(ch);const g=document.createRange();g.selectNodeContents(el);const l=[...g.getClientRects()].find(x=>x.height>0);return l?l.top+(l.height-(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent))/2+m.fontBoundingBoxAscent-m.actualBoundingBoxAscent/2:null};
     for(const r of n){const p=r.querySelector('.jt-plat'),pe=p&&([...p.querySelectorAll('.pl-long,.pl-short,span')].find(e=>e.offsetParent&&e.textContent.trim())||p),d=r.querySelector('.jt-dot')?.getBoundingClientRect();
-     const c=[capMid(r.querySelector('.jt-time .time-primary')||r.querySelector('.jt-time'),'0'),capMid(r.querySelector('.jt-station'),'H'),d&&d.top+d.height/2,pe&&pe.textContent.trim()?capMid(pe,'H'):null].filter(v=>v!=null);
+     // The complete stack shares the dot axis. Check both rows of digits
+     // independently so a clipped or incomplete stack cannot pass.
+     const clock=r.querySelector('.jt-time'),stack=clock.querySelector('.time-delayed');
+     if(stack){
+      const old=stack.querySelector('.scheduled-time .time-primary'),live=stack.querySelector('.retime-box .time-primary');
+      if(!old||!live||!old.offsetHeight||!live.offsetHeight||old.getBoundingClientRect().bottom>live.getBoundingClientRect().top)
+       bad('Journey details: stacked times missing or overlapping',lab);
+     }
+     const c=[stack?mid(stack):capMid(clock.querySelector('.time-primary')||clock,'0'),capMid(r.querySelector('.jt-station'),'H'),d&&d.top+d.height/2,pe&&pe.textContent.trim()?capMid(pe,'H'):null].filter(v=>v!=null);
      if(Math.max(...c)-Math.min(...c)>.75)bad('Journey details: time, dot, name and platform off one centreline',lab+' '+r.querySelector('.jt-station').textContent.trim()+': spread '+(Math.max(...c)-Math.min(...c)).toFixed(2)+' px')}
     /* summary card: the duration line 18 px under the station names' last baseline (owner 2026-12-15) */
     {const sb=Math.max(...[...hero.querySelectorAll('.station')].map(e=>ink(e,'H').base)),su=ink(hero.querySelector('.journey-summary-sub'),'4');if(su&&Math.abs(su.cap-sb-18)>1.5)bad('Journey details: summary duration line not 18 px under the station names',lab+': '+(su.cap-sb).toFixed(1)+' px')}
