@@ -2486,6 +2486,11 @@ function rrStationsHere(callPoints){
 }
 const rrMapTextCache=new Map();
 document.fonts?.addEventListener('loadingdone',()=>rrMapTextCache.clear());
+// At national scale a single name can span thousands of rail segments.
+// Reuse only the rail intersection result, never a placement decision.
+// The fixed rail index is immutable. The projected extra segments include
+// the visible ferry approaches. Keep at most one overview in memory.
+let rrOverviewTrackKey,rrOverviewTrackHits;
 function drawMap(){rrShowFerries();
  if(!W||!H)return;
  const mapDetail=rrMapDetail();
@@ -2659,6 +2664,15 @@ function drawMap(){rrShowFerries();
  const segGrid=highlighted?rrScreenGrid():rrLabelTracks(sc,offX,offY),dotGrid=rrScreenGrid();let placedGrid,named,plan,misses;
  for(const g of segments)segGrid.add(g[0],g[1],g[2],g[3],g);
  for(const v of visible){const m=v.m;dotGrid.add(Math.min(m.x1,m.x2)-m.r,Math.min(m.y1,m.y2)-m.r,Math.max(m.x1,m.x2)+m.r,Math.max(m.y1,m.y2)+m.r,v)}
+ let trackHits;
+ if(overview&&!localMarks){
+  const key=JSON.stringify([sc,offX,offY,segments]);
+  if(key!==rrOverviewTrackKey){
+   rrOverviewTrackKey=key;
+   rrOverviewTrackHits=new Map();
+  }
+  trackHits=rrOverviewTrackHits;
+ }
  const RR_TRIP_ROOM=22,tripDots=rrTrip?selectedNames.map(n=>byVisible.get(n)).filter(Boolean):[];
  const rrTripCrowded=s=>tripDots.some(o=>o!==s&&Math.hypot(o.sx-s.sx,o.sy-s.sy)<RR_TRIP_ROOM);
  // A spot for one name (opt.noNames: as if no other name were placed; opt.noHide: no mark gives way). null: no name here;
@@ -2757,12 +2771,19 @@ function drawMap(){rrShowFerries();
      const pad=pass.port?Math.ceil(RR_OUTLINED_ROUTE_WIDTH/2)+1:highlighted?RR_ROUTE_LABEL_CLEARANCE:2;
      const x0=Math.min(x,bounds.x)-pad,y0=Math.min(y,bounds.y)-pad;
      const rr={x:x0,y:y0,w:Math.max(x+width,bounds.x+bounds.w)+pad-x0,h:Math.max(y+height,bounds.y+bounds.h)+pad-y0};
-     let track=0;
-     if(segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d,ferry])=>{
-      if(pass.ink)return rrMarkGap(r,{x1:a,y1:b,x2:c,y2:d,r:RR_OUTLINED_ROUTE_WIDTH/2})<pass.ink;
-      if(!pass.lines||ferry)return lineRect(a,b,c,d,rr);
-      track+=rrClipLen(a,b,c,d,rr);return false;
-     }))continue;
+     const hitKey=trackHits&&[rr.x,rr.y,rr.w,rr.h,+pass.lines].join('|');
+     let track=trackHits?.get(hitKey);
+     if(track===undefined){
+      track=0;
+      const blocked=segGrid.some(rr.x,rr.y,rr.x+rr.w,rr.y+rr.h,([a,b,c,d,ferry])=>{
+       if(pass.ink)return rrMarkGap(r,{x1:a,y1:b,x2:c,y2:d,r:RR_OUTLINED_ROUTE_WIDTH/2})<pass.ink;
+       if(!pass.lines||ferry)return lineRect(a,b,c,d,rr);
+       track+=rrClipLen(a,b,c,d,rr);return false;
+      });
+      if(blocked)track=Infinity;
+      if(trackHits&&trackHits.size<1024)trackHits.set(hitKey,track);
+     }
+     if(track===Infinity)continue;
      if(compact&&!hub&&!mustName&&track>width*.55)continue;
      const c={...r,anchor,lines,lh,dir,layout,fontSize,overLines:track>0};
      // At national scale a long name can look like it belongs to a different dot
