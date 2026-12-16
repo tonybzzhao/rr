@@ -931,10 +931,26 @@
     const n=[...tl.querySelectorAll('.jt-node')].filter(e=>e.offsetParent);if(n.length<2)return;const T=tl.getBoundingClientRect(),H=hero.getBoundingClientRect();
     const t0=ink(n[0].querySelector('.jt-time .time-primary')||n[0].querySelector('.jt-time'),'1'),b0=ink(n.at(-1).querySelector('.jt-station'),'H'),h0=ink(hero.querySelector('.journey-summary-time strong .time-primary')||hero.querySelector('.journey-summary-time strong'),'1');if(!t0||!b0||!h0)return;
     const top=t0.cap-T.top,bottom=T.bottom-b0.base-b0.desc/2,heroTop=h0.cap-H.top;   /* bottom: baseline + half the descender */
-    if(Math.abs(top-bottom)>2||Math.abs(top-heroTop)>2)bad('Journey details: timeline card top and bottom gaps uneven',lab+': top '+top.toFixed(1)+', bottom '+bottom.toFixed(1)+', summary top '+heroTop.toFixed(1))};
+    if(Math.abs(top-bottom)>2||Math.abs(top-heroTop)>2)bad('Journey details: timeline card top and bottom gaps uneven',lab+': top '+top.toFixed(1)+', bottom '+bottom.toFixed(1)+', summary top '+heroTop.toFixed(1))
+    /* time, dot, station name and platform share one centreline: the centre of the capitals on the first line (owner 2026-12-15) */
+    const capMid=(el,ch)=>{const s=getComputedStyle(el);cv.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const m=cv.measureText(ch);const g=document.createRange();g.selectNodeContents(el);const l=[...g.getClientRects()].find(x=>x.height>0);return l?l.top+(l.height-(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent))/2+m.fontBoundingBoxAscent-m.actualBoundingBoxAscent/2:null};
+    for(const r of n){const p=r.querySelector('.jt-plat'),pe=p&&([...p.querySelectorAll('.pl-long,.pl-short,span')].find(e=>e.offsetParent&&e.textContent.trim())||p),d=r.querySelector('.jt-dot')?.getBoundingClientRect();
+     const c=[capMid(r.querySelector('.jt-time .time-primary')||r.querySelector('.jt-time'),'0'),capMid(r.querySelector('.jt-station'),'H'),d&&d.top+d.height/2,pe&&pe.textContent.trim()?capMid(pe,'H'):null].filter(v=>v!=null);
+     if(Math.max(...c)-Math.min(...c)>.75)bad('Journey details: time, dot, name and platform off one centreline',lab+' '+r.querySelector('.jt-station').textContent.trim()+': spread '+(Math.max(...c)-Math.min(...c)).toFixed(2)+' px')}
+    /* summary card: the duration line 18 px under the station names' last baseline (owner 2026-12-15) */
+    {const sb=Math.max(...[...hero.querySelectorAll('.station')].map(e=>ink(e,'H').base)),su=ink(hero.querySelector('.journey-summary-sub'),'4');if(su&&Math.abs(su.cap-sb-18)>1.5)bad('Journey details: summary duration line not 18 px under the station names',lab+': '+(su.cap-sb).toFixed(1)+' px')}
+    /* a card with a stops toggle is as tall as a non-stop card: the toggle's line is no taller than its text line (owner 2026-12-15) */
+    for(const m of [...tl.querySelectorAll('.jt-meta')].filter(e=>e.offsetParent&&e.querySelector('.jt-calls-toggle'))){const lh=Math.max(...[...m.children].filter(c=>!c.classList.contains('jt-calls-toggle')).map(c=>c.getBoundingClientRect().height)),h=m.getBoundingClientRect().height;   /* the toggle adds nothing to its line, which may hold a two-line delayed time */
+     if(h>lh+.5)bad('Journey details: stops toggle makes its card taller than a non-stop card',lab+': meta line '+h.toFixed(1)+' px, its text '+lh.toFixed(1)+' px')}
+    /* operator logos keep Station information > Mainline's proportion to the RR mark: at most 1.45/1.35 of its width and .9/1.35 of it tall */
+    for(const o of [...tl.querySelectorAll('.rr-oao-logo')].filter(e=>e.offsetParent)){const rr=tl.querySelector('.rr-service-logo');if(!rr)break;const W=rr.getBoundingClientRect().width,b=o.getBoundingClientRect();
+     if(b.width>W*1.45/1.35+.5||b.height>W*.9/1.35+.5)bad('Journey details: operator logo out of scale with the RR mark',lab+' '+o.closest('[data-rr-operator]').dataset.rrOperator+': '+b.width.toFixed(1)+'x'+b.height.toFixed(1)+' px against RR '+W.toFixed(1)+' px')}};
    const pairs=[...MAJOR_STATIONS].slice(0,6);let seen1=false,seenN=false;
    for(let a=0;a<pairs.length&&!(seen1&&seenN);a++)for(let b=0;b<pairs.length;b++){if(a===b)continue;const js=findJourneys(pairs[a],pairs[b]);for(const j of js.slice(0,2)){chooseJourney(j);if(j.legs.length===1)seen1=true;else seenN=true;cardGaps(pairs[a]+' to '+pairs[b]+' ('+j.legs.length+(j.legs.length===1?' leg)':' legs)'))}}
-   const j=findJourneys(pairs[0],pairs[1])[0];if(j){rrSetLanguage('fr');chooseJourney(j);cardGaps(pairs[0]+' to '+pairs[1]+' (FR)');rrSetLanguage('en')}}
+   const j=findJourneys(pairs[0],pairs[1])[0];if(j){rrSetLanguage('fr');chooseJourney(j);cardGaps(pairs[0]+' to '+pairs[1]+' (FR)');rrSetLanguage('en')}
+   /* journeys showing an open-access operator next to RR, for the logo-scale check */
+   let oao=0;const mp=[...MAJOR_STATIONS].slice(0,8);for(const a of mp)for(const b of mp){if(a===b||oao>=2)continue;for(const k of findJourneys(a,b).slice(0,3)){chooseJourney(k);const t=[...detail.querySelectorAll('.jt-timeline')].find(e=>e.offsetParent);if(t&&t.querySelector('.rr-oao-logo')&&t.querySelector('.rr-service-logo')){oao++;cardGaps(a+' to '+b+' (operator)');break}}}
+   if(!oao)bad('Journey details: no journey with an open-access operator found for the logo-scale check','first 8 major stations')}
   if(rrFrenchText('City check-in available')!=='Enregistrement en ville disponible')bad('City check-in available not in French',rrFrenchText('City check-in available'));
   const cs=[...MAJOR_STATIONS].find(n=>rrCityCheckIn(n));if(cs){fillStationInfo(cs);detail.querySelector('.facility[data-fac="City check-in"]')?.click();
    if(!detail.querySelector('.fac-detail .fac-checkin-limit')?.dataset.rrFr)bad('City check-in tab without its time limit',cs)}
