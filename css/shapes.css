@@ -1472,3 +1472,8 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .journey-row-summary .journey-counts{flex-wrap:wrap;overflow:clip;gap:0 1em}
 .journey-counts .journey-last-count{display:inline-flex;align-items:center;gap:5px;position:relative}
 .journey-counts-separator{position:absolute;inset-inline-end:100%;width:1em;text-align:center}
+
+/* Journey details. Scale the family together using the shared width and
+   height limits in app.css so compact marks keep their proportions. */
+.jt-card-head { column-gap:6px }
+.jt-service .rr-service-identity { --rr-logo-w:1.4em; gap:4px }
