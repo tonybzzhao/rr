@@ -207,7 +207,7 @@ function rrTrainLabel(t) {
 function rrTrainBadgeAttrs(t, base) {
  const code = rrOpenAccessCode(t);
  const tone = code ? ' rr-oao-badge' : rrOutline(t) ? ' rr-ic-outline' : '';
- const compact = !(t.bus&&base.includes('rr-train-link')) && rrTrainLabel(t).length === 1 ? ' service-square' : '';
+ const compact = rrTrainLabel(t).length === 1 ? ' service-square' : '';
  return `class="${base}${tone}${compact}"${code ? ` data-rr-operator="${code}"` : ''}`;
 }
 function rrOpenAccessIdentity(t) {
@@ -303,19 +303,19 @@ function rrViaAirport(t,seq,end){if(t.type!=='Regio'&&t.type!=='Local')return nu
 function rrFastTag(t){return t.fast?'<span class="rr-fast-tag" title="Fast: calls at the main stations only">Fast</span>':''}
 function rrBadge(t,from=null){const style=`--service-color:${rrTrainCss(t)}${rrInk(t)}`;
  // with a boarding station (journey results) the badge is the train's link: that train's page as departing from there (user 2026-11-22)
- return from?`<button type="button" ${rrTrainBadgeAttrs(t,'service rr-train-link')} style="${style}" data-train="${t.id}" data-from="${encodeURIComponent(from)}" aria-label="Train ${rrTrainLabel(t)} from ${from}" title="Train ${rrTrainLabel(t)} from ${from}">${t.bus?rrRoadIcon():''}${rrTrainLabel(t)}</button>`:`<span ${rrTrainBadgeAttrs(t,'service')} style="${style}">${rrTrainLabel(t)}</span>`}
+ return from?`<button type="button" ${rrTrainBadgeAttrs(t,'service rr-train-link')} style="${style}" data-train="${t.id}" data-from="${encodeURIComponent(from)}" aria-label="Train ${rrTrainLabel(t)} from ${from}" title="Train ${rrTrainLabel(t)} from ${from}">${rrTrainLabel(t)}</button>`:`<span ${rrTrainBadgeAttrs(t,'service')} style="${style}">${rrTrainLabel(t)}</span>`}
 // a train as its station's board opens it: departing from that station (else arriving there)
-function rrOpenTrainAt(id,station,ret=null){
+function rrOpenTrainAt(id,station,ret=null,arrival=false){
  const t=rrRoad.byId.get(id)||TRAINS.find(x=>x.id===id);if(!t)return null;
  const st=station&&S.has(station)&&t.route.some(r=>r[0]===station)?station:t.route[0][0];
  viewMode='departures';setCurrentStation(st);
- let row=upcoming(st).find(x=>x.id===id);
- if(!row&&t.bus){
-  const hereIndex=t.route.findIndex(r=>r[0]===st),isArrival=hereIndex===t.route.length-1;
+ let row;
+ if(t.bus){
+  const hereIndex=t.route.findIndex(r=>r[0]===st),isArrival=hereIndex===t.route.length-1||(arrival&&hereIndex>0);
   const hereTime=isArrival?rrBookedArrival(t,hereIndex):t.route[hereIndex][1];
   if(isArrival){viewMode='arrivals';setCurrentStation(st)}
   row={...t,hereIndex,hereTime,isArrival,boardRel:timeOrdinal(hereTime)+t.offset*1440-RR_NOW};
- }
+ }else row=upcoming(st).find(x=>x.id===id);
  if(!row){viewMode='arrivals';setCurrentStation(st);row=arriving(st).find(x=>x.id===id)}
  if(row)chooseTrain(row,true,ret);
  return row||null}
@@ -876,12 +876,32 @@ function rrReplacementPlan(){
   }
   return false;
  }
+ // Working assumptions for an unplanned coach, not measured road times.
+ // Round the first departure up to a five-minute slot after mobilisation.
+ function firstBus(t,booked){
+  const h=Math.floor(booked/60)%24;
+  const lead=h<6||h>=22?30:t.type==='Local'?20:25;
+  return 5*Math.ceil((booked+lead)/5);
+ }
+ function roadMinutes(t,k,km,dep,day){
+  const hour=Math.floor(dep/60)%24;
+  const weekday=(day+Math.floor(dep/1440))%7;
+  const peak=weekday>0&&weekday<6&&(hour>=7&&hour<10||hour>=16&&hour<19);
+  // Allow for station access, less direct roads and slower urban sections.
+  const urban=t.type==='Local';
+  const speed=urban?32:km<25?55:68;
+  const roadKm=km*(urban?1.22:km<25?1.16:1.10);
+  const traffic=peak?(urban?1.25:1.12):1;
+  const running=60*roadKm*traffic/speed+1;
+  const rail=timeOrdinal(rrBookedArrival(t,k+1))-timeOrdinal(t.route[k][1]);
+  return Math.max(5,Math.ceil(running),Math.ceil(rail*1.15),rail+1);
+ }
  function dispatch(t,offset){
   const date=offset?prior:key,base=1440*offset,times=rrJourneyCallTimes(t.route);
   // Estimate road timings from the mapped corridor. No road network or bus
   // bays are published. Never trace a coach across a train ferry crossing.
   const path=getTrainPath(t),ends=routeStopPathEnds.get(t.id);
-  const durations=[];
+  const distances=[],day=rrDay(offset).getDay();
   for(let k=0;k<times.length-1;k++){
    const a=ends[k],b=ends[k+1];
    let distance=0,water=!!rrSeaAfter(t,k);
@@ -890,10 +910,18 @@ function rrReplacementPlan(){
     if(rrSea(x,y)){water=true;break}
     distance+=Math.hypot(P[x][0]-P[y][0],P[x][1]-P[y][1])/RR_UNITS_PER_KM;
    }
-   const speed=t.type==='Local'?32:distance<10?42:distance<40?55:70;
-   durations.push(water||distance<=0?0:Math.max(4,Math.ceil(60*distance*1.12/speed)));
+   distances.push(water?0:distance);
   }
-  if(offset&&times.at(-1)+15+durations.reduce((n,x)=>n+x+2,0)<1440)return;
+  // Skip yesterday's runs only if even an uninterrupted coach would
+  // finish before midnight. A new section can require its own mobilisation.
+  if(offset){
+   let latest=0;
+   for(let k=0;k<distances.length;k++){
+    const dep=Math.max(firstBus(t,times[k]),latest+2);
+    latest=dep+roadMinutes(t,k,distances[k],dep,day);
+   }
+   if(latest<1440)return;
+  }
   let start=-1,stops=[],arrivals={};
   function emit(end){
    if(start<0)return;
@@ -901,7 +929,7 @@ function rrReplacementPlan(){
     const id='BUS-'+date+'-'+start+'-'+t.id;
     const bus={id,source:t,bus:true,offset,date,start,end,route:stops,arrivals,
      origin:stops[0][0],dest:stops.at(-1)[0],type:t.type,pattern:t.pattern,
-     line:t.line,network:t.network,label:rrTrainLabel(t),platforms:{},status:'Estimated',
+     line:t.line,network:t.network,label:rrTrainLabel(t),platforms:{},status:'Rail replacement bus',
      callPoints:t.callPoints};
     byId.set(id,bus);trips.push(bus);
     const parent=date+'|'+t.id;
@@ -910,14 +938,14 @@ function rrReplacementPlan(){
    }
    start=-1;stops=[];arrivals={};
   }
-  for(let k=0;k<durations.length;k++){
+  for(let k=0;k<distances.length;k++){
    const a=t.route[k][0],b=t.route[k+1][0],scheduled=times[k];
-   if(!durations[k]){emit(k);continue}
-   // Allow 15 minutes for boarding and at least two minutes at each call.
+   if(!distances[k]){emit(k);continue}
+   // One mobilisation per shuttle and two minutes at each intermediate call.
    // Avoid duplicate calls across the seam of a circular service.
    if(start>=0&&stops.some(r=>r[0]===b))emit(k);
-   const dep=Math.max(scheduled+15,start<0?0:timeOrdinal(stops.at(-1)[1])+2);
-   const arr=dep+durations[k];
+   const dep=start<0?firstBus(t,scheduled):Math.max(scheduled+1,timeOrdinal(stops.at(-1)[1])+2);
+   const arr=dep+roadMinutes(t,k,distances[k],dep,day);
    const deadline=Math.max(times[k+1]-rrDwellMinutes(t,k+1)+60,arr);
    if(railAvailable(a,b,base+scheduled,base+deadline,offset)){emit(k);continue}
    if(start<0){start=k;stops.push([a,rrReplacementTime(dep)])}
@@ -948,22 +976,40 @@ function rrRoadAt(t){
 function rrRoadIcon(){
  return '<svg class="rr-road-icon" role="img" aria-label="Rail replacement bus" viewBox="0 0 40 40"><use href="#rr-picto-rail-replacement"></use></svg>';
 }
+function rrRoadLabel(){
+ return `<span class="rr-road-note">${rrRoadIcon()}<span>Rail replacement bus</span></span>`;
+}
 function rrReplacementCard(t){
  const bus=rrRoadAt(t);
  if(!bus)return '';
- const i=t.bus?t.hereIndex:t.hereIndex-bus.start;
- const time=t.isArrival?rrBookedArrival(bus,i):bus.route[i][1];
- const tag=t.bus?'div':'button';
- return `<${tag} class="rr-road-card" ${t.bus?'':`type="button" data-road="${bus.id}"`}>
-   <strong>${rrRoadIcon()}<span>Rail replacement bus</span></strong>
-   ${t.bus?'':`<span>${time} · ${bus.origin} → ${bus.dest}</span>`}
-   <span>Estimated times. The map shows the affected rail section.</span>
-  </${tag}>`;
+ if(t.bus)return `<div class="rr-road-card">${rrRoadLabel()}</div>`;
+ const i=t.hereIndex-bus.start;
+ const clock=t.isArrival?rrBookedArrival(bus,i):bus.route[i][1];
+ const day=Math.floor(timeOrdinal(t.hereTime)/1440);
+ return `<button type="button" class="rr-road-card" data-road="${bus.id}">
+  ${rrRoadLabel()}${timeMarkup(clock,day)}${RR_DISCLOSURE_CHEVRON}
+ </button>`;
 }
 function rrWithBoardTime(t){
  if(t.bus){
   const boardRel=timeOrdinal(t.hereTime)+1440*t.offset-RR_NOW;
   return boardRel>=-2&&boardRel<1438?{...t,boardRel}:null;
+ }
+ // Keep the cancellation available until its coach leaves or arrives.
+ // Never add a second board entry for the bus.
+ if(t.dailyCancelled||rrRoad.yesterday.has(t.id)){
+  for(const offset of [-1,0]){
+   const railRel=timeOrdinal(t.hereTime)+offset*1440-RR_NOW;
+   if(railRel>=-2)continue;
+   const row={...t,roadDate:offset?rrDateKey(rrDay(-1)):RR_DAY_KEY,
+    status:'Cancelled',tomorrow:false,dailyAlert:offset?null:t.dailyAlert};
+   const bus=rrRoadAt(row);
+   if(!bus)continue;
+   const i=t.hereIndex-bus.start;
+   const clock=t.isArrival?rrBookedArrival(bus,i):bus.route[i][1];
+   const boardRel=timeOrdinal(clock)+offset*1440-RR_NOW;
+   if(boardRel>=-2)return {...row,boardRel:railRel};
+  }
  }
  const rel=rrRelative(stopOrdinal(t,t.hereIndex)-(t.isArrival?rrDwellMinutes(t,t.hereIndex):0),RR_NOW,2);
  // A 23:58 service delayed to 00:08 is still today's working. Keep its
@@ -976,7 +1022,7 @@ function rrWithBoardTime(t){
  return tomorrow?{...t,boardRel:rel,tomorrow,status:'On time'}:{...t,boardRel:rel,tomorrow};
 }
 function rrBoardStatus(t,isArrival){
- if(t.bus)return 'Estimated';
+ if(t.bus)return t.status;
  const s=stopStatus(t,t.hereIndex);
  if(statusTone(s)==='cancelled'||t.tomorrow)return s;
  const rel=t.boardRel;
@@ -984,8 +1030,8 @@ function rrBoardStatus(t,isArrival){
  if(isArrival&&rel>=-2&&rel<=0)return 'Arriving';
  return s;
 }
-function upcoming(station){return TRAINS.concat(rrRoad.trips).map(t=>{const index=t.route.findIndex(s=>s[0]===station);if(index<0||index===t.route.length-1)return null;return{...t,hereTime:t.route[index][1],hereIndex:index}}).filter(Boolean).map(rrWithBoardTime).filter(Boolean).sort((a,b)=>a.boardRel-b.boardRel||a.id.localeCompare(b.id))}
-function arriving(station){return TRAINS.concat(rrRoad.trips).map(t=>{const index=t.route.findLastIndex(s=>s[0]===station);if(index<=0)return null;   /* A ring lap arrives back at its first station. */return{...t,hereTime:rrBookedArrival(t,index),hereIndex:index,isArrival:true}}).filter(Boolean).map(rrWithBoardTime).filter(Boolean).sort((a,b)=>a.boardRel-b.boardRel||a.id.localeCompare(b.id))}
+function upcoming(station){return TRAINS.map(t=>{const index=t.route.findIndex(s=>s[0]===station);if(index<0||index===t.route.length-1)return null;return{...t,hereTime:t.route[index][1],hereIndex:index}}).filter(Boolean).map(rrWithBoardTime).sort((a,b)=>a.boardRel-b.boardRel||a.id.localeCompare(b.id))}
+function arriving(station){return TRAINS.map(t=>{const index=t.route.findLastIndex(s=>s[0]===station);if(index<=0)return null;   /* A ring lap arrives back at its first station. */return{...t,hereTime:rrBookedArrival(t,index),hereIndex:index,isArrival:true}}).filter(Boolean).map(rrWithBoardTime).sort((a,b)=>a.boardRel-b.boardRel||a.id.localeCompare(b.id))}
 let departures=[];
 let serviceFilter='all',rrStationNetwork=null,rrBoardShown=15,rrBoardKey='';
 const RR_BOARD_PAGE=15;
@@ -1058,7 +1104,7 @@ function drawBoard(){
   row.type='button';
   row.className='trainrow'+(selectedTrain?.id===t.id?' selected':'');
   row.style.setProperty('--service-color',rrTrainCss(t));
-  row.innerHTML=`<span class="row-time">${stopTimeMarkup(t,t.hereIndex,null,isArrival)}</span>${rrBadge(t)}<span><span class="dest"><span>${rrDestText(t,isArrival)}</span></span>${(()=>{const v=viaOf.get(t.id),full=t.ring||ways.get(rrDestText(t,isArrival)).size>1,sh=t.ring?[]:full?v:v.filter(rrIsAirport);return sh.length||t.fast||t.ring?`<span class="row-via">${rrFastTag(t)}${rrRingTag(t)}${sh.length?`<span>via ${sh.map(rrStnText).join(' · ')}</span>`:''}</span>`:''})()}<span class="rowstatus">${rrRoadAt(t)?rrRoadIcon():''}${statusTag(rrBoardStatus(t,isArrival))}${rrCrowdMarkup(t,t.hereIndex)}</span></span><span class="platform">${rrBoardPlatform(t,currentStation)}</span>`;
+  row.innerHTML=`<span class="row-time">${stopTimeMarkup(t,t.hereIndex,null,isArrival)}</span>${rrBadge(t)}<span><span class="dest"><span>${rrDestText(t,isArrival)}</span></span>${(()=>{const v=viaOf.get(t.id),full=t.ring||ways.get(rrDestText(t,isArrival)).size>1,sh=t.ring?[]:full?v:v.filter(rrIsAirport);return sh.length||t.fast||t.ring?`<span class="row-via">${rrFastTag(t)}${rrRingTag(t)}${sh.length?`<span>via ${sh.map(rrStnText).join(' · ')}</span>`:''}</span>`:''})()}<span class="rowstatus">${statusTag(rrBoardStatus(t,isArrival))}${rrRoadAt(t)?rrRoadIcon():''}${rrCrowdMarkup(t,t.hereIndex)}</span></span><span class="platform">${rrBoardPlatform(t,currentStation)}</span>`;
   row.addEventListener('click',()=>selectedTrain?.id===t.id?clear():chooseTrain(t));   // a second click deselects: map back to default
   board.append(row);
  }
@@ -1620,7 +1666,7 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
  if(all.includes(from)){
   const up=upcoming(from).filter(t=>trains.includes(t)||(t.type===type&&t.network===net&&lanes.includes(keyOf(t))&&(type!=='Regio'||t.line===line))),groups=new Map();
   for(const t of up){if(!groups.has(t.dest))groups.set(t.dest,[]);if(groups.get(t.dest).length<3)groups.get(t.dest).push(t)}
-  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${[...groups].map(([dest,list])=>`<div class="route-dir"><div class="rr-card-sub">Towards ${rrStnText(dest)}</div>${list.map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">${t.dest}</span><span class="route-dep-status">${rrRoadAt(t)?rrRoadIcon():''}${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`;
+  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${[...groups].map(([dest,list])=>`<div class="route-dir"><div class="rr-card-sub">Towards ${rrStnText(dest)}</div>${list.map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">${t.dest}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}${rrRoadAt(t)?rrRoadIcon():''}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`;
  }
  const many=lanes.length>1;
  const localLayout=branched&&many?rrLocalRouteLayout(Object.values(runs),all):null;
@@ -1671,7 +1717,7 @@ function rrRingRoute(type,net,line,from=currentStation){
  let deps='';
  if(order.includes(from)){const up=upcoming(from).filter(ofRing),g=new Map();
   for(const t of up){if(!g.has(t.ring))g.set(t.ring,[]);if(g.get(t.ring).length<3)g.get(t.ring).push(t)}
-  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${['cw','ccw'].filter(w=>g.has(w)).map(w=>`<div class="route-dir"><div class="rr-card-sub ring-dir">${rrRingIcon({ring:w})}<span>${rrRingName(w)}</span></div>${g.get(w).map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">via ${(rrVia(t,false).map(rrStnText).join('\u00a0· '))||rrStnText(t.dest)}</span><span class="route-dep-status">${rrRoadAt(t)?rrRoadIcon():''}${statusTag(rrBoardStatus(t,false))}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`}
+  deps=`<section class="rr-card"><h3 class="rr-card-title">Next departures from ${from}</h3>${['cw','ccw'].filter(w=>g.has(w)).map(w=>`<div class="route-dir"><div class="rr-card-sub ring-dir">${rrRingIcon({ring:w})}<span>${rrRingName(w)}</span></div>${g.get(w).map(t=>`<button type="button" class="route-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="route-dep-main"><span class="route-dep-dest">via ${(rrVia(t,false).map(rrStnText).join('\u00a0· '))||rrStnText(t.dest)}</span><span class="route-dep-status">${statusTag(rrBoardStatus(t,false))}${rrRoadAt(t)?rrRoadIcon():''}</span></span><span class="route-dep-plat" title="Platform">${rrBoardPlatform(t,from)}</span></button>`).join('')}</div>`).join('')||'<div class="rr-card-sub">No more departures today.</div>'}</section>`}
  // the ring as a long oval (user 2026-11-20): stations evenly down both sides - clockwise down the right side from the station
  // you came from, then up the left
  const h=Math.ceil(order.length/2),right=order.slice(0,h),left=order.slice(h).reverse();
@@ -2043,10 +2089,14 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
  const fold=here>=5?here-2:0,ckDay=rrTrainDayBase(t);
  const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${callTime(i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:rrFerryCall(t,i)}</div>`).join('');
- detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${!t.bus&&(t.type==='Regio'||t.type==='Local')?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${callTime(here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div></div></div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}${rrReplacementCard(t)}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval" data-rr-live-status="${rrBoardStatus(t,isArrival)}">${statusTag(rrBoardStatus(t,isArrival))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${!t.bus&&t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${t.bus?'':rrCoachFormation(t)}`;
- if(t.bus)detail.querySelector('.info-grid .fact-row')?.remove();
+ detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${!t.bus&&(t.type==='Regio'||t.type==='Local')?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${callTime(here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div></div></div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':rrLocalDayOff(t.boardRel||0)<0?'Yesterday':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}${rrReplacementCard(t)}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval" data-rr-live-status="${rrBoardStatus(t,isArrival)}">${statusTag(rrBoardStatus(t,isArrival))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${!t.bus&&t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${t.bus?'':rrCoachFormation(t)}`;
+ if(t.bus){
+  const facts=detail.querySelector('.info-grid');
+  facts.querySelector('.fact-row')?.remove();
+  facts.querySelector('[data-rr-live-status]')?.closest('.fact-row')?.remove();
+ }
  detail.querySelector('[data-road]')?.addEventListener('click',e=>{
-  rrOpenTrainAt(e.currentTarget.dataset.road,currentStation);rrSyncHash();
+  rrOpenTrainAt(e.currentTarget.dataset.road,currentStation,null,isArrival);rrSyncHash();
  });
  if(rrTrainReturn?.trainId===t.id){const ret=rrTrainReturn;$('backToJourney').addEventListener('click',()=>rrReturnToJourney(ret))}
  detail.querySelector('.rr-formation')?.addEventListener('click',event=>rrSelectCoach(event,t));
@@ -4638,7 +4688,7 @@ function renderJourneyResults(){
   previousDay=day;
   const el=document.createElement('div');el.className='journey-row'+(selectedJourney?.key===j.key?' selected':'');
   el.style.setProperty('--journey-color',rrTrainCss(j.legs[0].train));
-  const badges=j.legs.map(l=>rrBadge(l.train,l.from)).join('');
+  const badges=j.legs.map(l=>rrBadge(l.train,l.from)+(l.train.bus?rrRoadLabel():'')).join('');
   const jb=rrJourneyBase(j),[depMarkup,arrMarkup]=rrJourneyTimeEnds(j,jb),[origin,destination]=rrJourneyEndpoints(j);
   // the open button covers the card (::after); the train badges are buttons of their own above it (a button holds no button)
   el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span>${rrJourneyMiniRoute(j)}<span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="journey-row-summary"><span class="change">${rrJourneySummary(j)}</span><span class="duration">${fmtDuration(j.arr-j.dep)}</span></span></div>`;
@@ -4732,8 +4782,8 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   rows+=`<li class="jt-leg" style="${accent}"><ol class="jt-leg-list">`;
   rows+=rrJourneyNode(leg,t,leg.fromIdx,leg.from,'board',index||walking?'dot':'none','solid',index,leg.toIdx,rrJourneyBoardDay(leg));
   rows+=`<li class="jt-row jt-ride"><div class="jt-time"></div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"></div><div class="jt-card">
-   <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span><span class="jt-status">${statusTag(stopStatus(t,leg.fromIdx))}${rrAlertTip(t,'jt-alert-'+index)}</span></h3>
-   ${t.bus?'<div class="jt-notice rr-road-note">Rail replacement bus</div>':''}
+   <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span>${t.bus?'':`<span class="jt-status">${statusTag(stopStatus(t,leg.fromIdx))}${rrAlertTip(t,'jt-alert-'+index)}</span>`}</h3>
+   ${t.bus?rrRoadLabel():''}
    ${notice?`<p class="jt-notice rr-alert-${notice.kind}" id="jt-alert-${index}" hidden>${notice.en}</p>`:''}
    <div class="jt-towards">${t.ring?`<span>${rrDestText(t)}</span>${rrRingTag(t)}`:`<span class="jt-towards-label">towards</span> <span>${t.dest}</span>${rrFastTag(t)}`}</div>
    <div class="jt-meta"><span>${fmtDuration(leg.arr-leg.dep)}</span><span class="jt-sep" aria-hidden="true">·</span>${calls.length?`<button type="button" class="jt-calls-toggle" aria-expanded="false" aria-controls="${callsId}"><span>${stopsLabel}</span>${RR_DISCLOSURE_CHEVRON}</button>`:`<span>${stopsLabel}</span>`}</div>
@@ -4806,7 +4856,7 @@ $('journeyWhenNow').addEventListener('click',()=>{$('journeyWhenMode').value='de
 function rrRefreshOpenDetails(runningChanged, dayChanged){
  const top=detail.scrollTop;
  const badge=detail.querySelector('[data-rr-live-status]');
- if(selectedTrain&&badge){
+ if(selectedTrain&&(badge||selectedTrain.bus)){
   const live=rrRoad.byId.get(selectedTrain.id)||TRAINS.find(t=>t.id===selectedTrain.id);
   if(!live&&selectedTrain.bus)return clear();
   if(!live)return;
@@ -4817,6 +4867,7 @@ function rrRefreshOpenDetails(runningChanged, dayChanged){
   if(needsRefresh){
    fillDetails(updated);
   }else{
+   if(updated.bus)return;
    const status=rrBoardStatus(updated,viewMode==='arrivals');
    if(badge.dataset.rrLiveStatus!==status){
     badge.dataset.rrLiveStatus=status;
@@ -5063,9 +5114,8 @@ const rrFrenchExact=Object.freeze({
  'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
  'Departure':'Départ','Arrival':'Arrivée','Calling at':'Gares desservies',
  'Radeland time':'Heure du Radeland',
- 'Estimated':'Estimation','Rail replacement bus':'Car de substitution',
- 'Estimated times. The map shows the affected rail section.':'Horaires estimés. La carte indique le tronçon ferroviaire concerné.',
- 'On time':'À l’heure','Boarding':'À quai','Cancelled':'Supprimé',
+ 'Rail replacement bus':'Car de substitution',
+ 'Yesterday':'Hier','On time':'À l’heure','Boarding':'À quai','Cancelled':'Supprimé',
  'Direct':'Direct','Departs':'Départ','Arrives':'Arrivée',
  'Show more journeys':'Afficher plus de trajets',
  'No departures.':'Aucun départ.','No arrivals.':'Aucune arrivée.',
