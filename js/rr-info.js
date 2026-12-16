@@ -709,7 +709,7 @@ for(const [key,station] of rrLegacyCityStation){
 const RR_CITY_LABELS=[...RR_CITIES.keys()].sort((a,b)=>a.localeCompare(b));
 function rrSelectValue(el,name){if(name&&![...el.options].some(o=>o.value===name))el.append(new Option(name,name));el.value=name||''}
 function stationList(){RR_STATION_NAMES=[...S.keys()].sort((a,b)=>a.localeCompare(b));for(const id of ['stationSelect','from','to'])$(id).replaceChildren(new Option(id==='stationSelect'?'Choose station':'Choose station',''));rrSelectValue(stationSelect,currentStation);for(const id of ['from','to'])$(id).value=''}   // journeys start empty
-function statusTone(s){const v=String(s).toLowerCase();return v.startsWith('cancel')?'cancelled':v.startsWith('expected')||v.includes('delay')?'expected':v.startsWith('on time')?'on-time':v==='boarding'?'boarding':'neutral'}
+function statusTone(s){const v=String(s).toLowerCase();return v.startsWith('cancel')||v==='train cancelled'?'cancelled':v.startsWith('expected')||v.includes('delay')?'expected':v.startsWith('on time')?'on-time':v==='boarding'?'boarding':'neutral'}
 function statusTag(s){return `<span class="status-tag status-${statusTone(s)}">${s}</span>`}
 
 // Searchable selectors with listbox navigation; original selects remain the source of truth.
@@ -974,11 +974,12 @@ function rrRoadAt(t){
  const list=rrRoad.byTrain.get((t.roadDate||RR_DAY_KEY)+'|'+t.id);
  return list?.find(b=>t.isArrival?b.start<t.hereIndex&&t.hereIndex<=b.end:b.start<=t.hereIndex&&t.hereIndex<b.end);
 }
-function rrRoadIcon(){
- return '<svg class="rr-road-icon" role="img" aria-label="Rail replacement bus" viewBox="0 0 40 40"><use href="#rr-picto-rail-replacement"></use></svg>';
+function rrRoadIcon(decorative=false){
+ const attrs=decorative?'aria-hidden="true"':'role="img" aria-label="Rail replacement bus"';
+ return `<svg class="rr-road-icon" ${attrs} viewBox="0 0 40 40"><use href="#rr-picto-rail-replacement"></use></svg>`;
 }
-function rrRoadLabel(){
- return `<span class="rr-road-note">${rrRoadIcon()}<span>Rail replacement bus</span></span>`;
+function rrRoadLabel(label='Rail replacement bus'){
+ return `<span class="rr-road-note">${rrRoadIcon(true)}<span>${label}</span></span>`;
 }
 // Both a cancelled board row and a journey leg open the same dated bus.
 // The vehicle is the map and calling-list selection, the train is context.
@@ -4742,7 +4743,7 @@ function renderJourneyResults(){
   previousDay=day;
   const el=document.createElement('div');el.className='journey-row'+(selectedJourney?.key===j.key?' selected':'');
   el.style.setProperty('--journey-color',rrTrainCss(j.legs[0].train));
-  const badges=j.legs.map(l=>rrBadge(l.train,l.from)+(l.train.bus?rrRoadLabel():'')).join('');
+  const badges=j.legs.map(l=>rrBadge(l.train,l.from)+(l.train.bus?rrRoadLabel('Replacement bus'):'')).join('');
   const jb=rrJourneyBase(j),[depMarkup,arrMarkup]=rrJourneyTimeEnds(j,jb),[origin,destination]=rrJourneyEndpoints(j);
   // the open button covers the card (::after); the train badges are buttons of their own above it (a button holds no button)
   el.innerHTML=`<button type="button" class="journey-row-open"><span class="journey-times"><span class="journey-clock">${depMarkup}${rrJourneyDepartureDate(j)}</span>${rrJourneyMiniRoute(j)}<span class="journey-clock">${arrMarkup}</span></span>${fromCity||toCity||j.walks?.length?`<span class="journey-stations"><span class="journey-from-station">${origin}</span><span class="journey-to-station">${destination}</span></span>`:''}</button><div class="journey-row-meta">${badges}<span class="journey-row-summary"><span class="change">${rrJourneySummary(j)}</span><span class="duration">${fmtDuration(j.arr-j.dep)}</span></span></div>`;
@@ -4836,8 +4837,8 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   rows+=`<li class="jt-leg" style="${accent}"><ol class="jt-leg-list">`;
   rows+=rrJourneyNode(leg,t,leg.fromIdx,leg.from,'board',index||walking?'dot':'none','solid',index,leg.toIdx,rrJourneyBoardDay(leg));
   rows+=`<li class="jt-row jt-ride"><div class="jt-time"></div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"></div><div class="jt-card">
-   <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span>${t.bus?'':`<span class="jt-status">${statusTag(stopStatus(t,leg.fromIdx))}${rrAlertTip(t,'jt-alert-'+index)}</span>`}</h3>
-   ${t.bus?rrRoadLabel():''}
+   <h3 class="jt-card-head">${rrBadge(t,leg.from)}<span class="jt-service">${rrOpenAccessIdentity(t)??rrServiceLabel(t.type,t.network,t)}</span><span class="jt-status">${t.bus?statusTag('Train cancelled'):statusTag(stopStatus(t,leg.fromIdx))+rrAlertTip(t,'jt-alert-'+index)}</span></h3>
+   ${t.bus?rrRoadLabel('Replacement bus'):''}
    ${notice?`<p class="jt-notice rr-alert-${notice.kind}" id="jt-alert-${index}" hidden>${notice.en}</p>`:''}
    <div class="jt-towards">${t.ring?`<span>${rrDestText(t)}</span>${rrRingTag(t)}`:`<span class="jt-towards-label">towards</span> <span>${t.dest}</span>${rrFastTag(t)}`}</div>
    <div class="jt-meta"><span>${fmtDuration(leg.arr-leg.dep)}</span><span class="jt-sep" aria-hidden="true">·</span>${calls.length?`<button type="button" class="jt-calls-toggle" aria-expanded="false" aria-controls="${callsId}"><span>${stopsLabel}</span>${RR_DISCLOSURE_CHEVRON}</button>`:`<span>${stopsLabel}</span>`}</div>
@@ -5175,7 +5176,7 @@ const rrFrenchExact=Object.freeze({
  'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
  'Departure':'Départ','Arrival':'Arrivée','Calling at':'Gares desservies',
  'Radeland time':'Heure du Radeland',
- 'Rail replacement bus':'Car de substitution',
+ 'Train cancelled':'Train supprimé','Replacement bus':'Car de substitution','Rail replacement bus':'Car de substitution',
  'Yesterday':'Hier','On time':'À l’heure','Boarding':'À quai','Cancelled':'Supprimé',
  'Direct':'Direct','Departs':'Départ','Arrives':'Arrivée',
  'Show more journeys':'Afficher plus de trajets',
