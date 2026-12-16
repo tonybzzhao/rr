@@ -1475,3 +1475,42 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    height limits in app.css so compact marks keep their proportions. */
 .jt-card-head { column-gap:6px }
 .jt-service .rr-service-identity { --rr-logo-w:1.4em; gap:4px }
+
+/* A delay adds one shared row above the current clocks. Keep the arrow,
+   departure and arrival on the same line when only one end has changed. */
+.journey-hero:has(.time-delayed){padding-top:var(--inner-pad)!important;container-type:inline-size}
+.journey-summary-time:has(.time-delayed){
+ --clock-height:calc(var(--fs-display) * 1.34);
+ grid-template-rows:auto auto auto auto;row-gap:0;
+}
+.journey-summary-time:has(.time-delayed)>div{display:grid;grid-template-rows:subgrid;grid-row:1/5;min-width:0}
+.journey-summary-time:has(.time-delayed) .journey-arrival{grid-column:3}
+.journey-summary-time:has(.time-delayed) .arrow{grid-column:2;grid-row:1;align-self:end;height:var(--clock-height);margin:0}
+.journey-summary-time:has(.time-delayed) strong{display:flex;align-items:end;font-size:var(--fs-display);text-box:normal}
+.journey-summary-time:has(.time-delayed) .journey-arrival strong{justify-content:end}
+.journey-summary-time strong .time-delayed{display:flex!important;flex-flow:column nowrap!important;align-items:start!important;row-gap:4px!important}
+.journey-summary-time .journey-arrival strong .time-delayed{align-items:end!important}
+.journey-summary-time strong .scheduled-time,.journey-summary-time strong .scheduled-time .time-primary{font-size:var(--fs-primary)!important}
+.journey-summary-time strong .scheduled-time{line-height:1.05}
+.journey-summary-time strong .time-delayed .retime-box,.journey-summary-time:has(.time-delayed) strong>.time-value{
+ display:inline-flex;align-items:center;min-height:var(--clock-height);line-height:1.1;
+}
+/* Use the board's 14:16 ratio for the boxed time, including on mobile. */
+.journey-summary-time strong .time-delayed .retime-box,
+.journey-summary-time strong .time-delayed .retime-box .time-primary{font-size:calc(var(--fs-display) * .875)!important}
+.journey-summary-time strong .time-delayed .retime-box{padding:0 .38em;border-radius:5px!important}
+.journey-summary-time:has(.time-delayed) strong>.time-value .time-primary{text-box:trim-both cap alphabetic}
+.journey-summary-time:has(.time-delayed) .station{grid-row:4}
+/* On a narrow split screen reserve room for the day offset on either end. */
+@container (max-width:254px){
+ .journey-summary-time:has(.time-delayed):has(.day-offset){--fs-display:min(26px,11cqi)}
+}
+
+/* Align the stacked times with the first station line, even when the name wraps. */
+.jt-node:has(>.jt-time .time-delayed){--jt-first-mid:19px}
+.jt-node:has(>.jt-time .time-delayed)>.jt-station{padding-top:calc(var(--jt-first-mid) - var(--fs-primary) * .525)}
+.jt-node>.jt-time:has(.time-delayed){align-self:start}
+.jt-node .jt-time .time-delayed{row-gap:2px}
+.jt-node .jt-time .time-delayed .retime-box,
+.jt-node .jt-time .time-delayed .retime-box .time-primary{font-size:var(--fs-body)!important}
+.jt-node .jt-time .time-delayed .retime-box{padding:3px 5px}
