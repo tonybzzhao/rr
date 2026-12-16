@@ -522,7 +522,7 @@
    if(detail.querySelector('.jt-timeline .rr-alert-banner'))bad('full-width alert box in a journey leg',rrTrainLabel(t));
    j.legs.forEach((leg,i)=>{const a=rrVisibleAlert(leg.train);const head=detail.querySelectorAll('.jt-card-head')[i];if(!head)return;const tip=head.querySelector('.rr-alert-tip');
     if(!a){if(tip)bad('alert badge on a leg without an alert',rrTrainLabel(leg.train));return}
-    na++;const tag=head.querySelector('.jt-status>.status-tag'),btn=tip?.querySelector('button.rr-alert-badge'),pop=tip?.querySelector('.rr-alert-pop');
+    na++;const tag=head.querySelector('.jt-status>.status-tag'),btn=tip?.querySelector('button.rr-alert-badge'),pop=a.kind==='notice'?head.nextElementSibling?.closest('.jt-notice'):tip?.querySelector('.rr-alert-pop');
     if(!tip||!btn||!pop||!tag||tag.nextElementSibling!==tip){bad('journey leg alert not a badge right after the status',rrTrainLabel(leg.train));return}
     const name=(btn.getAttribute('aria-labelledby')||'').split(' ').map(id=>document.getElementById(id)?.textContent||'').join(' ').trim();
     if(!name||(rrActiveLocale!=='fr'&&name!==a.en))bad('journey alert badge without the message as its name',rrTrainLabel(leg.train)+': "'+name+'"');
@@ -531,6 +531,17 @@
      if(gap<4||gap>8)bad('journey alert badge not 4-8 px after the status tag',Math.round(gap)+' px');
      if(Math.abs((rb.top+rb.bottom)/2-(rt.top+rt.bottom)/2)>1)bad('journey alert badge not centred with the status tag',rrTrainLabel(leg.train))}
     if(shown(pop))bad('journey alert message shown before hover / focus / tap',rrTrainLabel(leg.train));
+    if(a.kind==='notice'){
+     const expanded=()=>btn.getAttribute('aria-expanded')==='true';
+     btn.focus();
+     if(shown(pop)||expanded()||btn.getAttribute('aria-controls')!==pop.id)bad('secondary journey notice not collapsed on focus',pop.id);
+     btn.click();
+     if(!shown(pop)||!expanded()||R(pop).top<R(head).bottom-1||R(pop).bottom>R(pop.nextElementSibling).top+1)bad('journey notice does not expand inline',pop.id);
+     btn.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+     if(shown(pop)||expanded())bad('Escape does not close inline notice',pop.id);
+     btn.click();btn.click();if(shown(pop)||expanded())bad('second tap does not collapse notice',pop.id);
+     btn.blur();return
+    }
     btn.focus();if(!shown(pop))bad('journey alert message not shown on focus',rrTrainLabel(leg.train));
     btn.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));if(shown(pop))bad('Escape does not close the journey alert message',rrTrainLabel(leg.train));
     btn.blur();btn.click();if(!shown(pop))bad('tapping the journey alert badge does not show the message',rrTrainLabel(leg.train));
