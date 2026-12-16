@@ -69,18 +69,20 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
    (user 2026-11-22: "show radeland time do not specify it on website"): no zone note. */
 function rrLastSunday(y,m){const d=new Date(Date.UTC(y,m+1,0,1));d.setUTCDate(d.getUTCDate()-d.getUTCDay());return d.getTime()}
 function rrRadelandOffset(ms=Date.now()){const y=new Date(ms).getUTCFullYear();return ms>=rrLastSunday(y,2)&&ms<rrLastSunday(y,9)?0:-60}
-function rrNow(){const ms=Date.now(),d=new Date(ms);return new Date(ms+(rrRadelandOffset(ms)+d.getTimezoneOffset())*60000)}   // local getters read Radeland wall-clock time
+// Read the shifted instant exclusively through UTC fields. A device's
+// daylight-saving gaps and repeated hours never enter the rail calendar.
+function rrNow(){const ms=Date.now();return new Date(ms+rrRadelandOffset(ms)*60000)}
 // How many Radeland calendar days ahead something is that happens rel minutes from now.
 function rrLocalDayOff(rel){return Math.floor((rrNowMinutes()+rel)/1440)}
-function rrDateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function rrDateKey(d){return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`}
 let RR_DAY_KEY=rrDateKey(rrNow());
-function rrNowMinutes(){const d=rrNow();return d.getHours()*60+d.getMinutes()}
+function rrNowMinutes(){const d=rrNow();return d.getUTCHours()*60+d.getUTCMinutes()}
 // Dates: long form "Wednesday, 18/11/2026", short form "Wed, 18/11" (French: "mercredi 18/11/2026", "mer. 18/11").
 const RR_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-function rrDay(offset=0,base=rrNow()){/* dates shown follow Radeland's calendar */const d=new Date(base);d.setHours(12,0,0,0);d.setDate(d.getDate()+offset);return d}
-function rrIsoDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function rrFmtDate(d,long=true){const dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0'),wd=RR_DAYS[d.getDay()];
- return long?`${wd}, ${dd}/${mm}/${d.getFullYear()}`:`${wd.slice(0,3)}, ${dd}/${mm}`}
+function rrDay(offset=0,base=rrNow()){/* dates shown follow Radeland's calendar */const d=new Date(base);d.setUTCHours(12,0,0,0);d.setUTCDate(d.getUTCDate()+offset);return d}
+function rrIsoDate(d){return rrDateKey(d)}
+function rrFmtDate(d,long=true){const dd=String(d.getUTCDate()).padStart(2,'0'),mm=String(d.getUTCMonth()+1).padStart(2,'0'),wd=RR_DAYS[d.getUTCDay()];
+ return long?`${wd}, ${dd}/${mm}/${d.getUTCFullYear()}`:`${wd.slice(0,3)}, ${dd}/${mm}`}
 function rrDayLabel(offset){const d=rrFmtDate(rrDay(offset));return offset===1?'Tomorrow · '+d:d}
 let RR_NOW=rrNowMinutes();
 function rrHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -312,9 +314,8 @@ function rrOpenTrainAt(id,station,ret=null,arrival=false){
  let row;
  if(t.bus){
   const hereIndex=t.route.findIndex(r=>r[0]===st),isArrival=hereIndex===t.route.length-1||(arrival&&hereIndex>0);
-  const hereTime=isArrival?rrBookedArrival(t,hereIndex):t.route[hereIndex][1];
   if(isArrival){viewMode='arrivals';setCurrentStation(st)}
-  row={...t,hereIndex,hereTime,isArrival,boardRel:timeOrdinal(hereTime)+t.offset*1440-RR_NOW};
+  row=rrBusCall(t,hereIndex,isArrival);
  }else row=upcoming(st).find(x=>x.id===id);
  if(!row){viewMode='arrivals';setCurrentStation(st);row=arriving(st).find(x=>x.id===id)}
  if(row)chooseTrain(row,true,ret);
@@ -901,7 +902,7 @@ function rrReplacementPlan(){
   // Estimate road timings from the mapped corridor. No road network or bus
   // bays are published. Never trace a coach across a train ferry crossing.
   const path=getTrainPath(t),ends=routeStopPathEnds.get(t.id);
-  const distances=[],day=rrDay(offset).getDay();
+  const distances=[],day=rrDay(offset).getUTCDay();
   for(let k=0;k<times.length-1;k++){
    const a=ends[k],b=ends[k+1];
    let distance=0,water=!!rrSeaAfter(t,k);
@@ -979,16 +980,72 @@ function rrRoadIcon(){
 function rrRoadLabel(){
  return `<span class="rr-road-note">${rrRoadIcon()}<span>Rail replacement bus</span></span>`;
 }
-function rrReplacementCard(t){
- const bus=rrRoadAt(t);
- if(!bus)return '';
- if(t.bus)return `<div class="rr-road-card">${rrRoadLabel()}</div>`;
- const i=t.hereIndex-bus.start;
- const clock=t.isArrival?rrBookedArrival(bus,i):bus.route[i][1];
- const day=Math.floor(timeOrdinal(t.hereTime)/1440);
- return `<button type="button" class="rr-road-card" data-road="${bus.id}">
-  ${rrRoadLabel()}${timeMarkup(clock,day)}${RR_DISCLOSURE_CHEVRON}
- </button>`;
+// Both a cancelled board row and a journey leg open the same dated bus.
+// The vehicle is the map and calling-list selection, the train is context.
+function rrBusCall(bus,hereIndex,isArrival){
+ const hereTime=isArrival?rrBookedArrival(bus,hereIndex):bus.route[hereIndex][1];
+ return {...bus,hereIndex,hereTime,isArrival,boardRel:timeOrdinal(hereTime)+bus.offset*1440-RR_NOW};
+}
+function rrSelectedBoardRow(row){
+ return selectedTrain?.bus?rrRoadAt(row)?.id===selectedTrain.id:row.id===selectedTrain?.id;
+}
+// Assign the same simulated bus bay for this dated service on every screen.
+// Keep road bays separate from the rail platform inventory.
+// Lettered street stops by direction. The station seed rotates the
+// lettering once per interchange, independent of working, date or language.
+function rrBusBay(t,station){
+ const tier=rrStationTier(station);
+ const count=tier==='national'?6:tier==='major'?4:0;
+ if(!count)return '';
+ const i=t.route.findIndex(([name])=>name===station);
+ if(i<0)return '';
+ const a=S.get(t.route[Math.min(i,t.route.length-2)][0]);
+ const b=S.get(t.route[Math.min(i+1,t.route.length-1)][0]);
+ const [x,y]=a.gisPoint??[a.x,a.y],[u,v]=b.gisPoint??[b.x,b.y];
+ const bearing=Math.atan2(v-y,u-x);
+ const sector=Math.round(bearing*count/(2*Math.PI));
+ const seed=rrHash('stop|'+(S.get(station).station_id??station));
+ const first=Math.floor(rrRandom(seed)()*count);
+ const letter='ABCDEF'[(first+sector+count)%count];
+ return `<span data-rr-fr="Arrêt ${letter}">Bus stop ${letter}</span>`;
+}
+function rrBusBayMarkup(t,station){
+ return `<span class="jt-plat">${rrBusBay(t,station)}</span>`;
+}
+function rrDetailDate(day){
+ const when=day<0?'Yesterday':day>0?'Tomorrow':'Today';
+ return `<div class="depart-date"><span>${when}</span><span>${rrFmtDate(rrDay(day),false)}</span></div>`;
+}
+function rrReplacementSummary(t,here,isArrival,day){
+ const source=t.source,sourceIndex=t.start+here;
+ const booked=isArrival?rrBookedArrival(source,sourceIndex):source.route[sourceIndex][1];
+ const railDay=t.offset+Math.floor(timeOrdinal(booked)/1440);
+ const status='Cancelled';
+ const original={...source,status,dailyAlert:t.offset?null:source.dailyAlert};
+ const operator=rrOpenAccessIdentity(source)??rrSystemLink(source.type,source.network,source);
+ const end=isArrival?t.origin:t.dest;
+ const target=isArrival?source.origin:source.dest;
+ const changed=source.ring||end!==target;
+ const point=isArrival?'Drop-off point':'Pick-up point';
+ const location=rrBusBay(t,t.route[here][0])||'Station forecourt';
+ const fact=(label,value)=>`<div class="fact-row"><dt class="keylabel">${label}</dt><dd class="infoval">${value}</dd></div>`;
+ return `<div class="train-hero rr-replaced" style="--service-color:${rrTrainCss(source)}${rrInk(source)}">
+   <div class="train-hero-top">
+    <div class="service-title"><div ${rrTrainBadgeAttrs(source,'train-number')}>${rrTrainLabel(source)}</div>${statusTag(status)}</div>
+    <div class="train-departure"><div class="depart-time">${delayedTimeMarkup(booked,status,null)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div>
+   ${rrDetailDate(railDay)}</div>
+   </div>
+   <div class="destination-label">${source.ring?'Ring line':isArrival?'From':'To'}</div>
+   <div class="service-dest">${source.ring?rrRingTag(source):rrStnLink(target)}</div>
+  </div>
+  ${rrAlertMarkup(original,'rr-alert-banner')}
+  <dl class="info-grid rr-bus-facts">
+   <div class="rr-bus-clock"><dt>${rrRoadLabel()}</dt><dd>${timeMarkup(t.hereTime,day)}</dd></div>
+   ${changed?fact(isArrival?'From':'To',rrStnLink(end)):''}
+   ${fact(point,location)}
+   ${fact('Operator',operator)}
+   ${!isArrival&&here>0?fact('Origin',rrStnLink(t.origin)):''}
+  </dl>`;
 }
 function rrWithBoardTime(t){
  if(t.bus){
@@ -1091,7 +1148,7 @@ function drawBoard(){
  // Like journeys: a page of trains, then "Show more trains" (no endless scroll).
  const boardKey=currentStation+'|'+viewMode+'|'+serviceFilter;
  if(boardKey!==rrBoardKey){rrBoardKey=boardKey;rrBoardShown=RR_BOARD_PAGE;rrBoardNewList=true}   // a different list (station, departures / arrivals, filter) starts at the top
- const selIndex=selectedTrain?departures.findIndex(t=>t.id===selectedTrain.id):-1;
+ const selIndex=selectedTrain?departures.findIndex(rrSelectedBoardRow):-1;
  if(selIndex>=rrBoardShown)rrBoardShown=Math.ceil((selIndex+1)/RR_BOARD_PAGE)*RR_BOARD_PAGE;   // keep the chosen train visible
  let dividerShown=false;
  // via (user 2026-11-20): always for ring trains; for others only where the direction is not clear - another train on this
@@ -1102,10 +1159,10 @@ function drawBoard(){
   if(rrLocalDayOff(t.boardRel)>0&&!dividerShown){dividerShown=true;const d=document.createElement('div');d.className='rr-day-divider';d.textContent=rrDayLabel(1);board.append(d)}
   const row=document.createElement('button');
   row.type='button';
-  row.className='trainrow'+(selectedTrain?.id===t.id?' selected':'');
+  row.className='trainrow'+(rrSelectedBoardRow(t)?' selected':'');
   row.style.setProperty('--service-color',rrTrainCss(t));
   row.innerHTML=`<span class="row-time">${stopTimeMarkup(t,t.hereIndex,null,isArrival)}</span>${rrBadge(t)}<span><span class="dest"><span>${rrDestText(t,isArrival)}</span></span>${(()=>{const v=viaOf.get(t.id),full=t.ring||ways.get(rrDestText(t,isArrival)).size>1,sh=t.ring?[]:full?v:v.filter(rrIsAirport);return sh.length||t.fast||t.ring?`<span class="row-via">${rrFastTag(t)}${rrRingTag(t)}${sh.length?`<span>via ${sh.map(rrStnText).join(' · ')}</span>`:''}</span>`:''})()}<span class="rowstatus">${statusTag(rrBoardStatus(t,isArrival))}${rrRoadAt(t)?rrRoadIcon():''}${rrCrowdMarkup(t,t.hereIndex)}</span></span><span class="platform">${rrBoardPlatform(t,currentStation)}</span>`;
-  row.addEventListener('click',()=>selectedTrain?.id===t.id?clear():chooseTrain(t));   // a second click deselects: map back to default
+  row.addEventListener('click',()=>rrSelectedBoardRow(t)?clear():chooseTrain(t));   // a second click deselects: map back to default
   board.append(row);
  }
  if(rrBoardShown<departures.length)rrAppendMoreResults('Show more trains',()=>{
@@ -1304,10 +1361,10 @@ function rrCheckInHere(t,i,last=t.route.length-1){if(t.bus)return false;const ai
    city check-in already closed ... do not show this"). City check-in keeps the station's RR Services hours. `date` is the calendar day
    the train's times count from at that stop; times past midnight (ordinal >= 1440) roll into the next day. */
 function rrCheckInOpenAt(name,ord,date){const h=STATION_HOURS[rrStationTier(name)]?.['RR Services'];if(!h)return false;
- const day=(date.getDay()+Math.floor(ord/1440))%7,m=((ord%1440)+1440)%1440,t=rrHoursOn(h,day);return !!t&&m>=t[0]&&m<t[1]}
+ const day=(date.getUTCDay()+Math.floor(ord/1440))%7,m=((ord%1440)+1440)%1440,t=rrHoursOn(h,day);return !!t&&m>=t[0]&&m<t[1]}
 function rrCheckInShown(t,i,last,date){return rrCheckInHere(t,i,last)&&rrCheckInOpenAt(t.route[i][0],stopOrdinal(t,i),date)}
 /* train details: the day the current stop's time falls on, and every other stop counted from it */
-function rrTrainDayBase(t){const here=rrTrainProgressIndex(t);const d=rrDay(rrLocalDayOff(t.boardRel||0));d.setDate(d.getDate()-Math.floor(stopOrdinal(t,Math.max(0,here))/1440));return d}
+function rrTrainDayBase(t){const here=rrTrainProgressIndex(t);const d=rrDay(rrLocalDayOff(t.boardRel||0));d.setUTCDate(d.getUTCDate()-Math.floor(stopOrdinal(t,Math.max(0,here))/1440));return d}
 function rrCheckInHint(){return `<span class="rr-checkin-hint"><svg class="rr-checkin-icon" aria-hidden="true" focusable="false"><use href="#rr-picto-city-check-in"></use></svg><span>City check-in available</span></span>`}
 function rrCheckInNote(name){const a=(rrCityCheckIn(name)||[]).map(rrAirportName),j=(xs,w)=>xs.length>1?xs.slice(0,-1).join(', ')+' '+w+' '+xs.at(-1):xs[0]||'';
  return [`Check in your bags here for flights from ${j(a.map(x=>x[0]),'and')}`,`Enregistrez vos bagages ici pour les vols au départ ${a.map(x=>/^Aéroport /.test(x[1])?'de l’aéroport '+x[1].slice(9):'de '+x[1]).join(' et ')}`]}
@@ -1328,7 +1385,7 @@ function rrStationTier(name){return NATIONAL_HUBS.has(name)?'national':MAJOR_STA
 function rrHoursOn(h,day){return day===0?h.sun:day===6?h.sat:h.wk}
 function rrClock(m){return m>=1440?'24:00':rrMinutesToInput(m)}
 function rrOpenStatus(h){
- const d=rrNow(),day=d.getDay(),now=d.getHours()*60+d.getMinutes(),t=rrHoursOn(h,day);
+ const d=rrNow(),day=d.getUTCDay(),now=d.getUTCHours()*60+d.getUTCMinutes(),t=rrHoursOn(h,day);
  if(t&&t[0]===0&&t[1]>=1440)return{open:true,text:'Open 24 hours'};
  if(t&&now>=t[0]&&now<t[1])return{open:true,text:'Open now · closes '+rrClock(t[1])};
  for(let k=0;k<8;k++){const dd=(day+k)%7,tt=rrHoursOn(h,dd);if(!tt||(k===0&&now>=tt[0]))continue;
@@ -1827,7 +1884,7 @@ const RR_ALERT_SEASONAL={
  summer:[['a speed restriction because of high rail temperatures','une limitation de vitesse due à la chaleur']],
  spring:[]
 };
-function rrSeason(){const m=rrNow().getMonth();return m>=8&&m<=10?'autumn':m===11||m<=1?'winter':m>=5&&m<=7?'summer':'spring'}
+function rrSeason(){const m=rrNow().getUTCMonth();return m>=8&&m<=10?'autumn':m===11||m<=1?'winter':m>=5&&m<=7?'summer':'spring'}
 function rrAlertCause(t,r){
  const pool=[...RR_ALERT_CAUSES,...RR_ALERT_SEASONAL[rrSeason()],...RR_ALERT_SEASONAL[rrSeason()]];
  const [en,fr,works=false]=pool[Math.floor(r()*pool.length)];
@@ -2084,20 +2141,14 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  // The selected clock already has a date. Other calls count from that
  // date, including when a delay has moved the selected call past midnight.
  const booked=isArrival?rrBookedArrival(t,here):t.route[here][1];
- const callDay=Math.floor((timeOrdinal(booked)+stopDelay(t,here))/1440);
- const callTime=i=>stopTimeMarkup(t,i,i===here?null:callDay,i===t.route.length-1||(i===here&&isArrival));
+ const original=t.bus?(isArrival?rrBookedArrival(t.source,t.start+here):t.source.route[t.start+here][1]):booked;
+ const callDay=Math.floor((timeOrdinal(original)+stopDelay(t,here))/1440);
+ const callTime=i=>stopTimeMarkup(t,i,i===here&&!t.bus?null:callDay,i===t.route.length-1||(i===here&&isArrival));
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
  const fold=here>=5?here-2:0,ckDay=rrTrainDayBase(t);
  const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${callTime(i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:rrFerryCall(t,i)}</div>`).join('');
- detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${!t.bus&&(t.type==='Regio'||t.type==='Local')?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${callTime(here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div></div></div><div class="depart-date">${rrLocalDayOff(t.boardRel||0)>0?'Tomorrow':rrLocalDayOff(t.boardRel||0)<0?'Yesterday':'Today'} · ${rrFmtDate(rrDay(rrLocalDayOff(t.boardRel||0)),false)}</div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}${rrReplacementCard(t)}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval" data-rr-live-status="${rrBoardStatus(t,isArrival)}">${statusTag(rrBoardStatus(t,isArrival))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${!t.bus&&t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl><div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${t.bus?'':rrCoachFormation(t)}`;
- if(t.bus){
-  const facts=detail.querySelector('.info-grid');
-  facts.querySelector('.fact-row')?.remove();
-  facts.querySelector('[data-rr-live-status]')?.closest('.fact-row')?.remove();
- }
- detail.querySelector('[data-road]')?.addEventListener('click',e=>{
-  rrOpenTrainAt(e.currentTarget.dataset.road,currentStation,null,isArrival);rrSyncHash();
- });
+ const summary=t.bus?rrReplacementSummary(t,here,isArrival,callDay):`<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${t.type==='Regio'||t.type==='Local'?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${callTime(here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div>${rrDetailDate(rrLocalDayOff(t.boardRel||0))}</div></div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval" data-rr-live-status="${rrBoardStatus(t,isArrival)}">${statusTag(rrBoardStatus(t,isArrival))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl>`;
+ detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}${summary}<div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${t.bus?'':rrCoachFormation(t)}`;
  if(rrTrainReturn?.trainId===t.id){const ret=rrTrainReturn;$('backToJourney').addEventListener('click',()=>rrReturnToJourney(ret))}
  detail.querySelector('.rr-formation')?.addEventListener('click',event=>rrSelectCoach(event,t));
  rrFitFerrySpine();requestAnimationFrame(rrEnsureCoachVisible);
@@ -2106,7 +2157,10 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  detail.querySelectorAll(".stop-station").forEach(btn=>btn.addEventListener("click",()=>{const station=t.route[Number(btn.dataset.stopIndex)][0];const returnTrain={train:t,station:currentStation,boardMode:viewMode,journeyReturn:rrTrainReturn};setCurrentStation(station);fillStationInfo(station,returnTrain)}));
 }
 let rrTrainReturn=null;   // the journey a train page was opened from (its train number in a journey result), for Back to journey
-function chooseTrain(t,openDrawer=true,ret=null){rrTrainReturn=ret&&{...ret,trainId:t.id};rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;selectedTrain=t;routeOutline=rrOutline(t);selectedPath=getTrainPath(t);selectedNames=t.route.map(r=>r[0]);routeColor=rrMapColor(t);manualTrace=false;fillDetails(t);detail.scrollTop=0;drawBoard();drawRoute();drawMap();if(openDrawer){app.classList.add('detail-open');requestAnimationFrame(()=>{resize();focusRoute()})}}
+function chooseTrain(t,openDrawer=true,ret=null){
+ const replacement=rrRoadAt(t);
+ if(replacement&&!t.bus)t=rrBusCall(replacement,t.hereIndex-replacement.start,!!t.isArrival);
+ rrTrainReturn=ret&&{...ret,trainId:t.id};rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;selectedTrain=t;routeOutline=rrOutline(t);selectedPath=getTrainPath(t);selectedNames=t.route.map(r=>r[0]);routeColor=rrMapColor(t);manualTrace=false;fillDetails(t);detail.scrollTop=0;drawBoard();drawRoute();drawMap();if(openDrawer){app.classList.add('detail-open');requestAnimationFrame(()=>{resize();focusRoute()})}}
 function clear(){rrLocalSystem=null;rrFocusSystem=null;selectedJourney=null;selectedLegPaths=[];selectedRouteLine=null;selectedTrain=null;selectedPath=[];selectedNames=currentStation?[currentStation]:[];manualTrace=false;routeWorld.replaceChildren();drawBoard();$('focusRoute').hidden=true;detail.innerHTML=`<div class="empty">Select ${viewMode==='arrivals'?'an arrival':'a departure'}.</div>`;app.classList.remove('detail-open');requestAnimationFrame(resize);drawMap()}
 // The first traversal orients both lanes, even when the return leg runs backwards.
 // Only the lookup key is undirected. Survey point IDs carry no direction.
@@ -4317,7 +4371,7 @@ function setViewMode(mode){
 }
 function rrTimeInputMinutes(v){const m=String(v||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):RR_NOW}
 function rrMinutesToInput(n){n=((n%1440)+1440)%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
-function rrJourneyDate(value=$('journeyWhenDate').value){const m=value.match(/^(\d{4})-(\d\d)-(\d\d)$/);return m?new Date(+m[1],+m[2]-1,+m[3],12):rrDay(0)}
+function rrJourneyDate(value=$('journeyWhenDate').value){const m=value.match(/^(\d{4})-(\d\d)-(\d\d)$/);return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12)):rrDay(0)}
 function rrJourneyDayOffset(date=rrJourneyDate()){return Math.max(0,Math.round((date-rrDay(0))/864e5))}
 function rrSyncWhenTabs(){const v=$('journeyWhenMode').value;document.querySelectorAll('.rr-when-tab').forEach(b=>{const on=b.dataset.when===v;b.classList.toggle('active',on);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1})}
 function rrSyncWhenDate(){rrSyncWhenTabs();$('journeyWhenDateLabel').textContent=rrJourneyDayOffset()===0?'Today':rrFmtDate(rrJourneyDate(),false)}
@@ -4528,7 +4582,7 @@ function rrSearchJourneyResults(query){
 }
 function rrJourneyRelativeDate(day){
  const date=rrJourneyDate(appliedJourneyQuery?.when?.date ?? rrJourneyWhen().date);
- date.setDate(date.getDate()+day);
+ date.setUTCDate(date.getUTCDate()+day);
  return date;
 }
 function rrJourneyDayDivider(day){
@@ -4650,7 +4704,7 @@ function renderJourneyResults(){
  }
  if(!from||!to){$('journeyCount').textContent='';board.innerHTML='<div class="empty">Choose a From and a To station.</div>';return}
  const list=rrJourneyWindow(journeyResults).slice(0,JOURNEY_MAX_RESULTS);
- {const w=query.when,off=rrJourneyDayOffset(rrJourneyDate(w.date));$('journeyCount').innerHTML=`<span>${list.length} ${list.length===1?'journey':'journeys'}</span><span class="jr-sep">·</span><span class="jr-when"><span>${w.mode==='arrive'?'Arrive by':'Depart after'}</span> <span class="jr-time">${rrMinutesToInput(w.time)}</span></span><span class="jr-sep">·</span><span>${off===0?'Today':off===1?'Tomorrow':rrFmtDate(rrJourneyDate(w.date),false)}</span>`}
+ {const w=query.when,off=rrJourneyDayOffset(rrJourneyDate(w.date));$('journeyCount').innerHTML=`<span>${list.length} ${list.length===1?'journey':'journeys'}</span><span class="jr-when"><span class="jr-sep" aria-hidden="true">·</span><span>${w.mode==='arrive'?'Arrive by':'Depart after'}</span> <span class="jr-time">${rrMinutesToInput(w.time)}</span></span><span class="jr-date"><span class="jr-sep" aria-hidden="true">·</span>${off===0?'Today':off===1?'Tomorrow':rrFmtDate(rrJourneyDate(w.date),false)}</span>`}
  if(from===to){board.innerHTML='<div class="empty">Choose two different stations.</div>';return}
  if(!list.length){
   board.innerHTML='<div class="empty journey-no-results"><div>No journeys match your search.</div></div>';
@@ -4754,11 +4808,11 @@ function rrPlatformMarkup(p,old=''){if(!p)return '<span class="jt-plat"></span>'
 function rrJourneyNode(leg,t,index,name,kind,spineIn,spineOut,legIndex,lastIdx,ckDay){
  // kind: board | alight. spineIn/spineOut: none | solid | dot
  const ck=kind==='board'&&!!ckDay&&rrCheckInHere(t,index,lastIdx)&&rrCheckInOpenAt(name,stopOrdinal(t,index)%1440,ckDay);   /* ckDay: the calendar day of this boarding */
- return `<li class="jt-row jt-node jt-${kind}${ck?' has-checkin':''}"><div class="jt-time">${rrJourneyStopTime(leg,index,rrJourneyDay,t)}</div><div class="jt-spine jt-in-${spineIn} jt-out-${spineOut}" aria-hidden="true"><span class="jt-dot"></span></div><button type="button" class="jt-station stop-station" data-leg="${legIndex}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${rrPlatformMarkup(rrPlatformAt(t,name),rrPlatformChangedFrom(t,name))}${ck?`<div class="jt-spine jt-in-${spineOut} jt-out-${spineOut} jt-spine-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</li>`;
+ return `<li class="jt-row jt-node jt-${kind}${ck?' has-checkin':''}"><div class="jt-time">${rrJourneyStopTime(leg,index,rrJourneyDay,t)}</div><div class="jt-spine jt-in-${spineIn} jt-out-${spineOut}" aria-hidden="true"><span class="jt-dot"></span></div><button type="button" class="jt-station stop-station" data-leg="${legIndex}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${t.bus?rrBusBayMarkup(t,name):rrPlatformMarkup(rrPlatformAt(t,name),rrPlatformChangedFrom(t,name))}${ck?`<div class="jt-spine jt-in-${spineOut} jt-out-${spineOut} jt-spine-cont" aria-hidden="true"></div>${rrCheckInHint()}`:''}</li>`;
 }
 function rrJourneyBoardDay(leg){
  const date=rrJourneyDate(appliedJourneyQuery?.when?.date ?? rrJourneyWhen().date);
- date.setDate(date.getDate()+Math.floor(leg.dep/1440));
+ date.setUTCDate(date.getUTCDate()+Math.floor(leg.dep/1440));
  return date;
 }
 function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
@@ -4793,7 +4847,7 @@ function fillJourneyDetails(j){rrJourneyDay=rrJourneyBase(j);
   if(calls.length){
    rows+=`<li class="jt-calls" id="${callsId}" hidden><ol class="jt-calls-list">${seaCalls.has(leg.fromIdx)?rrJourneyFerry():''}${calls.map(([name],i)=>{
     const k=leg.fromIdx+1+i;
-    return `<li class="jt-row jt-call"><div class="jt-time">${rrJourneyStopTime(leg,k,rrJourneyDay,t)}</div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"><span class="jt-tick"></span></div><button type="button" class="jt-station stop-station" data-leg="${index}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${rrPlatformMarkup(t.platforms?.[name]||'',rrPlatformChangedFrom(t,name))}</li>`+(seaCalls.has(k)?rrJourneyFerry():'');
+    return `<li class="jt-row jt-call"><div class="jt-time">${rrJourneyStopTime(leg,k,rrJourneyDay,t)}</div><div class="jt-spine jt-in-solid jt-out-solid" aria-hidden="true"><span class="jt-tick"></span></div><button type="button" class="jt-station stop-station" data-leg="${index}" data-name="${encodeURIComponent(name)}" title="View station">${name}</button>${t.bus?rrBusBayMarkup(t,name):rrPlatformMarkup(t.platforms?.[name]||'',rrPlatformChangedFrom(t,name))}</li>`+(seaCalls.has(k)?rrJourneyFerry():'');
    }).join('')}</ol></li>`;
   }
   if(!calls.length&&seaCalls.size)rows+=rrJourneyFerry();
@@ -4856,7 +4910,7 @@ $('journeyWhenNow').addEventListener('click',()=>{$('journeyWhenMode').value='de
 function rrRefreshOpenDetails(runningChanged, dayChanged){
  const top=detail.scrollTop;
  const badge=detail.querySelector('[data-rr-live-status]');
- if(selectedTrain&&(badge||selectedTrain.bus)){
+ if(selectedTrain&&(badge||selectedTrain.bus&&detail.querySelector('.rr-bus-facts'))){
   const live=rrRoad.byId.get(selectedTrain.id)||TRAINS.find(t=>t.id===selectedTrain.id);
   if(!live&&selectedTrain.bus)return clear();
   if(!live)return;
@@ -4865,6 +4919,7 @@ function rrRefreshOpenDetails(runningChanged, dayChanged){
   const needsRefresh=dayChanged||updated.status!==selectedTrain.status||updated.tomorrow!==selectedTrain.tomorrow;
   selectedTrain=updated;
   if(needsRefresh){
+   if(!updated.bus&&rrRoadAt(updated)){chooseTrain(updated,false,rrTrainReturn?.journey?rrTrainReturn:null);return}
    fillDetails(updated);
   }else{
    if(updated.bus)return;
@@ -4886,8 +4941,13 @@ function rrRefreshOpenDetails(runningChanged, dayChanged){
 setInterval(()=>{
  const before=TRAINS.map(t=>t.status).join('|');
  const now=rrNow(),key=rrDateKey(now),dayChanged=key!==RR_DAY_KEY;
- RR_NOW=now.getHours()*60+now.getMinutes();
- if(dayChanged){RR_DAY_KEY=key;rrApplyDailyOperations();rrAssignDailyAlerts();rrRebuildRoad();
+ RR_NOW=now.getUTCHours()*60+now.getUTCMinutes();
+ if(dayChanged){
+  const dateInput=$('journeyWhenDate');
+  dateInput.min=key;
+  if(!dateInput.value||dateInput.value<key)dateInput.value=key;
+  rrSyncWhenDate();
+  RR_DAY_KEY=key;rrApplyDailyOperations();rrAssignDailyAlerts();rrRebuildRoad();
   if(viewMode==='journeys'&&appliedJourneyQuery)searchJourneys();
  }else rrRefreshLiveStatus();
  if(viewMode!=='journeys'){const top=board.scrollTop;drawBoard();board.scrollTop=top}
@@ -5106,6 +5166,7 @@ const rrFrenchExact=Object.freeze({
  'Two RX4D units in multiple at busy times.':'Deux unités RX4D en unités multiples aux heures chargées.',
  'Departures':'Départs','Arrivals':'Arrivées','Journeys':'Trajets',
  'Available journeys':'Trajets disponibles','Choose another station':'Choisir une autre gare','Station information':'Informations sur la gare',
+ 'Pick-up point':'Départ du car','Drop-off point':'Arrivée du car','Station forecourt':'Parvis de la gare',
  'Train details':'Détails du train','Network details':'Détails du réseau','Crowding':'Affluence','Not busy':'Peu fréquenté','Busy':'Fréquenté','Very busy':'Très fréquenté','Ring line':'Ligne circulaire','Outer circle: down the list':'Circulaire extérieure : vers le bas','Inner circle: up the list':'Circulaire intérieure : vers le haut','only':'uniquement','Lines':'Lignes','lines':'lignes','stations':'gares','interchanges':'correspondances','more interchanges':'autres correspondances','Change for Mainline and Regio':'Correspondances Magistrale et Régional','Service hours':'Horaires de service','First train':'Premier train','Last train':'Dernier train','Journey details':'Détails du trajet',
  'Train information':'Informations sur le train','View route':'Itinéraire',
  'Find trains':'Rechercher','Searching…':'Recherche…','Reset':'Effacer','Edit':'Modifier','Edit search':'Modifier la recherche','From':'Départ','To':'Arrivée',
@@ -5232,7 +5293,7 @@ function rrFrenchText(source){
   .replace(/^(\d+) stops$/,'$1 arrêts').replace(/^1 stop$/,'1 arrêt').replace(/^Non-stop$/,'Sans arrêt')
   .replace(/\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), (\d\d\/\d\d\/\d{4})/g,(_,d,n)=>RR_DAYS_FR[RR_DAYS.indexOf(d)]+' '+n)
   .replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (\d\d\/\d\d)\b/g,(_,d,n)=>RR_DAYS_FR[RR_DAYS.findIndex(x=>x.startsWith(d))].slice(0,3)+'. '+n)
-  .replace(/^Tomorrow · /,'Demain · ').replace(/^Today · /,'Aujourd’hui · ')
+  .replace(/^Tomorrow · /,'Demain · ').replace(/^Today · /,'Aujourd’hui · ').replace(/^Yesterday · /,'Hier · ')
   .replace(/^(\d+) departures a day$/,'$1 départs par jour').replace(/^1 departure a day$/,'1 départ par jour').replace(/^(\d+) platforms$/,'$1 voies')
   .replace(/^Open now · closes (\S+)$/,'Ouvert · ferme à $1').replace(/^Closed · opens tomorrow (\S+)$/,'Fermé · ouvre demain à $1').replace(/^Closed · opens (\d\d:\d\d)$/,'Fermé · ouvre à $1')
   .replace(/^Closed · opens (Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\S+)$/,(_,d,t)=>'Fermé · ouvre '+RR_DAYS_FR[RR_DAYS.findIndex(x=>x.startsWith(d))]+' à '+t)
@@ -5784,8 +5845,8 @@ rrSyncHash();
    clearTimeout(timer);
    if(document.hidden)return;
    const now=rrNow();
-   const hhmm=digits(now.getHours())+':'+digits(now.getMinutes());
-   const ss=digits(now.getSeconds());
+   const hhmm=digits(now.getUTCHours())+':'+digits(now.getUTCMinutes());
+   const ss=digits(now.getUTCSeconds());
    if(hours.textContent!==hhmm)hours.textContent=hhmm;
    seconds.dataset.seconds=ss;
    clock.dateTime=hhmm+':'+ss;

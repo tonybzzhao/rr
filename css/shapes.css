@@ -464,7 +464,11 @@ body,.app{background:var(--rr-canvas)}
 /* Journey date: short-form label over a native date picker */
 .rr-when-date{position:relative;flex:0 0 auto!important;display:flex;align-items:center;padding:0 10px;font-size:13px;color:var(--ink-strong);white-space:nowrap;cursor:pointer}
 .rr-when-date input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
-.depart-date{text-align:right;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;white-space:nowrap}
+/* Keep the date with its label. On compact panels wrap between the
+   relative and calendar dates, leaving the separator off the line end. */
+.depart-date{display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:9px;overflow:clip;text-align:right;font-weight:500;color:var(--muted);line-height:1.25;white-space:nowrap}
+.depart-date>span:first-child{position:relative}
+.depart-date>span:first-child::after{content:"·";position:absolute;left:100%;width:9px;text-align:center}
 
 /* Journey results: a summary card (route as a mini line, then count and search time) */
 .journey-results-head{margin:0 0 var(--rr-gap)!important;padding:var(--rr-card-pad)!important;border-radius:var(--rr-radius-card);background:var(--surface);box-shadow:var(--rr-card-shadow)}
@@ -508,9 +512,11 @@ body,.app{background:var(--rr-canvas)}
   white-space:nowrap;color:var(--muted-slate);font-size:var(--fs-small);
 }
 .journey-pair-time .rr-action-icon{width:14px;height:14px;flex-basis:14px}
-.journey-results-head .journey-count{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--stroke-soft);font-size:12px;color:var(--muted-slate)}
+.journey-results-head .journey-count{display:flex;flex-wrap:wrap;align-items:center;gap:3px 16px;line-height:1.25;overflow:clip;margin-top:12px;padding-top:10px;border-top:1px solid var(--stroke-soft);font-size:12px;color:var(--muted-slate)}
 .journey-results-head .jr-time{font-weight:700;color:var(--ink-strong);font-variant-numeric:tabular-nums}
-.journey-results-head .jr-sep{color:var(--text-faint)}
+/* A separator falls outside the clipped row when the next item wraps. */
+.journey-results-head :is(.jr-when,.jr-date){position:relative;white-space:nowrap}
+.journey-results-head .jr-sep{position:absolute;inset-inline-end:100%;width:16px;text-align:center;color:var(--text-faint)}
 
 /* Journey controls share one 13px size; the time box only fits HH:MM */
 .side-controls .picker-input,.journey-when select,.journey-when input,.rr-when-date,.direct-filter{font-size:13px!important}
@@ -982,9 +988,10 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
  .journey-times:has(.time-delayed) .time-primary{text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
 }
 .journey-times:has(.time-delayed) .journey-clock:last-child{text-align:right}
-.journey-times:has(.time-delayed):has(.journey-departure-date){row-gap:2px}
-.journey-times:has(.time-delayed) .journey-clock:has(.journey-departure-date){display:contents}
-.journey-times:has(.time-delayed) .journey-departure-date{grid-column:1;grid-row:2}
+/* A prior-day caption occupies its own row beneath the clock. */
+.journey-times:has(.journey-departure-date){row-gap:2px}
+.journey-times .journey-clock:has(.journey-departure-date){display:contents}
+.journey-times .journey-departure-date{grid-column:1;grid-row:2;line-height:1.25;white-space:nowrap}
 .journey-clock .time-delayed{flex-wrap:nowrap!important}
 @container (max-width:310px){
  .journey-times:has(.time-delayed):has(.day-offset),
@@ -1551,13 +1558,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 
 /* A delay adds one shared row above the current clocks. Keep the arrow,
    departure and arrival on the same line when only one end has changed. */
-.journey-hero:has(.time-delayed){padding-top:var(--inner-pad)!important;container-type:inline-size}
-.journey-summary-time:has(.time-delayed){
+.journey-hero:has(.time-delayed){padding-top:calc(var(--inner-pad) + 4px)!important;container-type:inline-size}
+.journey-summary-time:has(.time-delayed,.journey-departure-date){
  --clock-height:calc(var(--fs-display) * 1.34);
  grid-template-rows:auto auto auto auto;row-gap:0;
 }
-.journey-summary-time:has(.time-delayed)>div{display:grid;grid-template-rows:subgrid;grid-row:1/5;min-width:0}
-.journey-summary-time:has(.time-delayed) .journey-arrival{grid-column:3}
+.journey-summary-time:has(.time-delayed,.journey-departure-date)>div{display:grid;grid-template-rows:subgrid;grid-row:1/5;min-width:0}
+.journey-summary-time:has(.time-delayed,.journey-departure-date) .journey-arrival{grid-column:3}
 .journey-summary-time:has(.time-delayed) .arrow{grid-column:2;grid-row:1;align-self:end;height:var(--clock-height);margin:0}
 .journey-summary-time:has(.time-delayed) strong{display:flex;align-items:end;font-size:var(--fs-display);text-box:normal}
 .journey-summary-time:has(.time-delayed) .journey-arrival strong{justify-content:end}
@@ -1569,11 +1576,31 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 }
 .journey-summary-time strong .time-delayed .retime-box{min-height:var(--clock-height)!important;border-radius:5px!important}
 .journey-summary-time:has(.time-delayed) strong>.time-value .time-primary{text-box:trim-both cap alphabetic}
-.journey-summary-time:has(.time-delayed) .station{grid-row:4}
+.journey-summary-time:has(.time-delayed,.journey-departure-date) .station{grid-row:4}
 /* On a narrow split screen reserve room for the day offset on either end. */
 @container (max-width:254px){
  .journey-summary-time:has(.time-delayed):has(.day-offset){--fs-display:min(24px,11cqi)}
 }
+
+/* Show a single revision inline, original first. Keep the stacked
+   treatment for narrow splits, day offsets and two delayed endpoints. */
+@container (min-width:236px){
+ .journey-summary-time:has(.time-delayed):not(:has(.day-offset)):not(:has(>div:first-child .time-delayed):has(.journey-arrival .time-delayed)){
+  --fs-display:clamp(21px,8.9cqi,28px);
+  margin-top:calc(2.5px - var(--fs-display) * .34);
+  & strong .time-delayed{
+   --clock-old:clamp(13px,5.2cqi,16px);
+   flex-flow:row nowrap!important;align-items:center!important;gap:clamp(4px,1.8cqi,7px)!important
+  }
+  & strong .scheduled-time{display:inline-flex;align-items:center}
+ }
+}
+
+.journey-summary-time .journey-departure-date{line-height:1.25}
+/* Keep the first and last visible digits inset when the timeline begins
+   or ends with a two-line clock. Ordinary rows retain their padding. */
+.jt-timeline:has(>.jt-leg:first-child .jt-board>.jt-time .time-delayed){padding-top:calc(var(--rr-card-pad) + 2px)!important}
+.jt-timeline:has(>.jt-leg:last-child .jt-alight>.jt-time .time-delayed){padding-bottom:calc(var(--rr-card-pad) - 1px)!important}
 
 /* Align the stacked times with the first station line, even when the name wraps. */
 .jt-node:has(>.jt-time .time-delayed){--jt-first-mid:19px}
@@ -1586,7 +1613,8 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-road-note{display:inline-flex;align-items:center;gap:6px;line-height:1.35;min-width:0}
 .jt-card>.rr-road-note,.journey-row-meta>.rr-road-note{color:var(--muted-slate);font-size:var(--fs-small);font-weight:var(--fw-regular)}
 .jt-card>.rr-road-note{display:flex;margin-top:8px}
-.rr-road-card{display:flex;gap:6px;align-items:center;box-sizing:border-box;width:100%;background:var(--rr-canvas);color:inherit;border:0;border-radius:12px;margin:0 0 var(--tray-pad);padding:var(--inner-pad);text-align:left;font:inherit;font-weight:var(--fw-bold);line-height:1.4}
-.rr-road-card .time-value{margin-inline-start:auto}
-.rr-road-card .jt-chevron{transform:none;color:var(--muted-slate)}
-button.rr-road-card{cursor:pointer}
+.train-hero.rr-replaced .service-title{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.rr-bus-clock,.rr-bus-clock dt{display:flex;align-items:center}
+.rr-bus-clock{grid-column:1/-1;justify-content:space-between;gap:10px;padding-bottom:6px;font-weight:var(--fw-bold);line-height:1.35}
+.rr-bus-clock dd{margin:0;flex:none;font-size:var(--fs-primary)}
+.rr-bus-clock dt{min-width:0}
