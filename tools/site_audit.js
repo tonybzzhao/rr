@@ -30,6 +30,15 @@
    await new Promise(r=>setTimeout(r,16));
   }
  };
+ // Raw timetable fixtures need the selected boarding index, just like a clicked row.
+ const openAuditedTrain=(t,...args)=>{
+   if(!Number.isInteger(t.hereIndex)){
+    const hereIndex=t.route.findIndex(([n])=>n===currentStation);
+    if(hereIndex<0)throw Error('Audit train missing current station '+currentStation);
+    t={...t,hereIndex};
+   }
+   return chooseTrain(t,...args)
+ };
  const edge=new Set();for(const [a,b] of E){edge.add(a+'_'+b);edge.add(b+'_'+a)}
  const deg=new Map();for(const [a,b] of E){deg.set(a,(deg.get(a)||0)+1);deg.set(b,(deg.get(b)||0)+1)}
  // lakes and sea: water rings big enough not to be a river (a river crossing is a bridge)
@@ -107,8 +116,8 @@
     for(let a=t.parentElement;a;a=a.parentElement){const cs=getComputedStyle(a),top=a===document.documentElement;if(!top&&cs.overflowX==='visible'&&cs.overflowY==='visible')continue;
      const c=top?{left:0,top:0,right:innerWidth,bottom:innerHeight}:a.getBoundingClientRect();if(!inside(l,c))break;ng++;if(!inside(g,c))bad('airport glyph cropped',view+': '+t.data.trim()+' in '+(a.className||a.tagName));break}}};
   const st0=currentStation,ap=[...S.keys()].filter(n=>rrIsAirport(n)&&TRAINS.some(t=>t.route.some(r=>r[0]===n)));
-  for(const a of ap.slice(0,4)){setCurrentStation(a);await scan('board '+a);const t=upcoming(a)[0];if(t){chooseTrain(t);detail.scrollTop=0;await scan('train at '+a)}}
-  const ta=TRAINS.find(t=>rrIsAirport(t.dest));if(ta){setCurrentStation(ta.route[0][0]);chooseTrain(ta);detail.scrollTop=0;await scan('train to '+ta.dest)}
+  for(const a of ap.slice(0,4)){setCurrentStation(a);await scan('board '+a);const t=upcoming(a)[0];if(t){openAuditedTrain(t);detail.scrollTop=0;await scan('train at '+a)}}
+  const ta=TRAINS.find(t=>rrIsAirport(t.dest));if(ta){setCurrentStation(ta.route[0][0]);openAuditedTrain(ta);detail.scrollTop=0;await scan('train to '+ta.dest)}
   if(st0)setCurrentStation(st0);out.counts['airport glyphs checked']=ng}
 // the journey Reset leaves an empty planner on Journeys (Regio network pages removed 2026-11-22)
 {let nn=0;const nets=[...new Set(TRAINS.filter(t=>t.type==='Regio').map(t=>t.network))];
@@ -148,7 +157,7 @@
    if(a){const an=a.route.map(r=>r[0]);let k=0;for(const [n] of t.route){k=an.indexOf(n,k);if(k<0)break;k++}if(k<0||t.route.length>=a.route.length)bad('fast Local train: its stops are not a shorter subset of the all-stations train',t.id)}}
   for(const t of fs.slice(0,6)){viewMode='departures';setCurrentStation(t.route[0][0]);const j=departures.findIndex(x=>x.id===t.id),rows=[...board.querySelectorAll('.trainrow')];
    if(j>=0&&rows[j]){nf++;if(!rows[j].querySelector('.rr-fast-tag'))bad('fast train without "Fast" on the board',t.id)}
-   chooseTrain(t,false);if(!detail.querySelector('.service-dest .rr-fast-tag'))bad('fast train without "Fast" by its destination',t.id);
+   openAuditedTrain(t,false);if(!detail.querySelector('.service-dest .rr-fast-tag'))bad('fast train without "Fast" by its destination',t.id);
    if(/does not stop|Not stopping at/.test(detail.textContent))bad('calling list names stations the train does not call at',t.id)}
   selectedTrain=null;setCurrentStation(st0);out.counts['fast Local trains checked']=fs.length;out.counts['fast board rows checked']=nf}
 // a Regio or Local train names the airport it calls at on the way in its board "via" (user 2026-11-21)
@@ -180,8 +189,8 @@
    outer:for(let i=0;i<rs.length;i++)for(let j=i+1;j<rs.length;j++){const [a,ra]=rs[i],[b,rb]=rs[j];if(ra.bottom<=rb.top||rb.bottom<=ra.top||ra.height>2.5*rb.height||rb.height>2.5*ra.height)continue;
     const d=(ra.top+ra.height/2)-(rb.top+rb.height/2);if(Math.abs(d)>1.5){bad('items in a row not centred on each other',view+': '+(a.className.baseVal??a.className)+' / '+(b.className.baseVal??b.className)+' '+d.toFixed(1)+' px');break outer}}}};
   const st=LABELS.find(n=>S.has(n));setCurrentStation(st);scan('board');fillStationInfo(st);detail.querySelectorAll('details').forEach(d=>d.open=true);scan('station information');
-  for(const ty of ['Local','Regio','InterCity']){const t=upcoming(st).find(x=>x.type===ty);if(t){chooseTrain(t);scan('train '+ty)}}
-  for(const tr of [...new Map(TRAINS.filter(x=>x.ring).map(x=>[x.type+x.network+x.line,x])).values()]){setCurrentStation(tr.route[1][0]);chooseTrain(tr);scan('ring train');fillRouteInfo(tr.type,tr.network,tr.line,tr.route[1][0]);scan('ring route')}
+  for(const ty of ['Local','Regio','InterCity']){const t=upcoming(st).find(x=>x.type===ty);if(t){openAuditedTrain(t);scan('train '+ty)}}
+  for(const tr of [...new Map(TRAINS.filter(x=>x.ring).map(x=>[x.type+x.network+x.line,x])).values()]){setCurrentStation(tr.route[1][0]);openAuditedTrain(tr);scan('ring train');fillRouteInfo(tr.type,tr.network,tr.line,tr.route[1][0]);scan('ring route')}
   const tl=TRAINS.find(x=>x.type==='Local'&&!x.ring);fillRouteInfo('Local',tl.network,tl.line,tl.route[0][0]);scan('route');
   for(const n of new Set(TRAINS.filter(x=>x.type==='Local').map(x=>x.network))){fillLocalSystem(n);scan('network '+n)}
   const js=findJourneys(st,TRAINS.find(x=>x.type==='Local'&&x.route.some(r=>r[0]===st))?.route.at(-1)[0]||st,false);if(js[0]){chooseJourney(js[0]);scan('journey')}
@@ -192,7 +201,7 @@
     const tp=row.querySelector('.row-time .time-primary');if(!tp||!getComputedStyle(tp).textDecorationLine.includes('line-through'))bad('cancelled train time not crossed out',st+': '+row.querySelector('.dest')?.textContent);
     if(row.querySelector('.rr-crowd'))bad('cancelled train shows crowding',st+': '+row.querySelector('.dest')?.textContent)}
    if(nc>=6)break}
-  const tc=TRAINS.find(t=>statusTone(t.status)==='cancelled'&&t.type==='Local');if(tc){setCurrentStation(tc.route[0][0]);chooseTrain(tc);
+  const tc=TRAINS.find(t=>statusTone(t.status)==='cancelled'&&t.type==='Local');if(tc){setCurrentStation(tc.route[0][0]);openAuditedTrain(tc);
    const tp=detail.querySelector('.depart-time .time-primary');if(!tp||!getComputedStyle(tp).textDecorationLine.includes('line-through'))bad('cancelled train time not crossed out','train details');
    if(detail.querySelector('.rr-crowd')||[...detail.querySelectorAll('.keylabel')].some(e=>e.textContent==='Crowding'))bad('cancelled train shows crowding','train details')}
   if(st0)setCurrentStation(st0);out.counts['cancelled trains checked']=nc}
@@ -225,7 +234,7 @@
    const at=t0.route[1][0];setCurrentStation(at);
    if(upcoming(at).some(t=>mine.includes(t))&&!board.querySelector('.rr-ring-tag'))bad('station board without the Outer / Inner circle badge',nm+' at '+at);
    if(!/^via /.test(rrDestText(t0))&&!/circle/.test(rrDestText(t0)))bad('ring train not named via its next main station',nm);
-   chooseTrain(t0);if(!detail.querySelector('.stop-continues'))bad('ring train calling list does not continue round the circle',nm);
+   openAuditedTrain(t0);if(!detail.querySelector('.stop-continues'))bad('ring train calling list does not continue round the circle',nm);
    fillRouteInfo(t0.type,t0.network,t0.line,at);
    if(!detail.querySelector('.ring-oval')||!detail.querySelector('.ring-facts'))bad('ring route page missing (loop / Ring line)',nm);
    else{const ids=[...detail.querySelectorAll('.route-dep[data-train]')].map(b=>b.dataset.train);if(ids.some(id=>!mine.some(t=>String(t.id)===id)))bad('ring route page lists another line\'s trains',nm)}
@@ -236,7 +245,7 @@
  // train formation: no coach selected at first; clicking a coach selects it, clicking it again deselects it (user 2026-11-20)
  {const t=TRAINS.find(x=>x.type!=='Local'&&!rrOpenAccessCode(x)&&RR_FORMATIONS[rrFormationKey(x)]);
   if(!t)bad('no eligible RR coach formation to check','');
-  if(t){setCurrentStation(t.route[0][0]);chooseTrain(t);const w=detail.querySelector('.rr-formation');
+  if(t){setCurrentStation(t.route[0][0]);openAuditedTrain(t);const w=detail.querySelector('.rr-formation');
    if(!w)bad('train formation missing',rrTrainLabel(t));else{if(w.querySelector('.rr-car[aria-pressed="true"]'))bad('a coach is selected before any click',rrTrainLabel(t));
     const c=w.querySelector('.rr-car[data-rr-coach="0"]');c.click();if(c.getAttribute('aria-pressed')!=='true'||!w.querySelector('.rr-selected-summary').textContent.trim())bad('clicking a coach does not select it',rrTrainLabel(t));
     c.click();if(w.querySelector('.rr-car[aria-pressed="true"]')||w.querySelector('.rr-selected-summary').textContent.trim())bad('clicking the selected coach does not deselect it',rrTrainLabel(t));
@@ -246,7 +255,7 @@
  // a selected train's names: its other stops (not ends, current station, changes or major stations) are named only where their dot has
  // room (no other highlighted stop within 22 px) and right beside it; zoomed out, names never scatter (user 2026-11-20)
  {const st0=currentStation,v0={zoom,panX,panY};let nl=0;const dot=n=>{const c=document.querySelector(`#stationLayer g[data-station="${CSS.escape(n)}"] circle`);return c&&[+c.getAttribute('cx'),+c.getAttribute('cy')]};
-  for(const t of TRAINS.filter(x=>(x.type==='Regio'||x.type==='Local')&&x.route.length>=18).filter((_,i)=>i%40===0).slice(0,5)){const st=t.route[Math.floor(t.route.length/3)][0];setCurrentStation(st);chooseTrain(upcoming(st).find(x=>x.id===t.id)||t);
+  for(const t of TRAINS.filter(x=>(x.type==='Regio'||x.type==='Local')&&x.route.length>=18).filter((_,i)=>i%40===0).slice(0,5)){const st=t.route[Math.floor(t.route.length/3)][0];setCurrentStation(st);openAuditedTrain(upcoming(st).find(x=>x.id===t.id)||t);
    const sel=new Set(selectedNames),key=new Set([t.route[0][0],t.route.at(-1)[0],st,...LABELS]);
    for(const f of [1,0.4]){if(f!==1)zoomAt(f);rrRedraw();
     for(const g of document.querySelectorAll('#labelLayer .station-label')){const n=g.getAttribute('aria-label').replace('Show departures at ','');if(!sel.has(n)||key.has(n))continue;nl++;
@@ -310,6 +319,9 @@
  // departure board spacing (user 2026-11-22: "optimize timetable column spacing; ... spacing between destination and fast badge"):
  // the time fits its column with at most 16 px to the train badge, the header's Train sits over the badges, and the lines under the
  // destination (Fast / via, status) all keep the same 3-6 px gap
+ /* boards carry no day marks, like real station boards (owner 2026-12-16); a +1 there widened the whole time column near midnight */
+ {const h=delayedTimeMarkup('23:58','Expected +10 min',null)+delayedTimeMarkup('24:29','On time',null);if(/day-offset|\+\d/.test(h))bad('board time markup carries a day mark',h);
+  setViewMode('departures');for(const n of LABELS.slice(0,6)){setCurrentStation(n);if(document.querySelector('#board .row-time .day-offset'))bad('board shows a day mark',n)}}
  {const st0=currentStation;let nb=0;setViewMode('departures');for(const n of LABELS.slice(0,6)){setCurrentStation(n);const hd=document.querySelector('.boardhead span:nth-child(2)');
    for(const r of [...document.querySelectorAll('#board .trainrow')].slice(0,12)){nb++;const R_=s=>r.querySelector(s)?.getBoundingClientRect(),t=R_('.time-primary'),b=R_('.service'),d=R_('.dest'),v=R_('.row-via'),st=R_('.rowstatus');
     if(!t||!b||!d)continue;const rt=r.querySelector('.row-time');if(rt.scrollWidth>rt.clientWidth+1)bad('board time wider than its column',n);
@@ -581,7 +593,7 @@
  // ring trains have no destination: boards, train details and journey cards show their direction, never 'To <station>'
  {let nr=0;const done=new Set(),st0=currentStation;for(const t of TRAINS){if(!t.ring)continue;nr++;const want=null;
    for(const ar of [false,true]){const dt=rrDestText(t,ar);if(!(/^via \S/.test(dt)||dt===rrRingName(t.ring))||(dt.match(/\bvia\b/g)||[]).length>1){bad('ring train shows no direction',rrTrainLabel(t)+' '+t.id+': '+dt);break}}
-   const k=rrTrainLabel(t)+t.ring;if(done.has(k))continue;done.add(k);setCurrentStation(t.route[1][0]);chooseTrain(t);
+   const k=rrTrainLabel(t)+t.ring;if(done.has(k))continue;done.add(k);setCurrentStation(t.route[1][0]);openAuditedTrain(t);
    const lab=detail.querySelector('.destination-label')?.textContent,d=detail.querySelector('.service-dest')?.textContent.trim();
    const tg=detail.querySelector('.service-dest .rr-ring-tag');const vl=[...detail.querySelectorAll('.service-dest .ring-via .station-link')];if(!vl.length)bad('ring train page via stations are not links',rrTrainLabel(t));if(lab!=='Ring line'||!/^via \S/.test(d||'')||!tg||(d.match(/\bvia\b/g)||[]).length>1)bad('ring train details show a destination',rrTrainLabel(t)+': '+lab+' '+d)
    if([...detail.querySelectorAll('.keylabel')].some(e=>e.textContent==='Origin'))bad('ring train details show an origin',rrTrainLabel(t))}
@@ -641,7 +653,14 @@
     if(r[0]!==point(l.from)||r.at(-1)!==point(l.to))bad('journey leg does not start / end at its stations',lab);
     const calls=l.train.route.slice(l.fromIdx,l.toIdx+1).map(x=>x[0]);let k=0;
     for(const c of calls){const q=r.indexOf(point(c),k);if(q<0){bad('journey call not on the drawn leg',lab+': '+c);break}k=q}
-    for(let m=1;m<r.length;m++)if(r[m]!==r[m-1]&&!edge.has(r[m-1]+'_'+r[m])){bad('journey leg jumps between unjoined points',lab);break}
+    for(let m=1;m<r.length;m++)if(r[m]!==r[m-1]&&!edge.has(r[m-1]+'_'+r[m])){
+     const x=r[m-1],y=r[m],ferry=rrSea(x,y);
+     if(ferry && l.train.id.startsWith('RSF-') && ferry.minutes>0 &&
+        calls.some((n,j)=>j+1<calls.length && point(n)===x && point(calls[j+1])===y)){
+      out.counts['booked ferry journey segments checked']=(out.counts['booked ferry journey segments checked']||0)+1;continue
+     }
+     bad('journey leg jumps between unjoined points',lab);break
+    }
     if(i&&j.legs[i-1].to!==l.from)bad('change between different stations',lab);
     if(l.arr<l.dep)bad('journey leg arrives before it departs',lab);
     if(i&&l.dep<j.legs[i-1].arr)bad('connection leaves before the train before it arrives',lab)})}}
@@ -729,7 +748,7 @@
    if(!tierOK||!['500','700'].includes(cs.fontWeight))off('text off the type tiers',view+': "'+e.textContent.trim().slice(0,24)+'" '+cs.fontSize+'/'+cs.fontWeight+' ('+e.className+')')}};
  const st=LABELS.find(n=>upcoming(n).some(t=>t.type==='Regio')&&upcoming(n).some(t=>t.type==='Local'))||LABELS[0];
  setCurrentStation(st);look('timetable');
- for(const ty of ['Max','InterCity','Regio','Local']){const t=upcoming(st).find(x=>x.type===ty);if(t){chooseTrain(t);look('train '+ty)}}
+ for(const ty of ['Max','InterCity','Regio','Local']){const t=upcoming(st).find(x=>x.type===ty);if(t){openAuditedTrain(t);look('train '+ty)}}
  const rg=upcoming(st).find(x=>x.type==='Regio');if(rg){fillRouteInfo('Regio',rg.network,rg.line,st);look('route')}
  fillStationInfo(st);detail.querySelectorAll('details').forEach(d=>d.open=true);look('station');
  const ln=TRAINS.find(t=>t.type==='Local');fillLocalSystem(ln.network);look('network');
@@ -854,7 +873,7 @@
    for(const f of ['mainline','regio','local','all']){document.querySelector(`[data-filter="${f}"]`)?.click();await frame();sweep('board '+f+' '+n)}
    $('arrivalsTab')?.click();await frame();sweep('arrivals '+n);$('departuresTab')?.click();
    try{fillStationInfo(n);await frame();sweep('station information '+n)}catch(e){}}
-  for(const t of pick){try{setCurrentStation(t.route[0][0]);chooseTrain(t);await frame();sweep('train '+t.type+' '+(t.pattern||''))}catch(e){}}
+  for(const t of pick){try{setCurrentStation(t.route[0][0]);openAuditedTrain(t);await frame();sweep('train '+t.type+' '+(t.pattern||''))}catch(e){}}
   for(const t of [...TRAINS.filter(t=>t.type==='Local').slice(0,2),...TRAINS.filter(t=>t.type==='Regio').slice(0,2)]){try{fillRouteInfo(t.type,t.network,t.line,t.route[0][0]);await frame();sweep('route '+t.type)}catch(e){}}
   for(const net of [...new Set(TRAINS.filter(t=>t.type==='Local'&&t.network).map(t=>t.network))]){try{fillLocalSystem(net,STATIONS[0].name)}catch(e){}await frame();sweep('network '+net)}
   setViewMode('journeys');await frame();sweep('journeys');rrSelectValue($('from'),'Peiting Central');rrSelectValue($('to'),'Mapleriver Central');pickerViews.get('from')?.sync();pickerViews.get('to')?.sync();await submitJourney();await frame();sweep('journey results');
@@ -945,8 +964,26 @@
     /* operator logos keep Station information > Mainline's proportion to the RR mark: at most 1.45/1.35 of its width and .9/1.35 of it tall */
     for(const o of [...tl.querySelectorAll('.rr-oao-logo')].filter(e=>e.offsetParent)){const rr=tl.querySelector('.rr-service-logo');if(!rr)break;const W=rr.getBoundingClientRect().width,b=o.getBoundingClientRect();
      if(b.width>W*1.45/1.35+.5||b.height>W*.9/1.35+.5)bad('Journey details: operator logo out of scale with the RR mark',lab+' '+o.closest('[data-rr-operator]').dataset.rrOperator+': '+b.width.toFixed(1)+'x'+b.height.toFixed(1)+' px against RR '+W.toFixed(1)+' px')}};
+   // Exercise the widest clock column even when the audit runs in daytime.
+   let testedOvernight=false;
    const pairs=[...MAJOR_STATIONS].slice(0,6);let seen1=false,seenN=false;
-   for(let a=0;a<pairs.length&&!(seen1&&seenN);a++)for(let b=0;b<pairs.length;b++){if(a===b)continue;const js=findJourneys(pairs[a],pairs[b]);for(const j of js.slice(0,2)){chooseJourney(j);if(j.legs.length===1)seen1=true;else seenN=true;cardGaps(pairs[a]+' to '+pairs[b]+' ('+j.legs.length+(j.legs.length===1?' leg)':' legs)'))}}
+   for(let a=0;a<pairs.length&&!(seen1&&seenN);a++)for(let b=0;b<pairs.length;b++){if(a===b)continue;const js=findJourneys(pairs[a],pairs[b]);for(const j of js.slice(0,2)){chooseJourney(j);
+    if(!testedOvernight){
+     const control=detail.querySelector('.jt-meta .jt-calls-toggle');
+     if(control){
+      const m=control.closest('.jt-meta'),tl=m.closest('.jt-timeline'),probe=m.cloneNode(true);
+      probe.firstElementChild.textContent='11h 58m';
+      probe.querySelector('button span').textContent='22 stops';
+      m.after(probe);
+      const old=tl.style.getPropertyValue('--jt-time-col');
+      tl.style.setProperty('--jt-time-col','68px');
+      if(probe.offsetHeight>probe.firstElementChild.offsetHeight+1 || probe.scrollWidth>probe.clientWidth+1)
+       bad('Overnight journey duration and stops do not fit',probe.clientWidth+' px');
+      tl.style.setProperty('--jt-time-col',old);
+      probe.remove();testedOvernight=true;
+     }
+    }
+    if(j.legs.length===1)seen1=true;else seenN=true;cardGaps(pairs[a]+' to '+pairs[b]+' ('+j.legs.length+(j.legs.length===1?' leg)':' legs)'))}}
    const j=findJourneys(pairs[0],pairs[1])[0];if(j){rrSetLanguage('fr');chooseJourney(j);cardGaps(pairs[0]+' to '+pairs[1]+' (FR)');rrSetLanguage('en')}
    /* journeys showing an open-access operator next to RR, for the logo-scale check */
    let oao=0;const mp=[...MAJOR_STATIONS].slice(0,8);for(const a of mp)for(const b of mp){if(a===b||oao>=2)continue;for(const k of findJourneys(a,b).slice(0,3)){chooseJourney(k);const t=[...detail.querySelectorAll('.jt-timeline')].find(e=>e.offsetParent);if(t&&t.querySelector('.rr-oao-logo')&&t.querySelector('.rr-service-logo')){oao++;cardGaps(a+' to '+b+' (operator)');break}}}
@@ -1027,7 +1064,7 @@
   rrApplyLocale('en');await frame();const pick=[...new Map(TRAINS.map(t=>[t.type+'|'+(t.pattern||''),t])).values()];
   for(const n of [...new Set(['Peiting Central','Mapleriver Central',...pick.map(t=>t.route[0][0])])].filter(n=>S.has(n)).slice(0,10)){setViewMode('departures');setCurrentStation(n);await frame();sweep('board '+n);
    $('arrivalsTab')?.click();await frame();sweep('arrivals '+n);$('departuresTab')?.click();try{fillStationInfo(n);await frame();sweep('station information '+n)}catch(e){}}
-  for(const t of pick){try{setCurrentStation(t.route[0][0]);chooseTrain(t);await frame();sweep('train '+t.type)}catch(e){}}
+  for(const t of pick){try{setCurrentStation(t.route[0][0]);openAuditedTrain(t);await frame();sweep('train '+t.type)}catch(e){}}
   for(const t of [...TRAINS.filter(t=>t.type==='Local').slice(0,2),...TRAINS.filter(t=>t.type==='Regio').slice(0,2)]){try{fillRouteInfo(t.type,t.network,t.line,t.route[0][0]);await frame();sweep('route '+t.type)}catch(e){}}
   setViewMode('journeys');await frame();sweep('journeys');
   for(const [t,lab] of hits)bad('American English on the site',lab+': '+t);
@@ -1051,7 +1088,7 @@
   setCurrentStation(st0||LABELS[0]);out.counts['ring trains checked']=nr}
  // ring badge and loop (user 2026-11-22): the badge icon fits inside the badge; a ring train's calling-at list ends with the line running
  // into a ring icon and "Continues round the inner / outer circle" (FR "Continue sur la boucle …")
- {const st0=currentStation;let nk=0;const t=TRAINS.find(x=>x.ring);if(t){setCurrentStation(t.route[1][0]);chooseTrain(t);nk++;
+ {const st0=currentStation;let nk=0;const t=TRAINS.find(x=>x.ring);if(t){setCurrentStation(t.route[1][0]);openAuditedTrain(t);nk++;
    const tag=detail.querySelector('.service-dest .rr-ring-tag'),ic=tag?.querySelector('svg');if(tag&&ic){const a=tag.getBoundingClientRect(),b=ic.getBoundingClientRect();if(b.top<a.top-0.5||b.bottom>a.bottom+0.5||b.height>a.height-4)bad('ring badge icon not inside its badge',Math.round(b.height)+' in '+Math.round(a.height))}
    const last=detail.querySelector('.stop-list>.stop:last-child');if(!last?.classList.contains('stop-continues')||!last.querySelector('.rr-ring-icon')||!/^Continues round the (inner|outer) circle$/.test(last.textContent.trim()))bad('ring train list does not show the loop carrying on',last?.textContent.trim());
    if(last?.classList.contains('stop-continues')&&W){const ic=last.querySelector('svg').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(last.querySelector('.stop-cont-text'));const l1=r.getClientRects()[0];if(ic.height&&l1&&Math.abs((ic.top+ic.height/2)-(l1.top+l1.height/2))>1)bad('loop icon not level with its text',Math.round((ic.top+ic.height/2)-(l1.top+l1.height/2))+' px')}
@@ -1061,7 +1098,7 @@
  // destination, station name, route / system hero, board destination - every piece of text has the same font size and weight
  {const st0=currentStation;let nt=0;const runs=el=>{const out=[],tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(!n.nodeValue.trim())continue;const p=n.parentElement;if(p.closest('.rr-fast-tag,.rr-ring-tag,.status-tag,svg'))continue;const cs=getComputedStyle(p);out.push(cs.fontSize+'/'+cs.fontWeight)}return out};
   const look=(sel,lab)=>{for(const el of document.querySelectorAll(sel)){const r=runs(el);if(!r.length)continue;nt++;if(new Set(r).size>1){bad('mixed type sizes in one line',lab+': '+el.textContent.trim().slice(0,40)+' '+[...new Set(r)].join(' vs '));return}}};
-  for(const t of [TRAINS.find(x=>x.ring),TRAINS.find(x=>x.fast),TRAINS.find(x=>x.type==='InterCity')].filter(Boolean)){setCurrentStation(t.route[1]?.[0]||t.route[0][0]);chooseTrain(t);look('.train-hero .service-dest','train page')}
+  for(const t of [TRAINS.find(x=>x.ring),TRAINS.find(x=>x.fast),TRAINS.find(x=>x.type==='InterCity')].filter(Boolean)){setCurrentStation(t.route[1]?.[0]||t.route[0][0]);openAuditedTrain(t);look('.train-hero .service-dest','train page')}
   setViewMode('departures');setCurrentStation('Peiting Central');look('#board .trainrow .dest','board');fillStationInfo('Peiting Central');look('.station-name-band','station');
   setCurrentStation(st0||LABELS[0]);out.counts['heading lines checked']=nt}
  // line breaks (user 2026-11-22): text wraps between words; a word is hyphenated only when it alone is wider than its box. Every
@@ -1072,7 +1109,7 @@
    if(hy&&!long){bad('hyphenation where whole words fit',lab+': '+el.textContent.trim().slice(0,30));return}
    if(!hy&&long){bad('long word neither hyphenated nor fitted',lab+': '+el.textContent.trim().slice(0,30));return}}};
   for(const loc of ['en','fr']){rrApplyLocale(loc);for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);rrLocalizeSubtree(document.body);check(loc+' station '+n)}
-   const t=TRAINS.find(x=>x.ring)||TRAINS[0];setCurrentStation(t.route[1][0]);chooseTrain(t);rrLocalizeSubtree(document.body);check(loc+' train')}
+   const t=TRAINS.find(x=>x.ring)||TRAINS[0];setCurrentStation(t.route[1][0]);openAuditedTrain(t);rrLocalizeSubtree(document.body);check(loc+' train')}
   rrApplyLocale(loc0);setCurrentStation(st0||LABELS[0]);out.counts['line breaks checked']=nw}
  const fails=Object.keys(out.counts).filter(k=>!/checked$/.test(k));out.ok=!fails.length;return out;
 })()

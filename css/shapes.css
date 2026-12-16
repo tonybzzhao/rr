@@ -1106,14 +1106,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* Board header and rows share the same anchors. A tabular HH:MM is 40.5px
    and MAX 0000 is 71.5px. Give each 4px of space plus the 8px grid gap,
    keeping To / Via and Platform in place. Stacked boards retain their widths. */
-.side-content{--rr-board-time:calc(48px + var(--rr-day-space,0px))}
-.side-content:has(> .board .row-time .day-offset){--rr-day-space:11px}
+.side-content{--rr-board-time:48px}
 .boardhead,.trainrow{column-gap:8px!important}
 @media (min-width:351px) and (max-width:750px){
-  .boardhead,.trainrow{grid-template-columns:calc(44.5px + var(--rr-day-space,0px)) 75.5px minmax(0,1fr) 42px!important}
+  .boardhead,.trainrow{grid-template-columns:44.5px 75.5px minmax(0,1fr) 42px!important}
 }
 @media (min-width:1261px){
-  .boardhead,.trainrow{grid-template-columns:calc(45px + var(--rr-day-space,0px)) 76px minmax(0,1fr) 50px}
+  .boardhead,.trainrow{grid-template-columns:45px 76px minmax(0,1fr) 50px}
 }
 /* the Fast badge line sits as far below the destination as the status line does (it touched the name: 1 px) */
 .trainrow .row-via{margin-top:4px}
@@ -1422,3 +1421,47 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .jt-status .rr-alert-notice .rr-alert-badge:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
 .jt-card .jt-notice{margin:8px 0 0;padding-inline-start:8px;border-inline-start:2px solid color-mix(in srgb,var(--status-info) 45%,transparent);font-weight:var(--fw-regular);font-size:var(--fs-small);line-height:1.4;color:var(--muted-slate);overflow-wrap:anywhere}
 .jt-card .jt-notice[hidden]{display:none}
+
+/* Train details use the same inset as the panel heading. Compensate for
+   row padding at the edges, leaving the inner rhythm and hit areas alone. */
+.details-body > .train-hero {
+ padding-block:var(--inner-pad)!important;
+}
+.details-body > .train-hero .destination-label { margin-top:var(--inner-pad) }
+.details-body > .train-hero + .rr-alert-banner {
+ padding:calc(var(--inner-pad) - 2px) var(--inner-pad)!important;
+}
+.details-body > .train-hero ~ .info-grid {
+ padding-block:calc(var(--inner-pad) - 2px)!important;
+}
+.details-body > .train-hero ~ .info-grid > .fact-row:first-child { padding-top:0 }
+.details-body > .train-hero ~ .info-grid > .fact-row:last-child { padding-bottom:0 }
+.details-body > .train-hero ~ .stops-heading {
+ padding-block:calc(var(--inner-pad) - 2px) 0!important;
+}
+.details-body > .train-hero ~ .stops-heading + .stop-list {
+ /* Keep the two halves of the calling card joined at fractional zoom. */
+ margin-top:-1px!important;
+ padding-block:calc(var(--inner-pad) - 5px) calc(var(--inner-pad) - 6px)!important;
+}
+.details-body > .train-hero ~ .rr-formation { padding-block:var(--inner-pad)!important }
+/* Reserve the actual badge width. Wrap the earlier time when both clocks
+   and the day marker cannot share the available width. */
+.details-body > .train-hero .service-title { flex:none }
+.details-body > .train-hero .train-departure { flex-shrink:1 }
+
+/* Leave room for the overnight time column alongside the duration and
+   stops control. Keep the map at least 160px wide on small tablets. */
+@media (min-width:751px) and (max-width:1260px){
+ .app.detail-open:has(.jt-timeline){
+  --rr-details-width:max(var(--rr-tablet-detail-width),308px)
+ }
+}
+@container (max-width:300px){
+ .jt-ride .jt-card{padding-inline:10px}
+ .jt-meta:has(>.jt-sep){column-gap:2px}
+ .jt-meta .jt-calls-toggle{gap:2px}
+}
+@container (max-width:280px){
+ .jt-row{grid-template-columns:var(--jt-time-col) 20px minmax(0,1fr) auto;column-gap:6px!important}
+}
