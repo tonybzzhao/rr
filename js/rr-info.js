@@ -1173,8 +1173,11 @@ function rrConnRow([mode,name,detail,translated],station){
 // overnight, as London's termini do 01:00-04:30; a hub with trains through the night stays open). From the station's own trains: it
 // opens 30 min before the first train after its longest quiet spell and closes 15 min after the last one before it; with no quiet
 // spell of 3 h or more it is open 24 hours.
+// Each station's call minutes, indexed once over TRAINS (fixed after load) rather than scanning every train per station.
+let rrStationMinutes=null;
 function rrStationHours(name){
- const m=[...new Set(TRAINS.flatMap(t=>t.route.filter(r=>r[0]===name).map(r=>timeOrdinal(r[1])%1440)))].sort((a,b)=>a-b);
+ if(!rrStationMinutes){rrStationMinutes=new Map();for(const t of TRAINS)for(const r of t.route){let s=rrStationMinutes.get(r[0]);if(!s)rrStationMinutes.set(r[0],s=new Set());s.add(timeOrdinal(r[1])%1440)}}
+ const m=[...(rrStationMinutes.get(name)||[])].sort((a,b)=>a-b);
  if(!m.length)return null;let gap=-1,at=0;
  for(let i=0;i<m.length;i++){const g=((m[(i+1)%m.length]-m[i])+1440)%1440||1440;if(g>gap){gap=g;at=i}}
  if(gap<180)return {allDay:true};

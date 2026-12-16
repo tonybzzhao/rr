@@ -321,7 +321,8 @@
  // destination (Fast / via, status) all keep the same 3-6 px gap
  /* boards carry no day marks, like real station boards (owner 2026-12-16); a +1 there widened the whole time column near midnight */
  {const h=delayedTimeMarkup('23:58','Expected +10 min',null)+delayedTimeMarkup('24:29','On time',null);if(/day-offset|\+\d/.test(h))bad('board time markup carries a day mark',h);
-  setViewMode('departures');for(const n of LABELS.slice(0,6)){setCurrentStation(n);if(document.querySelector('#board .row-time .day-offset'))bad('board shows a day mark',n)}}
+  const stm=window.stopTimeMarkup,based=[];window.stopTimeMarkup=(...a)=>{if(a[2]!==null)based.push(a[2]);return stm(...a)};   // any hour: a board row asks for no day base
+   try{setViewMode('departures');for(const n of LABELS.slice(0,6)){based.length=0;setCurrentStation(n);if(document.querySelector('#board .row-time .day-offset')||based.length)bad('board shows a day mark',n)}}finally{window.stopTimeMarkup=stm}}
  {const st0=currentStation;let nb=0;setViewMode('departures');for(const n of LABELS.slice(0,6)){setCurrentStation(n);const hd=document.querySelector('.boardhead span:nth-child(2)');
    for(const r of [...document.querySelectorAll('#board .trainrow')].slice(0,12)){nb++;const R_=s=>r.querySelector(s)?.getBoundingClientRect(),t=R_('.time-primary'),b=R_('.service'),d=R_('.dest'),v=R_('.row-via'),st=R_('.rowstatus');
     if(!t||!b||!d)continue;const rt=r.querySelector('.row-time');if(rt.scrollWidth>rt.clientWidth+1)bad('board time wider than its column',n);
@@ -779,8 +780,8 @@
   finally{drawMap=draw0}
   let t0=performance.now();for(let i=0;i<2000;i++)RR_UI_CSS_COLOR('--ink');if(performance.now()-t0>20)bad('colour tokens not cached',(performance.now()-t0).toFixed(1)+' ms for 2000 reads');
   const RR_DRAW_BUDGET=60;out.mapDrawMs={};
-  for(const z of [1,2.5,4]){zoom=z;panX=panY=0;updateWorld();const t=[];for(let i=0;i<3;i++){t0=performance.now();drawMap();t.push(performance.now()-t0)}t.sort((x,y)=>x-y);
-   out.mapDrawMs['zoom '+z]=+t[1].toFixed(1);if(t[1]>RR_DRAW_BUDGET)bad('map redraw over its '+RR_DRAW_BUDGET+' ms budget','zoom '+z+': '+t[1].toFixed(0)+' ms')}
+  for(const z of [1,2.5,4]){zoom=z;panX=panY=0;updateWorld();const t=[];for(let i=0;i<5;i++){t0=performance.now();drawMap();t.push(performance.now()-t0)}t.sort((x,y)=>x-y);   // median of 5: one slow draw (another Chrome busy) does not decide it
+   out.mapDrawMs['zoom '+z]=+t[2].toFixed(1);if(t[2]>RR_DRAW_BUDGET)bad('map redraw over its '+RR_DRAW_BUDGET+' ms budget','zoom '+z+': '+t[2].toFixed(0)+' ms')}
   zoom=v0.zoom;panX=v0.panX;panY=v0.panY;updateWorld();if(phone)rrSetPhoneView(false,false);out.counts['map redraw timings checked']=3}
  // Details panel open (2026-11-22 bug: the map went blank - no track, no markers - zoomed in with Station information open): the
  // panel narrows the map after the station is focused; the map must keep the station and its track in view at a middle and the
