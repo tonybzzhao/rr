@@ -1621,64 +1621,113 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .rr-bus-clock dd{margin:0;flex:none;font-size:var(--fs-primary)}
 .rr-bus-clock dt{min-width:0}
 /* Station maps (pilot 2026-12-17): GIS tracks and platforms inside the national map; existing tokens only */
+/* Station maps: GIS tracks and platforms + planned building, on the site's tokens and type tiers only */
 #planWorld path{vector-effect:non-scaling-stroke}
 .plan-water{fill:var(--map);stroke:none}
 .plan-water-line{fill:none;stroke:var(--map);stroke-width:3px;stroke-linecap:round}
 .plan-ctx{fill:none;stroke:none}
-.plan-ctx-historic_core{fill:color-mix(in srgb,var(--map-land) 92%,var(--ink) 8%)}
-.plan-ctx-span{fill:none;stroke:color-mix(in srgb,var(--control-stroke) 60%,transparent);stroke-width:10px}
-.plan-line{fill:none;stroke:color-mix(in srgb,var(--control-stroke) 70%,transparent);stroke-width:1.2px}
-.plan-track{fill:none;stroke:var(--ink-strong);stroke-width:1.6px;stroke-linecap:round}
+.plan-ctx-historic_core{fill:color-mix(in srgb,var(--map-land) 94%,var(--ink) 6%)}
+.plan-ctx-span{fill:none;stroke:var(--stroke-soft);stroke-width:10px}
+.plan-line{fill:none;stroke:var(--stroke);stroke-width:1.2px}
+.plan-track{fill:none;stroke:var(--ink-soft);stroke-width:1.4px;stroke-linecap:round}
 .plan-tunnel{stroke-dasharray:6 4}
-.plan-platform{fill:color-mix(in srgb,var(--control-stroke) 30%,var(--map-land));stroke:var(--control-stroke);stroke-width:1px}
-.plan-platform.is-focus{fill:color-mix(in srgb,var(--main) 22%,var(--rr-tray));stroke:var(--main);stroke-width:2px}
-.plan-area{stroke:var(--ink-soft);stroke-width:1.2px}
-.plan-building{fill:var(--ui-on)}
-.plan-underpass,.plan-footbridge,.plan-concourse{fill:color-mix(in srgb,var(--ui-on) 70%,var(--rr-tray))}
-.plan-forecourt{fill:color-mix(in srgb,var(--map-land) 70%,var(--rr-tray));stroke:none}
-.plan-quay{fill:var(--rr-tray)}
-.plan-access{fill:none;stroke:var(--control-stroke);stroke-width:3px}
-#planWorld .plan-off,#planLabels .plan-off{opacity:.28}
-#planLabels .plan-off{pointer-events:none}
+.plan-platform{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
+.plan-platform.is-focus{fill:color-mix(in srgb,var(--main) 10%,var(--surface));stroke:var(--main);stroke-width:1.5px}
+.plan-area{stroke:var(--stroke-strong);stroke-width:1px}
+.plan-building,.plan-concourse,.plan-underpass,.plan-footbridge,.plan-mezzanine{fill:var(--surface)}
+.plan-room{fill:var(--surface);stroke:var(--stroke)}
+.plan-forecourt{fill:var(--rr-canvas);stroke:none}
+.plan-bus{fill:var(--rr-tray);stroke:var(--stroke)}
+.plan-metro{fill:color-mix(in srgb,var(--main) 9%,var(--surface));stroke:var(--main)}
+.plan-unit-food{fill:color-mix(in srgb,var(--regio) 24%,var(--surface));stroke:var(--stroke)}
+.plan-unit-shop{fill:color-mix(in srgb,var(--main) 16%,var(--surface));stroke:var(--stroke)}
+.plan-unit-service{fill:var(--rr-tray);stroke:var(--stroke)}
+.plan-access{fill:none;stroke:var(--stroke-strong);stroke-width:3px}
+/* other levels stay as outlines, as on airport floor maps: the floor you look at is the only filled one */
+#planWorld .plan-area.plan-off{fill:none;stroke:var(--stroke);stroke-dasharray:3 3}
+#planWorld .plan-off:not(.plan-area){opacity:.3}
+#planLabels .plan-off{opacity:.45;pointer-events:none}
+#planLabels text{font-family:'RR Glyphs',Frutiger,'Helvetica Neue',Arial,sans-serif;paint-order:stroke fill;stroke:var(--map-land);stroke-width:3.5px;stroke-linejoin:round}
+.plan-area-label{fill:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
+.plan-area-label.is-major{fill:var(--ink-strong);font-size:var(--fs-body);font-weight:var(--fw-bold)}
+.plan-sign-bg{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
 .plan-face{cursor:pointer}
-.plan-face rect{fill:var(--ui-deep);stroke:var(--ui-on);stroke-width:1.5px}
-.plan-face text{fill:var(--ui-on);font-weight:700;font-size:13px}
+.plan-face rect{fill:var(--ui)}
+#planLabels .plan-face text{fill:var(--ui-on);stroke:none;font-size:var(--badge-s-fs);font-weight:var(--fw-bold)}
 .plan-face.is-focus rect{fill:var(--main)}
-.plan-face:focus-visible{outline:none}.plan-face:focus-visible rect{stroke:var(--main);stroke-width:3px}
-.plan-section{fill:var(--ink-soft);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--map-land);stroke-width:3px}
+.plan-face:focus-visible{outline:none}.plan-face:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
+.plan-section{fill:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
 .plan-section.is-lit{fill:var(--main)}
-.plan-area-label{fill:var(--ink-soft);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--map-land);stroke-width:3px}
-.plan-poi{cursor:pointer;color:var(--ink-strong)}
-.plan-poi circle{fill:var(--ui-on);stroke:var(--control-stroke);stroke-width:1px}
-.plan-poi.is-focus circle{stroke:var(--main);stroke-width:2.5px}
-.plan-link{color:var(--ui-on)}.plan-link rect{fill:var(--ink-soft)}
-.plan-levels{position:absolute;right:var(--rr-gutter);bottom:calc(var(--rr-gutter) + 42px);display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow)}
-.plan-levels[hidden]{display:none}
-.plan-levels button{min-width:36px;height:32px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
-.plan-levels button[aria-pressed="true"]{background:var(--ui-deep);color:var(--ui-on)}
-.plan-note{position:absolute;left:var(--rr-gutter);top:var(--rr-gutter);display:flex;flex-direction:column;gap:1px;padding:8px 12px;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow);color:var(--ink);font-size:13px;line-height:1.3;max-width:min(320px,70%);pointer-events:none}
-.plan-note strong{font-size:15px;color:var(--ink-strong)}
-.plan-note-src{color:var(--ink-soft);font-size:12px}
-.plan-card{position:absolute;z-index:5;min-width:220px;max-width:min(320px,calc(100% - 16px));padding:12px 36px 10px 12px;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--rr-card-shadow);font-size:14px}
-.plan-card-head{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;margin-bottom:6px}
-.plan-card-head strong{font-size:15px;color:var(--ink-strong)}
-.plan-card-sub{grid-column:2;color:var(--ink-soft);font-size:13px}
-.plan-face-chip{grid-row:span 2;display:grid;place-items:center;width:30px;height:30px;border-radius:6px;background:var(--ui-deep);color:var(--ui-on);font-weight:700}
-.plan-poi-chip{grid-row:span 2;width:30px;height:30px;color:var(--ink-strong)}
-.plan-card-close{position:absolute;right:6px;top:6px;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
-.plan-dep{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;width:100%;padding:6px 0;border:0;border-top:1px solid var(--rr-tray);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.plan-dep-dest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fac-map-link{margin-top:8px;padding:0;border:0;background:none;color:var(--main);font:inherit;font-weight:700;cursor:pointer}
-.plan-sign-bg{fill:var(--ui-on);stroke:var(--control-stroke);stroke-width:1px}
-.plan-face rect{stroke:none}
+.plan-poi,.plan-conn{cursor:pointer}
+.plan-poi circle{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
+.plan-poi svg{color:var(--ink)}
+.plan-poi .fac-rr{color:var(--rr-brand,var(--ink))}
+.plan-poi.is-focus circle{fill:var(--ui);stroke:none}.plan-poi.is-focus svg{color:var(--ui-on)}
+.plan-conn rect{fill:var(--ui)}.plan-conn svg{color:var(--ui-on)}
+.plan-conn.is-focus rect{fill:var(--main)}
+.plan-conn-label{fill:var(--ink-strong);font-size:var(--fs-small);font-weight:var(--fw-bold)}
+.plan-poi:focus-visible,.plan-conn:focus-visible{outline:none}
+.plan-poi:focus-visible circle,.plan-conn:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
+.plan-entrance circle{fill:var(--rr);stroke:var(--surface);stroke-width:1.5px}
+.plan-entrance-label{fill:var(--rr);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
+.plan-link rect{fill:var(--muted)}.plan-link svg{color:var(--ui-on)}
+.plan-stairs{fill:none;stroke:var(--ui-on);stroke-width:1.6px}
 #map.plan-on .plan-hidden{display:none}
 #map.plan-on .rail{opacity:.35}
-.plan-entrance circle{fill:var(--main);stroke:var(--ui-on);stroke-width:1.5px}
-.plan-entrance text{fill:var(--main);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--map-land);stroke-width:3px}
-.plan-poi svg{color:var(--ink-strong)}
-.plan-poi .fac-rr{color:var(--rr-brand,var(--ink-strong))}
-.plan-stairs{fill:none;stroke:var(--ui-on);stroke-width:1.6px}
-.plan-link svg{color:var(--ui-on)}
-.plan-poi-chip svg{width:30px;height:30px}
-#planLabels .plan-sign.plan-off{opacity:.6}
+/* level stack: the zoom buttons' own shape, just above them */
+.plan-levels{position:absolute;right:var(--rr-gutter);bottom:calc(var(--rr-gutter) + 80px);display:flex;flex-direction:column;overflow:hidden;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow)}
+.plan-levels[hidden]{display:none}
+.plan-levels button{width:34px;height:34px;border:0;border-top:1px solid var(--hair);background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums;cursor:pointer}
+.plan-levels button:first-child{border-top:0}
+.plan-levels button:hover{background:var(--control-hover)}
+.plan-levels button[aria-pressed="true"]{background:var(--ui);color:var(--ui-on)}
+.plan-levels button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+/* station and level, in the legend's style */
+.plan-note{position:absolute;left:var(--rr-gutter);top:var(--rr-gutter);display:flex;flex-direction:column;gap:2px;max-width:calc(100% - 2*var(--rr-gutter) - 60px);padding:10px 12px;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow);color:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
+.plan-note strong{font-size:var(--fs-body);font-weight:var(--fw-bold);color:var(--ink-strong)}
+/* cards on the map: the site's card */
+.plan-card{position:absolute;z-index:5;min-width:220px;max-width:min(320px,calc(100% - 16px));padding:var(--rr-card-pad) 40px 10px var(--rr-card-pad);border-radius:var(--rr-radius-card);background:var(--surface);color:var(--ink);box-shadow:var(--rr-card-shadow);font-size:var(--fs-body);font-weight:var(--fw-regular)}
+.plan-card-head{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;margin-bottom:8px}
+.plan-card-head strong{font-size:var(--fs-body);font-weight:var(--fw-bold);color:var(--ink-strong)}
+.plan-card-sub{grid-column:2;color:var(--muted);font-size:var(--fs-small)}
+.plan-face-chip{grid-row:span 2;display:grid;place-items:center;min-width:var(--badge-s-h);height:var(--badge-s-h);padding:0 var(--badge-s-px);border-radius:var(--rr-radius-badge);background:var(--ui);color:var(--ui-on);font-size:var(--badge-s-fs);font-weight:var(--fw-bold)}
+.plan-poi-chip{grid-row:span 2;width:29px;height:29px;color:var(--ink)}
+.plan-poi-chip svg{width:29px;height:29px}
+.plan-card-close{position:absolute;right:8px;top:8px;width:28px;height:28px;border:0;border-radius:var(--rr-radius-badge);background:transparent;color:var(--muted);cursor:pointer}
+.plan-card-close:hover{background:var(--control-hover)}
+.plan-card-close svg{width:16px;height:16px}
+.plan-dep{display:grid;grid-template-columns:52px auto minmax(0,1fr);gap:8px;align-items:center;width:100%;min-height:40px;padding:6px 0;border:0;border-top:1px solid var(--stroke);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.plan-dep:hover .plan-dep-dest{text-decoration:underline}
+.plan-dep-dest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Station information: the station map card (directory of what is where, DB / airport style) */
+.plan-dir-filter{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.plan-dir-chip{height:30px;padding:0 12px;border:1px solid var(--stroke);border-radius:15px;background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:var(--fw-regular);cursor:pointer}
+.plan-dir-chip:hover{background:var(--control-hover)}
+.plan-dir-chip[aria-pressed="true"]{border-color:var(--ui);background:var(--ui);color:var(--ui-on);font-weight:var(--fw-bold)}
+.plan-dir-row{display:grid;grid-template-columns:29px minmax(0,1fr) auto 16px;gap:10px;align-items:center;width:100%;min-height:44px;padding:6px 0;border:0;border-top:1px solid var(--stroke);background:none;color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-regular);text-align:left;cursor:pointer}
+.plan-dir-row:first-of-type{border-top:0}
+.plan-dir-row:hover .plan-dir-name{text-decoration:underline}
+.plan-dir-row>svg:first-child{width:29px;height:29px;color:var(--ink)}
+.plan-dir-row .rr-arrow-icon{width:16px;height:16px;color:var(--muted)}
+.plan-dir-name{overflow:hidden;text-overflow:ellipsis}
+.plan-dir-sub{display:block;color:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
+.plan-dir-level{min-width:var(--badge-s-h);height:var(--badge-s-h);padding:0 var(--badge-s-px);border-radius:var(--rr-radius-badge);background:var(--rr-tray);color:var(--ink);font-size:var(--badge-s-fs);font-weight:var(--fw-bold);line-height:var(--badge-s-h);text-align:center;font-variant-numeric:tabular-nums}
+.plan-dir-open{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:6px;padding:0 14px;border:0;border-radius:var(--rr-radius-control);background:var(--ui);color:var(--ui-on);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);cursor:pointer}
+.plan-dir-open:hover{background:var(--ui-hover)}
+.plan-dir-open svg{width:16px;height:16px}
+.plan-dir-note{margin:8px 0 0;color:var(--muted);font-size:var(--fs-small)}
+.fac-map-link{margin-top:8px;padding:0;border:0;background:none;color:var(--main);font:inherit;font-size:var(--fs-small);font-weight:var(--fw-bold);cursor:pointer}
+.fac-map-link:hover{text-decoration:underline}
 .fac-locatable{cursor:pointer}
+.plan-card-line{margin:0 0 6px;color:var(--ink);font-size:var(--fs-small)}
+.plan-entrance-label.is-metro{fill:var(--ink-strong)}
+.plan-stop-band{fill:none;stroke:var(--main);stroke-width:5px;stroke-linecap:butt}
+.plan-below{fill:var(--rr-tray);fill-opacity:.7;stroke:none}
+@media (max-width:750px){.plan-note .plan-note-src{display:none}}
+/* planned surroundings: streets at true width (world units), blocks and parks; calm under the station */
+#planWorld .plan-surr path{vector-effect:none}
+.plan-surr-park{fill:color-mix(in srgb,var(--rr) 10%,var(--map-land));fill-rule:evenodd;stroke:none}
+.plan-surr-building{fill:var(--stroke-soft);fill-rule:evenodd;stroke:none}
+.plan-street-casing{fill:none;stroke:var(--hair);stroke-linecap:butt;stroke-linejoin:round}
+.plan-street{fill:none;stroke:var(--surface);stroke-linecap:butt;stroke-linejoin:round}
+.plan-sheet{fill:var(--map-land);stroke:none}

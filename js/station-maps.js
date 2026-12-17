@@ -18,9 +18,21 @@ const rrPlanFr=(en,fr)=>rrActiveLocale==='fr'?fr:en;
 const rrPlanT=s=>rrActiveLocale==='fr'?rrFrenchText(s):s;
 const RR_PLAN_FR={'Levels':'Niveaux','Ground floor':'Rez-de-chaussée','Level 1':'Niveau 1','Level 2':'Niveau 2','Level −1':'Niveau −1','Level −2':'Niveau −2',
  'Tracks and platforms from GIS · building layout planned':'Voies et quais d’après le SIG · bâtiment projeté','Show on station map':'Voir sur le plan de la gare',
- 'Station map':'Plan de la gare','Close':'Fermer','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
-{const base=rrFrenchText;rrFrenchText=function(src){const k=src?.trim();return k&&Object.hasOwn(RR_PLAN_FR,k)?src.replace(k,RR_PLAN_FR[k]):base(src)}}   // rrFrenchExact is frozen
-function rrPlanLevelName(l){return rrPlanT(l===0?'Ground floor':`Level ${l}`.replace('-','−'))}
+ 'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Street level':'Niveau de la rue','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
+{const base=rrFrenchText;rrFrenchText=function(src){const k=src?.trim();if(!k)return base(src);
+ if(Object.hasOwn(RR_PLAN_FR,k))return src.replace(k,RR_PLAN_FR[k]);
+ let m=/^Level (−?\d+) · (.+)$/.exec(k);if(m&&Object.hasOwn(RR_PLAN_FR,m[2]))return src.replace(k,`Niveau ${m[1]} · ${RR_PLAN_FR[m[2]]}`);
+ m=/^(\d+) shops and food outlets$/.exec(k);if(m)return src.replace(k,`${m[1]} boutiques et points de restauration`);
+ m=/^(\d+) levels · (.+)$/.exec(k);if(m)return src.replace(k,`${m[1]} niveaux · ${m[2]}`);
+ return base(src)}}   // rrFrenchExact is frozen
+function rrPlanLevelNameEn(l,p){   // "Street level", "Level −1 · Concourse" (signed number first, as on the signs; the name as its subtitle)
+ const named=p?.level_names?.[l]?.[0];
+ if(l===0)return named||'Street level';
+ const num=`Level ${l}`.replace('-','−');return named?`${num} · ${named}`:num}
+// panel HTML is written in English and translated by the site's locale observer; map text is translated here
+const rrPlanLevelName=(l,p)=>rrPlanT(rrPlanLevelNameEn(l,p));
+for(const p of Object.values(RR_STATION_PLANS)){for(const [en,fr] of Object.values(p.level_names||{}))if(en)RR_PLAN_FR[en]=fr;
+ for(const c of p.connections||[])if(c.name_fr&&c.name_fr!==c.name)RR_PLAN_FR[c.name]=c.name_fr}
 function rrPlanLevelChip(l){return l===0?'0':String(l).replace('-','−')}
 // the plan stations whose window meets the view
 function rrPlansInView(margin=0){
@@ -88,56 +100,105 @@ function rrDrawPlans(){
   const lv=rrPlanLevelOf(name),cls=l=>l===lv?'':' plan-off';
   const add=(parent,tag,attrs)=>{const n=se(tag,attrs);parent.append(n);return n};
   const pg=add(g,'g',{class:'plan','data-station':name});
-  for(const w of p.water)add(pg,'path',{d:w.d,class:'plan-water'+(w.type==='line'?' plan-water-line':'')});
-  for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind});
-  for(const a of p.areas)add(pg,'path',{d:a.d,class:`plan-area plan-${a.kind}${cls(a.level)}`});
-  for(const l of p.lines)add(pg,'path',{d:l.d,class:'plan-line'+(l.level<0?' plan-tunnel':'')+cls(l.level)});
-  for(const pl of p.platforms){
-   const el=add(pg,'path',{d:pl.d,class:'plan-platform'+cls(pl.level)+(rrPlanFocus?.station===name&&pl.faces.includes(rrPlanFocus.face)?' is-focus':'')});
-   el.dataset.faces=pl.faces.join(' ');
-  }
-  for(const t of p.tracks)add(pg,'path',{d:t.d,class:'plan-track'+(t.level<0?' plan-tunnel':'')+cls(t.level)});
-  for(const a of p.access)add(pg,'path',{d:a.d,class:'plan-access'+cls(a.level)});
+  // only the level in view is drawn (owner 2026-12-17: "do not show stuff from other levels"); above or below street level
+  // the plan sits on a blank sheet, as airport and station floor maps do; the street surroundings belong to street level
+  const here=x=>x.level===lv;
+  if(lv!==0){const [x0,y0,x1,y1]=p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-sheet'})}
+  const sr=p.surroundings;if(sr&&lv===0){const sg=add(pg,'g',{class:'plan-surr'});
+   if(sr.parks)add(sg,'path',{d:sr.parks,class:'plan-surr-park'});
+   if(sr.buildings)add(sg,'path',{d:sr.buildings,class:'plan-surr-building'});
+   for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street-casing','stroke-width':t.w+.0035});
+   for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street plan-street-'+t.class,'stroke-width':t.w})}
+  if(lv===0){for(const w of p.water)add(pg,'path',{d:w.d,class:'plan-water'+(w.type==='line'?' plan-water-line':'')});
+   for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind})}
+  for(const a of p.areas.filter(here))add(pg,'path',{d:a.d,class:`plan-area plan-${a.kind}`});
+  for(const l of p.lines.filter(here))add(pg,'path',{d:l.d,class:'plan-line'});
+  for(const pl of p.platforms.filter(here)){const el=add(pg,'path',{d:pl.d,class:'plan-platform'+(rrPlanFocus?.station===name&&pl.faces.includes(rrPlanFocus.face)?' is-focus':'')});el.dataset.faces=pl.faces.join(' ')}
+  const fz=rrPlanFocus;if(fz?.station===name&&fz.sections?.length){const pl=p.platforms.find(x=>x.faces.includes(fz.face)&&here(x));const sec=pl?.sections||[];
+   const lit=sec.filter(x=>fz.sections.includes(x.letter));
+   if(lit.length&&sec.length>1){const a=sec[0],b=sec[1],hx=(b.x-a.x)/2,hy=(b.y-a.y)/2,f=lit[0],l=lit[lit.length-1];
+    add(pg,'path',{d:`M${f.x-hx} ${f.y-hy}L${l.x+hx} ${l.y+hy}`,class:'plan-stop-band'})}}
+  for(const t of p.tracks.filter(here))add(pg,'path',{d:t.d,class:'plan-track'});
+  for(const a of p.access.filter(here))add(pg,'path',{d:a.d,class:'plan-access'});
   // screen-space labels: platform numbers (buttons), sections, facilities, area names
   const S_=(x,y)=>rrProjectScreenPoint(x,y);
-  for(const a of p.areas){if(!a.label||!a.name||(ppk>=RR_PLAN_POI_PX_PER_KM?a.kind==='building':!detail&&a.kind!=='building'))continue;const s=S_(...a.label);
-   add(lab,'text',{x:s.x,y:s.y,class:'plan-area-label'+cls(a.level),'text-anchor':'middle'}).textContent=rrPlanFr(a.name,a.name_fr||a.name)}
-  for(const pl of p.platforms){
+  const taken=[];   // label boxes already placed (screen px): a label that would overlap one is left out, as on the network map
+  const fits=(x,y,w,h)=>{if(x-w/2<4||y-h/2<4||x+w/2>W-4||y+h/2>H-4||taken.some(r=>x-w/2<r.x+r.w/2&&x+w/2>r.x-r.w/2&&y-h/2<r.y+r.h/2&&y+h/2>r.y-r.h/2))return false;taken.push({x,y,w,h});return true};
+  const textW=(t,px)=>t.length*px*.56;
+  const MAJOR=new Set(['building','concourse','metro','mezzanine']);
+  const named=p.areas.filter(a=>a.label&&a.name&&(MAJOR.has(a.kind)||ppk>=RR_PLAN_POI_PX_PER_KM)).sort((x,y)=>(y.level===lv)-(x.level===lv)||MAJOR.has(y.kind)-MAJOR.has(x.kind));
+  for(const pl of p.platforms.filter(x=>x.level===lv)){
    // one sign per platform, faces side by side as on an island platform's sign (DB/SBB style)
-   {const s=S_(...pl.label),w=20,n=pl.faces.length,x0=-n*w/2;
+   {const s=S_(...pl.label),w=24,n=pl.faces.length,x0=-n*w/2;
+    if(pl.level===lv)taken.push({x:s.x,y:s.y,w:n*w+8,h:28});
     const sign=add(lab,'g',{class:'plan-sign'+cls(pl.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-    add(sign,'rect',{x:x0-2,y:-12,width:n*w+4,height:24,rx:5,class:'plan-sign-bg'});
+    add(sign,'rect',{x:x0-3,y:-14,width:n*w+6,height:28,rx:6,class:'plan-sign-bg'});
     for(const [i,f] of pl.faces.entries()){const focus=rrPlanFocus?.station===name&&rrPlanFocus.face===f;
      const b=add(sign,'g',{class:'plan-face'+(focus?' is-focus':''),transform:`translate(${x0+i*w+w/2} 0)`,tabindex:pl.level===lv?'0':'-1',role:'button','aria-label':`${rrPlanT('Platform')} ${f}`});
-     add(b,'rect',{x:-w/2+1,y:-10,width:w-2,height:20,rx:3});add(b,'text',{'text-anchor':'middle','dominant-baseline':'central'}).textContent=f;
+     add(b,'rect',{x:-w/2+1,y:-11,width:w-2,height:22,rx:4});add(b,'text',{'text-anchor':'middle','dominant-baseline':'central'}).textContent=f;
      const open=e=>{e.stopPropagation();rrPlanFaceCard(name,f)};
      b.addEventListener('click',open);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(e)}});
     }}
    if(detail)for(const sec of pl.sections){const s=S_(sec.x,sec.y),lit=rrPlanFocus?.station===name&&pl.faces.includes(rrPlanFocus.face)&&rrPlanFocus.sections?.includes(sec.letter);
     add(lab,'text',{x:s.x,y:s.y,class:'plan-section'+cls(pl.level)+(lit?' is-lit':''),'text-anchor':'middle','dominant-baseline':'central'}).textContent=sec.letter}
   }
-  if(ppk>=RR_PLAN_POI_PX_PER_KM)for(const poi of p.pois){
+  const labelled=new Set();
+  if(ppk>=RR_PLAN_POI_PX_PER_KM)for(const poi of p.pois.filter(q=>q.level===lv)){
    const s=S_(poi.x,poi.y);
-   if(poi.fac==='Entrance'){const e=add(lab,'g',{class:'plan-entrance'+cls(poi.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-    add(e,'circle',{r:4});if(ppk>=RR_PLAN_POI_PX_PER_KM*1.3)add(e,'text',{y:-9,'text-anchor':'middle'}).textContent=rrPlanFr('Entrance','Entrée');continue}
+   if(poi.fac==='Entrance'){const once=!labelled.has(poi.name);labelled.add(poi.name);const e=add(lab,'g',{class:'plan-entrance'+cls(poi.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
+    add(e,'circle',{r:4.5});const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):rrPlanFr('Entrance','Entrée');if(once&&poi.level===lv&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x,s.y-12,textW(t,11)+4,14))add(e,'text',{y:-12,'text-anchor':'middle','dominant-baseline':'central',class:'plan-entrance-label'}).textContent=t;continue}
+   if(poi.fac==='Metro entrance'){if(poi.level!==lv)continue;const e=add(lab,'g',{class:'plan-conn',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
+    add(e,'rect',{x:-9,y:-9,width:18,height:18,rx:4});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-underground"/></svg>');taken.push({x:s.x,y:s.y,w:20,h:20});
+    const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):'';if(t&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+13+textW(t,11)/2,s.y,textW(t,11)+4,14))add(lab,'text',{x:s.x+13,y:s.y,class:'plan-entrance-label is-metro','dominant-baseline':'central'}).textContent=t;continue}
    const hit=rrPlanFocus?.station===name&&rrPlanFocus.fac===poi.fac;
    if(!rrPlanHasFacility(name,poi.fac)||!rrPlanIcon(poi.fac)||!hit&&!RR_PLAN_CORE.has(poi.fac))continue;
    const b=add(lab,'g',{class:'plan-poi'+cls(poi.level)+(hit?' is-focus':''),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`,tabindex:poi.level===lv?'0':'-1',role:'button','aria-label':rrPlanT(pictoLabel(poi.fac))});
-   add(b,'circle',{r:hit?15:12});b.insertAdjacentHTML('beforeend',rrPlanIcon(poi.fac,hit?20:16));
+   add(b,'circle',{r:hit?15:12});b.insertAdjacentHTML('beforeend',rrPlanIcon(poi.fac,hit?20:16));taken.push({x:s.x,y:s.y,w:28,h:28});
    b.addEventListener('click',e=>{e.stopPropagation();rrPlanPoiCard(name,poi)});
   }
+  // the floor's own name (Concourse, the underground station): at its centre, or the nearest free spot beside it
+  for(const a of named.filter(a=>MAJOR.has(a.kind)&&a.level===lv)){const c=S_(...a.label),t=rrPlanFr(a.name,a.name_fr||a.name),w_=textW(t,14)+6;
+   const spot=[[0,0],[0,-26],[0,26],[-w_*.6,0],[w_*.6,0],[0,-52],[0,52]].map(([dx,dy])=>({x:c.x+dx,y:c.y+dy})).find(q=>fits(q.x,q.y,w_,20));
+   if(spot)add(lab,'text',{x:spot.x,y:spot.y,class:'plan-area-label is-major','text-anchor':'middle','dominant-baseline':'central'}).textContent=t}
+  if(detail)for(const c of p.connections||[]){
+   if(c.level!==lv)continue;
+   const s=S_(c.x,c.y),hit=rrPlanFocus?.station===name&&rrPlanFocus.conn===c.mode;
+   const b=add(lab,'g',{class:'plan-conn'+(hit?' is-focus':''),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`,tabindex:'0',role:'button','aria-label':rrPlanConnName(c)});
+   add(b,'rect',{x:-12,y:-12,width:24,height:24,rx:6});b.insertAdjacentHTML('beforeend',`<svg x="-10" y="-10" width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${RR_PLAN_CONN_PICTO[c.mode]||'interchange'}"/></svg>`);
+   taken.push({x:s.x,y:s.y,w:26,h:26});
+   const t=rrPlanConnName(c);if(ppk>=RR_PLAN_POI_PX_PER_KM&&fits(s.x+16+textW(t,12)/2,s.y,textW(t,12)+4,16))add(lab,'text',{x:s.x+16,y:s.y,class:'plan-conn-label','dominant-baseline':'central'}).textContent=t;
+   const open=e=>{e.stopPropagation();rrPlanConnCard(name,c)};b.addEventListener('click',open);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(e)}});
+  }
+  for(const a of named.filter(a=>!(MAJOR.has(a.kind)&&a.level===lv))){const s=S_(...a.label),major=MAJOR.has(a.kind)&&a.level===lv,t=rrPlanFr(a.name,a.name_fr||a.name),px=major?14:12;
+   if(a.level!==lv)continue;
+   if(fits(s.x,s.y,textW(t,px)+6,px+6))add(lab,'text',{x:s.x,y:s.y,class:'plan-area-label'+(major?' is-major':'')+cls(a.level),'text-anchor':'middle','dominant-baseline':'central'}).textContent=t}
   const seen=[];
-  for(const k of p.links){if(ppk<RR_PLAN_POI_PX_PER_KM)break;if(!k.levels.includes(lv))continue;const s=S_(k.x,k.y);
-   if(seen.some(q=>Math.hypot(q.x-s.x,q.y-s.y)<20))continue;seen.push(s);
+  // a lift or stair is shown on a floor only where that floor exists (inside one of its areas or on one of its platforms)
+  const boxes=[...p.areas.filter(x=>x.level===lv),...p.platforms.filter(x=>x.level===lv)].map(x=>rrPlanBox(x.d));
+  const onFloor=(x,y)=>boxes.some(b=>x>=b[0]-.01&&x<=b[2]+.01&&y>=b[1]-.01&&y<=b[3]+.01);
+  for(const k of p.links){if(ppk<RR_PLAN_POI_PX_PER_KM)break;if(!k.levels.includes(lv)||!onFloor(k.x,k.y)||k.kind!=='lift'&&ppk<RR_PLAN_PX_PER_KM*.9)continue;   // lifts first (step-free); stairs and escalators at the deepest zoom
+   const s=S_(k.x,k.y);
+   if(seen.some(q=>Math.hypot(q.x-s.x,q.y-s.y)<20)||taken.some(r=>Math.abs(r.x-s.x)<r.w/2+8&&Math.abs(r.y-s.y)<r.h/2+8))continue;seen.push(s);
    const b=add(lab,'g',{class:'plan-link',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
    add(b,'rect',{x:-8,y:-8,width:16,height:16,rx:3});
    if(k.kind==='stairs')add(b,'path',{d:'M-5 4H-2V1H1V-2H4V-5',class:'plan-stairs'});else b.insertAdjacentHTML('beforeend',rrPlanIcon(k.kind==='lift'?'Lift':'Escalator',14))}
  }
  for(const [name] of rrPlansInView(80)){
-  document.querySelectorAll(`#stationLayer .mapnode[aria-label="${name}"],#labelLayer .station-label[data-station="${name}"]`).forEach(n=>n.classList.add('plan-hidden'));
+  document.querySelectorAll(`#stationLayer g[data-station="${name}"],#stationLayer .mapnode[aria-label="${name}"],#labelLayer .station-label[data-station="${name}"]`).forEach(n=>n.classList.add('plan-hidden'));
  }
  if(rrPlanCard)rrPlanPlaceCard();
 }
+const RR_PLAN_CONN_PICTO={metro:'underground',tram:'tram',bus:'bus',coach:'coach',taxi:'taxi',cycle:'cycle-parking',ferry:'ferry'};
+const rrPlanConnName=c=>rrActiveLocale==='fr'?(c.name_fr||c.name):c.name;
+function rrPlanConnCard(name,c){
+ rrPlanFocus={station:name,conn:c.mode};
+ const where=c.mode==='metro'?rrPlanT('Below the station forecourt'):rrPlanT('On the station forecourt');
+ rrPlanShowCard(`<div class="plan-card-head"><span class="plan-poi-chip"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${RR_PLAN_CONN_PICTO[c.mode]||'interchange'}"/></svg></span><strong>${rrPlanConnName(c)}</strong><span class="plan-card-sub"><span>${rrPlanLevelName(c.level,rrPlans.get(name))}</span> · ${where}</span></div>`,[c.x,c.y]);
+ rrDrawPlans();
+}
+const rrPlanBoxes=new Map();
+function rrPlanBox(d){let b=rrPlanBoxes.get(d);if(b)return b;const n=d.match(/-?\d+(\.\d+)?/g).map(Number);b=[Infinity,Infinity,-Infinity,-Infinity];
+ for(let i=0;i+1<n.length;i+=2){b[0]=Math.min(b[0],n[i]);b[1]=Math.min(b[1],n[i+1]);b[2]=Math.max(b[2],n[i]);b[3]=Math.max(b[3],n[i+1])}rrPlanBoxes.set(d,b);return b}
 function rrPlanIcon(fac,size){
  const html=rrFacilityIcon(fac);if(!html||!/<use /.test(html))return '';
  return html.replace('<svg ',`<svg x="${-size/2}" y="${-size/2}" width="${size}" height="${size}" `);
@@ -158,13 +219,14 @@ function rrPlanControls(cur){
  if(!cur){box.hidden=true;box.replaceChildren();document.getElementById('planNote')?.remove();return}
  const [name,p]=cur,lv=rrPlanLevelOf(name),key=name+'|'+lv+'|'+rrActiveLocale;
  box.hidden=false;box.setAttribute('aria-label',rrPlanT('Levels'));
+ const zc=container.querySelector('.zoom-control');if(zc?.offsetHeight)box.style.bottom=(container.clientHeight-zc.offsetTop+8)+'px';   // always just above the zoom buttons, whatever their number
  if(box.dataset.key!==key){box.dataset.key=key;
-  box.innerHTML=[...p.levels].sort((a,b)=>b-a).map(l=>`<button type="button" data-level="${l}" aria-pressed="${l===lv}" title="${rrPlanLevelName(l)}">${rrPlanLevelChip(l)}</button>`).join('');
+  box.innerHTML=[...p.levels].sort((a,b)=>b-a).map(l=>`<button type="button" data-level="${l}" aria-pressed="${l===lv}" title="${rrPlanLevelName(l,p)}">${rrPlanLevelChip(l)}</button>`).join('');
   box.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{rrPlanLevel.set(name,Number(b.dataset.level));rrDrawPlans()}));
  }
  let note=document.getElementById('planNote');
  if(!note){note=document.createElement('div');note.id='planNote';note.className='plan-note';container.append(note)}
- note.innerHTML=`<strong>${name}</strong><span>${rrPlanLevelName(lv)}</span><span class="plan-note-src">${rrPlanT('Tracks and platforms from GIS · building layout planned')}</span>`;
+ note.innerHTML=`<strong>${name}</strong><span>${rrPlanLevelName(lv,p)}</span><span class="plan-note-src">${rrPlanT('Tracks and platforms from GIS · building layout planned')}</span>`;
 }
 // cards on the map (DB Info style): a platform's next trains, a facility's hours
 function rrPlanCloseCard(){rrPlanCard?.el.remove();rrPlanCard=null}
@@ -173,7 +235,7 @@ function rrPlanPlaceCard(){
  el.style.left=Math.max(8,Math.min(W-r.width-8,s.x-r.width/2))+'px';el.style.top=Math.max(8,Math.min(H-r.height-8,s.y+18))+'px';
 }
 function rrPlanShowCard(html,anchor){
- rrPlanCloseCard();const el=document.createElement('div');el.className='plan-card';el.innerHTML=html+`<button type="button" class="plan-card-close" aria-label="${rrPlanT('Close')}">×</button>`;
+ rrPlanCloseCard();const el=document.createElement('div');el.className='plan-card';el.innerHTML=html+`<button type="button" class="plan-card-close" aria-label="${rrPlanT('Close')}"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-ui-xmark"/></svg></button>`;
  container.append(el);rrPlanCard={el,anchor};rrPlanPlaceCard();
  el.querySelector('.plan-card-close').addEventListener('click',rrPlanCloseCard);
  return el;
@@ -183,8 +245,23 @@ function rrPlanFaceCard(name,face){
  const hit=rrPlanFaceAnchor(name,face);if(!hit)return;
  rrPlanFocus={station:name,face};rrPlanLevel.set(name,hit.pl.level);
  const next=upcoming(name).filter(t=>String(rrPlatformAt(t,name))===face&&statusTone(t.status)!=='cancelled').slice(0,3);
+ const p=rrPlans.get(name),pl=hit.pl;
+ // where the next train stops: its length (formation) along the platform from section A, as DB's coach sequence (illustrative stop position)
+ let stop='',lit=null;const t0=next[0],form=t0&&t0.type!=='Local'&&RR_FORMATIONS[rrFormationKey(t0)];
+ if(form&&pl.sections?.length){const n=form.cars.length,len=n*26.5+(form.power!=='EMU'?20:0)+(form.power==='POWER'?20:0);
+  const k=Math.max(1,Math.min(pl.sections.length,Math.ceil(len/(pl.length_m/pl.sections.length))));lit=pl.sections.slice(0,k).map(x=>x.letter);
+  stop=`<p class="plan-card-line">${rrPlanT('Next train')}: ${n} ${rrPlanT('coaches')} · ${rrPlanT('sections')} ${lit[0]}–${lit[lit.length-1]}</p>`}
+ rrPlanFocus={station:name,face,sections:lit};
+ // walking time to the nearest entrance (planned layout, 75 m a minute) and the step-free way
+ const ents=p.pois.filter(q=>q.fac==='Entrance'),[sx,sy]=pl.label;
+ const nearest=ents.reduce((b,q)=>{const d=Math.hypot(q.x-sx,q.y-sy);return !b||d<b.d?{q,d}:b},null);
+ const walk=nearest?Math.max(1,Math.round(nearest.d/RR_UNITS_PER_KM*1000*1.3/75)):null;
+ const lift=pl.level!==0&&p.links.some(k=>k.kind==='lift'&&k.levels.includes(pl.level));
+ const en=(nearest?.q.name||'Entrance').toLowerCase(),fr=(nearest?.q.name_fr||'Entrée').toLowerCase();
+ const sf=pl.level===0?rrPlanFr('step-free','sans marche'):lift?rrPlanFr('step-free by lift','sans marche par ascenseur'):'';
+ const access=walk?`<p class="plan-card-line">${rrPlanFr(`About ${walk} min walk to the ${en}`,`Environ ${walk} min à pied jusqu’à l’${fr}`)}${sf?' · '+sf:''}</p>`:'';
  const rows=next.map(t=>`<button type="button" class="plan-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="plan-dep-dest">${rrStnText(t.dest)}</span></button>`).join('');
- const el=rrPlanShowCard(`<div class="plan-card-head"><span class="plan-face-chip">${face}</span><strong>${rrPlanT('Platform')} ${face}</strong><span class="plan-card-sub"><span>${rrPlanLevelName(hit.pl.level)}</span> · ${Math.round(hit.pl.length_m)} m</span></div>${rows||`<p class="plan-card-sub">${rrPlanT('No more departures today.')}</p>`}`,hit.xy);
+ const el=rrPlanShowCard(`<div class="plan-card-head"><span class="plan-face-chip">${face}</span><strong>${rrPlanT('Platform')} ${face}</strong><span class="plan-card-sub"><span>${rrPlanLevelName(hit.pl.level,rrPlans.get(name))}</span> · ${Math.round(hit.pl.length_m)} m</span></div>${stop}${access}${rows||`<p class="plan-card-sub">${rrPlanT('No more departures today.')}</p>`}`,hit.xy);
  el.querySelectorAll('.plan-dep').forEach(b=>b.addEventListener('click',()=>{const t=upcoming(name).find(x=>x.id===b.dataset.train);if(t){setCurrentStation(name);chooseTrain(t)}}));
  rrDrawPlans();
 }
@@ -192,36 +269,70 @@ function rrPlanPoiCard(name,poi){
  const hours=STATION_HOURS[rrStationTier(name)]?.[poi.fac]||(poi.fac==='City check-in'?STATION_HOURS[rrStationTier(name)]?.['RR Services']:null);
  const st=hours?rrOpenStatus(hours):null;
  rrPlanFocus={station:name,fac:poi.fac};
- rrPlanShowCard(`<div class="plan-card-head"><span class="plan-poi-chip">${rrFacilityIcon(poi.fac)}</span><strong>${rrPlanT(pictoLabel(poi.fac))}</strong><span class="plan-card-sub"><span>${rrPlanLevelName(poi.level)}</span>${st?` · <span class="fac-status${st.open?' open':''}">${st.text}</span>`:''}</span></div>`,[poi.x,poi.y]);
+ rrPlanShowCard(`<div class="plan-card-head"><span class="plan-poi-chip">${rrFacilityIcon(poi.fac)}</span><strong>${rrPlanT(pictoLabel(poi.fac))}</strong><span class="plan-card-sub"><span>${rrPlanLevelName(poi.level,rrPlans.get(name))}</span>${st?` · <span class="fac-status${st.open?' open':''}">${st.text}</span>`:''}</span></div>`,[poi.x,poi.y]);
  rrDrawPlans();
 }
 // fly the main map to a plan (optionally a platform or facility) at a readable scale
-function rrOpenStationPlan(name,{face=null,fac=null,sections=null}={}){
+function rrOpenStationPlan(name,{face=null,fac=null,sections=null,conn=null,level:want=null}={}){
  const p=rrPlans.get(name);if(!p)return false;
  let at=p.anchor,level=p.home_level??0,ppk=2600;
  if(face){const hit=rrPlanFaceAnchor(name,face);if(hit){at=hit.xy;level=hit.pl.level;ppk=2800}}
  if(fac){const poi=p.pois.find(x=>x.fac===fac);if(poi){at=[poi.x,poi.y];level=poi.level;ppk=3200}}
+ const cn=conn&&p.connections?.find(c=>c.mode===conn);if(cn){at=[cn.x,cn.y];level=cn.level;ppk=2800}
+ if(want!=null)level=want;
  rrPlanMode=true;rrPlanLevel.set(name,level);rrPlanFocus=face?{station:name,face,sections}:fac?{station:name,fac}:null;
  const place=()=>{
   zoom=Math.max(1,Math.min(ppk,RR_PLAN_PX_PER_KM)/(RR_UNITS_PER_KM*fit));const sc=fit*zoom;
   panX=W/2-at[0]*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-at[1]*sc-((H-graphHeight*sc)/2-minY*sc);
   rrPlanCloseCard();updateWorld();
-  if(face)rrPlanFaceCard(name,face);else if(fac){const poi=p.pois.find(x=>x.fac===fac);if(poi)rrPlanPoiCard(name,poi)}
+  if(face)rrPlanFaceCard(name,face);else if(cn)rrPlanConnCard(name,cn);else if(fac){const poi=p.pois.find(x=>x.fac===fac);if(poi)rrPlanPoiCard(name,poi)}
  };
  // phones: close the details sheet and show the map, as the site's "show on map" does
  if(matchMedia('(max-width:750px)').matches){app.classList.remove('detail-open');rrSetPhoneView(true,false);requestAnimationFrame(()=>{resize();place()})}
  else place();
  return true;
 }
-container.addEventListener('pointerdown',e=>{if(rrPlanCard&&!rrPlanCard.el.contains(e.target)&&!e.target.closest?.('.plan-face,.plan-poi'))rrPlanCloseCard()});
+container.addEventListener('pointerdown',e=>{if(rrPlanCard&&!rrPlanCard.el.contains(e.target)&&!e.target.closest?.('.plan-face,.plan-poi,.plan-conn'))rrPlanCloseCard()});
+// Station information: a "Station map" card - what is where, by category, each row opening the map at it (DB station page /
+// Schiphol "what's where" list); the list is also the map's keyboard and screen-reader alternative
+const RR_PLAN_CATS=[['transport','Getting around'],['food','Food and shops'],['services','Services'],['access','Step-free']];
+const RR_PLAN_CAT_OF={'Café':'food','Restaurant':'food','Pharmacy':'food',
+ 'Accessible Toilet':'access','Mobility assistance':'access','Baby Changing':'access','Family room':'access'};
+const rrPlanChip=l=>l>0?String(l):l<0?'−'+(-l):'0';
+function rrPlanDirectory(name){
+ const p=rrPlans.get(name);detail.querySelector('.plan-dir')?.remove();
+ const rows=[];
+ for(const c of p.connections||[])rows.push({cat:'transport',key:'conn:'+c.mode,picto:`<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${RR_PLAN_CONN_PICTO[c.mode]||'interchange'}"/></svg>`,name:`<span data-rr-fr="${c.name_fr||c.name}">${c.name}</span>`,levels:[c.level],sub:c.mode==='metro'?'Below the station forecourt':'On the station forecourt'});
+ const byFac=new Map();
+ for(const q of p.pois){if(['Entrance','Metro entrance','Taxi','Ferry'].includes(q.fac)||!rrPlanHasFacility(name,q.fac)||!rrPlanIcon(q.fac,10))continue;
+  if(!byFac.has(q.fac))byFac.set(q.fac,new Set());byFac.get(q.fac).add(q.level)}
+ for(const [f,lv] of byFac)rows.push({cat:RR_PLAN_CAT_OF[f]||'services',key:'fac:'+f,picto:rrFacilityIcon(f),name:pictoLabel(f),levels:[...lv]});
+ if(p.links.some(k=>k.kind==='lift'))rows.push({cat:'access',key:'lifts',picto:'<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-lift"/></svg>',name:'Lifts to every platform',levels:[...new Set(p.links.filter(k=>k.kind==='lift').flatMap(k=>k.levels))]});
+ const units=p.areas.filter(a=>a.kind.startsWith('unit-')).length;
+ if(units)rows.push({cat:'food',key:'units',picto:'<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-vending"/></svg>',name:`${units} shops and food outlets`,levels:[-1],sub:'Concourse'});
+ const cats=RR_PLAN_CATS.filter(([c])=>rows.some(r=>r.cat===c));
+ const order=Object.fromEntries(RR_PLAN_CATS.map(([c],i)=>[c,i]));rows.sort((a,b)=>order[a.cat]-order[b.cat]);
+ const card=document.createElement('section');card.className='rr-card plan-dir';card.setAttribute('aria-label','Station map');
+ card.innerHTML=`<h3 class="rr-card-title">Station map</h3><p class="rr-card-sub">${p.levels.length} levels · ${[...p.levels].sort((a,b)=>b-a).map(rrPlanChip).join(' / ')}</p>
+  <div class="plan-dir-filter" role="group" aria-label="Show">${[['all','All'],...cats].map(([c,t],i)=>`<button type="button" class="plan-dir-chip" data-cat="${c}" aria-pressed="${i===0}">${t}</button>`).join('')}</div>
+  <div class="plan-dir-list">${rows.map(r=>`<button type="button" class="plan-dir-row" data-cat="${r.cat}" data-key="${r.key}">${r.picto}<span class="plan-dir-name">${r.name}${r.sub?`<span class="plan-dir-sub">${r.sub}</span>`:''}</span><span class="plan-dir-level" title="${r.levels.length>1?'Levels':rrPlanLevelNameEn(r.levels[0],p)}">${r.levels.sort((a,b)=>b-a).map(rrPlanChip).join(' · ')}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div>
+  <button type="button" class="plan-dir-open"><span>Open the station map</span><svg aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-map"></use></svg></button>
+  <p class="plan-dir-note">Positions of the building, shops and connections are planned; tracks and platforms come from GIS.</p>`;
+ const anchor=detail.querySelector('.station-actions');(anchor?.closest('.rr-card')||anchor)?.after(card)||detail.prepend(card);
+ card.querySelectorAll('.plan-dir-chip').forEach(b=>b.addEventListener('click',()=>{
+  card.querySelectorAll('.plan-dir-chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  card.querySelectorAll('.plan-dir-row').forEach(r=>r.hidden=b.dataset.cat!=='all'&&r.dataset.cat!==b.dataset.cat)}));
+ card.querySelectorAll('.plan-dir-row').forEach(r=>r.addEventListener('click',()=>{const k=r.dataset.key;
+  if(k.startsWith('fac:'))rrOpenStationPlan(name,{fac:k.slice(4)});
+  else if(k.startsWith('conn:'))rrOpenStationPlan(name,{conn:k.slice(5)});
+  else if(k==='units')rrOpenStationPlan(name,{level:-1});
+  else rrOpenStationPlan(name)}));
+ card.querySelector('.plan-dir-open').addEventListener('click',()=>rrOpenStationPlan(name));
+}
 // Station information: "Station map" joins the station actions; facility details get "Show on map"
 {const base=fillStationInfo;fillStationInfo=function(name=currentStation,...rest){
  base(name,...rest);if(!rrPlans.has(name))return;
- const acts=detail.querySelector('.station-actions');
- if(acts&&!acts.querySelector('[data-action="map"]')){
-  acts.insertAdjacentHTML('beforeend',`<button type="button" class="station-action" data-action="map"><span data-rr-fr="Plan de la gare">Station map</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`);
-  acts.querySelector('[data-action="map"]').addEventListener('click',e=>{e.stopImmediatePropagation();rrOpenStationPlan(name)},true);
- }
+ rrPlanDirectory(name);
  // facility tiles without opening hours locate themselves on the map (toilets, lifts, ticket machines)
  const facs=new Map(rrPlans.get(name).pois.map(p=>[pictoLabel(p.fac),p.fac]));
  detail.querySelectorAll('div.facility[title]').forEach(tile=>{const f=facs.get(tile.title);if(!f)return;
