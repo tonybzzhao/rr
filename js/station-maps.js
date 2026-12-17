@@ -129,13 +129,13 @@ function rrDrawPlans(){
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street-casing','stroke-width':t.w+.0035});
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street plan-street-'+t.class,'stroke-width':t.w});
    // railway structures as real maps draw them (OSM, swisstopo, db.info): surface track on railway land, road bridges
-   // with dark parapets over it, a viaduct as a deck with parapets above the streets, a tunnel as a faint dashed line
+   // with dark parapets over it, a viaduct as a deck with parapets above the streets
    const rl=sr.rail||{};
    if(rl.surface)add(sg,'path',{d:rl.surface,class:'plan-surr-track'});
    for(const t of sr.bridges||[]){add(sg,'path',{d:t.d,class:'plan-bridge-casing','stroke-width':t.w+.009});add(sg,'path',{d:t.d,class:'plan-street plan-street-'+t.class,'stroke-width':t.w})}
    if(sr.deck)add(sg,'path',{d:sr.deck,class:'plan-surr-deck'});
    if(rl.viaduct)add(sg,'path',{d:rl.viaduct,class:'plan-surr-track'});
-   if(rl.tunnel&&lv>=0)add(sg,'path',{d:rl.tunnel,class:'plan-surr-tunnel'})}
+   /* tunnels only on the underground levels (owner 2026-12-17): a passenger at street level neither sees nor uses them */}
   for(const w of p.water)add(pg,'path',{d:w.d,class:'plan-water'+(w.type==='line'?' plan-water-line':'')});
   if(lv===0)for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind});
   if(lv!==0){for(const t of p.tracks.filter(t=>t.level===0))add(pg,'path',{d:t.d,class:'plan-track plan-base-track'});
@@ -154,6 +154,7 @@ function rrDrawPlans(){
   const mr=map.getBoundingClientRect();
   const taken=[...container.querySelectorAll('#planLevels:not([hidden]),.zoom-control,#planNote,#planScale,#planCredit')].map(e=>e.getBoundingClientRect()).filter(r=>r.width)
    .map(r=>({x:r.left-mr.left+r.width/2,y:r.top-mr.top+r.height/2,w:r.width+8,h:r.height+8}));
+  const ctlN=taken.slice();
   const fits=(x,y,w,h)=>{if(x-w/2<4||y-h/2<4||x+w/2>W-4||y+h/2>H-4||taken.some(r=>x-w/2<r.x+r.w/2&&x+w/2>r.x-r.w/2&&y-h/2<r.y+r.h/2&&y+h/2>r.y-r.h/2))return false;taken.push({x,y,w,h});return true};
   const textW=(t,px)=>t.length*px*.56;
   const plats=p.platforms.filter(x=>x.level===lv).sort((a,b)=>(rrPlanFocus?.station===name&&b.faces.includes(rrPlanFocus.face))-(rrPlanFocus?.station===name&&a.faces.includes(rrPlanFocus.face)));
@@ -163,7 +164,9 @@ function rrDrawPlans(){
    {const w=24,n=pl.faces.length,x0=-n*w/2,bw=n*w+10,bh=32;
     const c0=S_(...pl.label),alt=pl.sections.map(q=>S_(q.x,q.y)).sort((a,b)=>Math.hypot(a.x-c0.x,a.y-c0.y)-Math.hypot(b.x-c0.x,b.y-c0.y));
     const near=[c0,...alt],beside=near.flatMap(q=>[[0,-bh],[0,bh],[-bw,0],[bw,0]].map(([dx,dy])=>({x:q.x+dx,y:q.y+dy})));   // along the platform, else just beside it
-    const s=[...near,...beside].find(q=>fits(q.x,q.y,bw,bh))||(taken.push({x:c0.x,y:c0.y,w:bw,h:bh}),c0);
+    // no free spot: keep the planned spot unless it lies under a map control (a platform at the edge of the view: pan to it)
+    const s=[...near,...beside].find(q=>fits(q.x,q.y,bw,bh))||(ctlN.some(r=>Math.abs(c0.x-r.x)<(bw+r.w)/2&&Math.abs(c0.y-r.y)<(bh+r.h)/2)?null:(taken.push({x:c0.x,y:c0.y,w:bw,h:bh}),c0));
+    if(!s)continue;
     const sign=add(lab,'g',{class:'plan-sign'+cls(pl.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
     add(sign,'rect',{x:x0-3,y:-14,width:n*w+6,height:28,rx:6,class:'plan-sign-bg'});
     for(const [i,f] of pl.faces.entries()){const focus=rrPlanFocus?.station===name&&rrPlanFocus.face===f;
@@ -211,6 +214,11 @@ function rrDrawPlans(){
    const b=add(lab,'g',{class:'plan-link',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
    add(b,'rect',{x:-8,y:-8,width:16,height:16,rx:3});
    b.insertAdjacentHTML('beforeend',k.kind==='stairs'?'<svg x="-7" y="-7" width="14" height="14" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-stairs"/></svg>':rrPlanIcon(k.kind==='lift'?'Lift':'Escalator',14))}
+  // street and square names (owner 2026-12-17), last so they only take free space: the square, the street along the
+  // station front, the avenue into town and the rear street - as DB, King's Cross and Tokyo station maps label them
+  if(lv===0)for(const q of p.places||[]){const s=S_(q.x,q.y),w=textW(q.name,11)+6,h=14,ang=q.kind==='street'?q.a:0,r=ang*Math.PI/180;   // street names follow the street; a square's name sits level, as a place name
+   if(!fits(s.x,s.y,Math.abs(w*Math.cos(r))+Math.abs(h*Math.sin(r)),Math.abs(w*Math.sin(r))+Math.abs(h*Math.cos(r))))continue;
+   add(lab,'text',{x:0,y:0,transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${ang})`,class:'plan-place'+(q.kind==='square'?' is-square':''),'text-anchor':'middle','dominant-baseline':'central'}).textContent=q.name}
  }
  for(const [name] of rrPlansInView(80)){
   document.querySelectorAll(`#stationLayer g[data-station="${name}"],#stationLayer .mapnode[aria-label="${name}"],#labelLayer .station-label[data-station="${name}"]`).forEach(n=>n.classList.add('plan-hidden'));

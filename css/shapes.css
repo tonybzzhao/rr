@@ -1823,3 +1823,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .map-container .plan-credit{font-size:var(--fs-legal);font-weight:var(--fw-regular);line-height:1;opacity:1;pointer-events:auto}
 .plan-credit a{color:color-mix(in srgb,var(--muted) 75%,transparent);text-decoration:none}
 .plan-credit a:hover{color:var(--ink-soft);text-decoration:underline}
+/* street and square names round the station: quiet text on the map's own halo, below every station label */
+#planLabels .plan-place{fill:var(--ink-soft);font-size:var(--fs-caption);font-weight:var(--fw-regular);pointer-events:none}
+#planLabels .plan-place.is-square{fill:var(--ink-strong);font-weight:var(--fw-bold)}
