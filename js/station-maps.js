@@ -110,11 +110,21 @@ function rrDrawPlans(){
    if(sr.parks)add(sg,'path',{d:sr.parks,class:'plan-surr-park'});
    if(sr.buildings)add(sg,'path',{d:sr.buildings,class:'plan-surr-building'});
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street-casing','stroke-width':t.w+.0035});
-   for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street plan-street-'+t.class,'stroke-width':t.w})}
+   for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street plan-street-'+t.class,'stroke-width':t.w});
+   // railway structures as real maps draw them (OSM, swisstopo, db.info): surface track on railway land, road bridges
+   // with dark parapets over it, a viaduct as a deck with parapets above the streets, a tunnel as a faint dashed line
+   const rl=sr.rail||{};
+   if(rl.surface)add(sg,'path',{d:rl.surface,class:'plan-surr-track'});
+   for(const t of sr.bridges||[]){add(sg,'path',{d:t.d,class:'plan-bridge-casing','stroke-width':t.w+.009});add(sg,'path',{d:t.d,class:'plan-street plan-street-'+t.class,'stroke-width':t.w})}
+   if(sr.deck)add(sg,'path',{d:sr.deck,class:'plan-surr-deck'});
+   if(rl.viaduct)add(sg,'path',{d:rl.viaduct,class:'plan-surr-track'});
+   if(rl.tunnel&&lv>=0)add(sg,'path',{d:rl.tunnel,class:'plan-surr-tunnel'})}
   for(const w of p.water)add(pg,'path',{d:w.d,class:'plan-water'+(w.type==='line'?' plan-water-line':'')});
   if(lv===0)for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind});
   if(lv!==0){for(const t of p.tracks.filter(t=>t.level===0))add(pg,'path',{d:t.d,class:'plan-track plan-base-track'});
-   const [x0,y0,x1,y1]=sr?.patch||p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-veil'})}
+   const [x0,y0,x1,y1]=sr?.patch||p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-veil'});
+   // below ground the tunnels are what is near you: drawn above the veil (db.info shows the S-Bahn tunnel on its level)
+   if(lv<0&&sr?.rail?.tunnel)add(pg,'path',{d:sr.rail.tunnel,class:'plan-surr-tunnel is-below'})}
   for(const a of p.areas.filter(here))add(pg,'path',{d:a.d,class:`plan-area plan-${a.kind}`});
   for(const l of p.lines.filter(here))add(pg,'path',{d:l.d,class:'plan-line'});
   for(const pl of p.platforms.filter(here)){const el=add(pg,'path',{d:pl.d,class:'plan-platform'+(rrPlanFocus?.station===name&&pl.faces.includes(rrPlanFocus.face)?' is-focus':'')});el.dataset.faces=pl.faces.join(' ')}

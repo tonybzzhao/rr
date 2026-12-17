@@ -1741,3 +1741,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-scale span{display:block;height:6px;border:1.5px solid var(--ink-soft);border-top:0}
 .plan-surr-rail{fill:var(--stroke-soft);stroke:none}
 .plan-surr-ground{fill:color-mix(in srgb,var(--ink) 4%,var(--map-land))}
+#planWorld .plan-surr .plan-surr-track,#planWorld .plan-surr .plan-surr-tunnel,#planWorld .plan-surr .plan-surr-deck,#planWorld .plan-surr-tunnel.is-below{vector-effect:non-scaling-stroke}
+.plan-surr-track{fill:none;stroke:color-mix(in srgb,var(--ink) 45%,var(--map-land));stroke-width:1.2px;stroke-linecap:butt}
+.plan-surr-deck{fill:color-mix(in srgb,var(--ink) 12%,var(--map-land));stroke:color-mix(in srgb,var(--ink) 60%,var(--map-land));stroke-width:1px}
+.plan-surr-tunnel{fill:none;stroke:color-mix(in srgb,var(--ink) 40%,var(--map-land));stroke-width:1.2px;stroke-dasharray:6 4}
+.plan-surr-tunnel.is-below{stroke:var(--map-land);stroke-width:2px;stroke-dasharray:none;opacity:.7}
+.plan-bridge-casing{fill:none;stroke:color-mix(in srgb,var(--ink) 60%,var(--map-land));stroke-linecap:butt}
