@@ -1747,3 +1747,32 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-surr-tunnel{fill:none;stroke:color-mix(in srgb,var(--ink) 40%,var(--map-land));stroke-width:1.2px;stroke-dasharray:6 4}
 .plan-surr-tunnel.is-below{stroke:var(--map-land);stroke-width:2px;stroke-dasharray:none;opacity:.7}
 .plan-bridge-casing{fill:none;stroke:color-mix(in srgb,var(--ink) 60%,var(--map-land));stroke-linecap:butt}
+/* station map: close pill (station name), © beside the scale; side card with mini plan and platform buttons */
+.plan-exit{position:absolute;left:var(--rr-gutter);top:var(--rr-gutter);display:flex;align-items:center;gap:8px;max-width:calc(100% - 2*var(--rr-gutter) - 60px);height:34px;padding:0 10px 0 14px;border:0;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow);color:var(--ink-strong);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);cursor:pointer}
+.plan-exit span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.plan-exit svg{flex:none;width:16px;height:16px;color:var(--muted)}
+.plan-exit:hover{background:var(--control-hover)}
+.plan-exit:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.plan-scale small{margin-left:6px;font-size:var(--fs-caption);font-weight:var(--fw-regular);color:var(--muted)}
+.plan-dir-open{position:relative;display:block;width:100%;height:150px;min-height:0;margin:10px 0 0;padding:0;border:1px solid var(--stroke);border-radius:var(--rr-radius-control);background:color-mix(in srgb,var(--ink) 4%,var(--map-land));overflow:hidden;cursor:pointer}
+.plan-dir-open:hover{background:color-mix(in srgb,var(--ink) 7%,var(--map-land))}
+.plan-dir-open .plan-mini{display:block;width:100%;height:100%}
+.plan-mini path{vector-effect:non-scaling-stroke}
+.plan-mini-area{fill:color-mix(in srgb,var(--status-expected,#C98A00) 10%,var(--surface));stroke:var(--stroke-strong);stroke-width:1px}
+.plan-mini-forecourt,.plan-mini-bus{fill:var(--surface);stroke:var(--stroke)}
+.plan-mini-track{fill:none;stroke:var(--stroke-strong);stroke-width:1px}
+.plan-mini-platform{fill:var(--ink-soft);stroke:none}
+.plan-mini-platform.is-off{fill:var(--muted);opacity:.55}
+.plan-dir-open-pill{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--ui);color:var(--ui-on);font-size:var(--fs-small);font-weight:var(--fw-bold)}
+.plan-dir-open-pill svg{width:14px;height:14px}
+.plan-dir-faces{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.plan-dir-face{min-width:30px;height:30px;padding:0 8px;border:0;border-radius:var(--rr-radius-badge);background:var(--ui);color:var(--ui-on);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);cursor:pointer}
+.plan-dir-face:hover{background:var(--ui-hover)}
+.plan-dir-face:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.plan-scale{flex-direction:column;align-items:flex-start;gap:2px}
+.plan-scale span.plan-scale-row{display:flex;align-items:center;gap:8px;height:auto;border:0}
+.plan-scale span.plan-scale-bar{display:block;height:6px;border:1.5px solid var(--ink-soft);border-top:0}
+.plan-scale small{margin:0}
+.plan-scale{bottom:calc(var(--rr-gutter) + 12px)}
+.plan-credit{position:absolute;left:8px;bottom:3px;color:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-regular);line-height:1;opacity:.6;pointer-events:none}
+@media (max-width:750px){.plan-scale{bottom:calc(var(--rr-gutter) + 58px)}}
