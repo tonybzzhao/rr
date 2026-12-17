@@ -2037,6 +2037,10 @@ function rrInCarIcon(car,train,form,index){
  return null;
 }
 function rrTotalSections(n){return n>=11?6:n>=9?5:4}
+/* Where a station map knows the platform, its sections are FIXED (letters, count and length come from the platform) and
+   each train is placed on them by its own length: stock of different lengths stops at different sections, front near
+   the end it leaves by (owner 2026-12-17). Returns {letters,length_m,front:'left'|'right'} or null; set by station-maps.js. */
+let rrPlatformSectionsAt=t=>null;
 /* A real train may stop at any position relative to equally long platform
    sections. Use a stable illustrative offset per service until actual stop
    position data is provided: no rerandomising when clicking a coach. */
@@ -2051,6 +2055,17 @@ function rrCoachMetrics(form,t){
  const hasFront=form.power!=='EMU',hasRear=form.power==='POWER';
  const totalVehicles=n+(hasFront?1:0)+(hasRear?1:0);
  const totalWidth=totalVehicles*coachWidth+(totalVehicles-1)*gap;
+ const plat=rrPlatformSectionsAt(t);
+ if(plat){   // the platform at true scale (a vehicle is drawn 40 px for about 26.5 m); the train stops 10 m short of its front end
+  const pxm=coachWidth/26.5,platPx=Math.max(totalWidth,plat.length_m*pxm),room=platPx-totalWidth,stop=Math.min(room,10*pxm);
+  const lead=Math.round(plat.front==='right'?room-stop:stop),w=platPx/plat.letters.length;
+  // only the sections the train stands in are shown (owner 2026-12-17), starting where its first section starts
+  const sections=plat.letters.map((letter,i)=>({letter,width:w,startX:-lead+i*w,endX:-lead+(i+1)*w})).filter(x=>x.startX<totalWidth-.5&&x.endX>.5);
+  const carRanges=Array.from({length:n},(_,i)=>{const start=(i+(hasFront?1:0))*(coachWidth+gap);return {start,end:start+coachWidth}});
+  // cropped to the train's length: the end sections are cut where the train ends
+  for(const x of sections){x.startX=Math.max(0,x.startX);x.endX=Math.min(totalWidth,x.endX);x.width=x.endX-x.startX}
+  return {gap,coachWidth,offset:0,lead:0,platformWidth:totalWidth,sections,sectionWidth:w,totalWidth,carRanges};
+ }
  const offset=rrStoppingOffset(t,form),count=rrTotalSections(n);
  const sectionWidth=Math.ceil((totalWidth+offset+8)/count);
  const sections=Array.from({length:count},(_,i)=>({
@@ -2128,18 +2143,19 @@ function rrCoachFormation(t){
  const head=leftHead?`<button class="rr-car rr-unpowered rr-end-left" type="button" data-rr-coach="front" aria-label="${'Power car'}" aria-pressed="false">${rrIcon('end-car-left','rr-car-outline')}${rrCoachSelectionOutline('end-car-left')}</button>`:'';
  const tail=rightHead?`<button class="rr-car rr-unpowered rr-end-right" type="button" data-rr-coach="rear" aria-label="Power car" aria-pressed="false">${rrIcon('end-car-right','rr-car-outline')}${rrCoachSelectionOutline('end-car-right')}</button>`:'';
  const metrics=rrCoachMetrics(form,t);
- const allCoachWidth=metrics.totalWidth;
+ const allCoachWidth=metrics.platformWidth?Math.round(metrics.platformWidth):metrics.totalWidth;
  const widths=metrics.sections.map(({letter,width})=>
-  `<span class="rr-section-cell" style="flex:0 0 ${width}px;width:${width}px">${letter}</span>`
+  `<span class="rr-section-cell" style="flex:0 0 ${width}px;width:${width}px">${width>=14?letter:''}</span>`
  ).join('');
- const dir=rrDirection(t);
+ const dir=rrPlatformSectionsAt(t)?.front||rrDirection(t);
+ const lead=metrics.lead?`<span class="rr-car-lead" style="flex:0 0 ${metrics.lead}px"></span>`:'';
 
  return `<section class="rr-formation" style="--rr-direction-color:${color}" data-rr-form="${form.key}" data-rr-train="${t.id}">
   <h3>Train formation</h3>
   <div class="rr-formation-scroll" tabindex="0" aria-label="Train formation">
    <div class="rr-formation-content">
     <div class="rr-section-guide"><span class="rr-section-leading" style="--rr-section-offset:${metrics.offset}px"></span><div class="rr-sections" style="flex:0 0 ${allCoachWidth}px;width:${allCoachWidth}px">${widths}</div></div>
-    <div class="rr-car-line rr-direction-${dir}"><span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span>${head}${cars}${tail}<span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span></div>
+    <div class="rr-car-line rr-direction-${dir}"><span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span>${lead}${head}${cars}${tail}<span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span></div>
    </div>
   </div>
   <div class="rr-selected-summary" aria-live="polite"></div>

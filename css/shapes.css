@@ -855,7 +855,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    primary 16  the main line of a list row, panel titles               body 14  facts, stops, list text, section titles (bold)
    small 12    labels and secondary notes, status tags                 caption 11  column headings, dates, small actions
    Two weights only: medium 500 and bold 700. The train formation is a drawing with its own fixed sizes: never part of the tiers. */
-:root{--fs-caption:11px;--fs-small:12px;--fs-body:14px;--fs-primary:16px;--fs-hero:21px;--fs-display:28px;--fw-regular:500;--fw-bold:700}
+:root{--fs-legal:10px;--fs-caption:11px;--fs-small:12px;--fs-body:14px;--fs-primary:16px;--fs-hero:21px;--fs-display:28px;--fw-regular:500;--fw-bold:700}
 .boardhead span,.depart-date{font-size:var(--fs-caption)!important}
 .route-legend span,.route-legend-map,.station-svc-foot,.station-picto-grid .facility span,.journey-count span,
 .service-chip,.depart-label,.destination-label,.rr-card-sub,.jt-service .rr-service-identity>span,
@@ -1776,3 +1776,50 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-scale{bottom:calc(var(--rr-gutter) + 12px)}
 .plan-credit{position:absolute;left:8px;bottom:3px;color:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-regular);line-height:1;opacity:.6;pointer-events:none}
 @media (max-width:750px){.plan-scale{bottom:calc(var(--rr-gutter) + 58px)}}
+/* map cards: head (chip, title, level), facts as pictogram rows, departures under their own heading */
+.plan-card-head{row-gap:4px}
+.plan-card-level{grid-column:2;display:flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:var(--fs-small);font-weight:var(--fw-regular)}
+.plan-lv-chip{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:var(--rr-radius-badge);background:var(--rr-tray);color:var(--ink);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
+.plan-facts{display:grid;gap:6px;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--stroke);list-style:none}
+.plan-facts li{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:center;color:var(--ink);font-size:var(--fs-small);font-weight:var(--fw-regular)}
+.plan-facts svg{width:20px;height:20px;color:var(--ink)}
+.plan-card-h{margin:12px 0 2px;padding-top:10px;border-top:1px solid var(--stroke);color:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-bold);text-transform:none}
+.plan-card-none{margin:4px 0 0;color:var(--muted);font-size:var(--fs-small)}
+.plan-card-status{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--stroke);font-size:var(--fs-small)}
+.plan-dir-levels{display:flex;gap:4px}
+/* OSM credit: faint, smallest type tier, clear of the map's edge */
+.plan-credit{left:var(--rr-gutter);bottom:10px;opacity:.55}
+.plan-scale{bottom:calc(var(--rr-gutter) + 20px)}
+@media (max-width:750px){.plan-scale{bottom:calc(var(--rr-gutter) + 58px)}.plan-credit{bottom:calc(var(--rr-gutter) + 40px)}}
+#planWorld .plan-surr .plan-surr-stream{fill:none;stroke:var(--map);stroke-width:2px;vector-effect:non-scaling-stroke;stroke-linecap:round}
+/* OSM credit: in the lower-left corner with a little padding, on every width (owner 2026-12-17) */
+.plan-credit,.map-container .plan-credit{left:10px;bottom:10px}
+@media (max-width:750px){.map-container .plan-credit{left:10px;bottom:10px}}
+/* level buttons: the zoom buttons' size (set from them), borders and type */
+.plan-levels{border:0}
+.plan-levels button{width:var(--plan-lv-size,38px);height:var(--plan-lv-size,38px);border-top:1px solid var(--stroke-soft)}
+.plan-levels button:first-child{border-top:0}
+/* map controls as one family with the zoom control (unchanged): 16 px grid, the zoom button's size (--plan-ctl, read from
+   it), radius, shadow, no inner separators; the scale is centred on the zoom row, the credit sits in the corner below it */
+.plan-levels button{width:var(--plan-ctl,38px);height:var(--plan-ctl,38px);border-top:0}
+.plan-exit{height:var(--plan-ctl,38px);padding:0 12px 0 14px}
+.map-container .plan-scale{left:16px;bottom:calc(16px + (var(--plan-ctl,38px) - 26px)/2);height:26px;box-sizing:border-box}
+.map-container .plan-credit{left:16px;bottom:5px}
+@media (max-width:750px){.map-container .plan-scale{bottom:calc(var(--rr-gutter) + 58px)}.map-container .plan-credit{left:16px;bottom:5px}}
+/* map cards: one divider only, between the place (head + facts) and the departures; rows are grouped by spacing */
+.plan-facts{margin:10px 0 0;padding:0;border-top:0}
+.plan-card-status{margin:8px 0 0;padding:0;border-top:0}
+.plan-card-h{margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--stroke)}
+.plan-dep{border-top:0;min-height:36px;padding:3px 0}
+/* station front (Hauptbahnhof forecourts, King's Cross Square): paved square, bus station roadway with island platforms,
+   taxi lay-by, cycle parking and trees - the map's own street, paving and park colours */
+#planWorld .plan-forecourt{fill:color-mix(in srgb,var(--ink) 3%,var(--surface));stroke:color-mix(in srgb,var(--ink) 14%,var(--map-land));stroke-width:1px}
+#planWorld .plan-bus,#planWorld .plan-taxi{fill:var(--surface);stroke:color-mix(in srgb,var(--ink) 20%,var(--map-land));stroke-width:1px}
+#planWorld .plan-bus-island{fill:color-mix(in srgb,var(--ink) 8%,var(--surface));stroke:color-mix(in srgb,var(--ink) 22%,var(--map-land));stroke-width:1px}
+#planWorld .plan-cycle{fill:color-mix(in srgb,var(--ink) 7%,var(--surface));stroke:none}
+#planWorld .plan-tree{fill:color-mix(in srgb,var(--rr) 28%,var(--map-land));stroke:none}
+.plan-mini-tree{display:none}
+/* OSM credit as OpenStreetMap recommends: "© OpenStreetMap contributors" linked to openstreetmap.org/copyright; the legal tier */
+.map-container .plan-credit{font-size:var(--fs-legal);font-weight:var(--fw-regular);line-height:1;opacity:1;pointer-events:auto}
+.plan-credit a{color:color-mix(in srgb,var(--muted) 75%,transparent);text-decoration:none}
+.plan-credit a:hover{color:var(--ink-soft);text-decoration:underline}
