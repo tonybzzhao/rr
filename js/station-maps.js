@@ -33,7 +33,6 @@ function rrPlanLevelNameEn(l,p){   // "Street level", "Level −1 · Concourse" 
 const rrPlanLevelName=(l,p)=>rrPlanT(rrPlanLevelNameEn(l,p));
 for(const p of Object.values(RR_STATION_PLANS)){for(const [en,fr] of Object.values(p.level_names||{}))if(en)RR_PLAN_FR[en]=fr;
  for(const c of p.connections||[])if(c.name_fr&&c.name_fr!==c.name)RR_PLAN_FR[c.name]=c.name_fr}
-function rrPlanLevelChip(l){return l===0?'0':String(l).replace('-','−')}
 // the plan stations whose window meets the view
 function rrPlansInView(margin=0){
  // projected from the current zoom and pan (offX/offY lag until the world is placed)
@@ -90,7 +89,7 @@ function rrDrawPlans(){
  if(!rrPlans.size||!W)return;
  const [g,lab]=rrPlanEnsureLayers();g.replaceChildren();lab.replaceChildren();lab.removeAttribute('transform');   // drawn afresh in screen space, like the network's labels
  const ppk=rrPlanPxPerKm(),on=ppk>=RR_PLAN_SHOW_PX_PER_KM;
- map.classList.toggle('plan-on',on);
+ map.classList.toggle('plan-on',on);container.classList.toggle('plan-mode',on);
  const cur=rrPlanCurrent();rrPlanControls(cur);
  if(!on){rrPlanCloseCard();return}
  const fade=Math.min(1,(ppk-RR_PLAN_SHOW_PX_PER_KM)/(RR_PLAN_SHOW_PX_PER_KM*.8));
@@ -103,14 +102,17 @@ function rrDrawPlans(){
   // only the level in view is drawn (owner 2026-12-17: "do not show stuff from other levels"); above or below street level
   // the plan sits on a blank sheet, as airport and station floor maps do; the street surroundings belong to street level
   const here=x=>x.level===lv;
-  if(lv!==0){const [x0,y0,x1,y1]=p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-sheet'})}
-  const sr=p.surroundings;if(sr&&lv===0){const sg=add(pg,'g',{class:'plan-surr'});
+  // street level is the base map on every level (db.info): off street level it lies under a dark veil, for orientation
+  // only, and none of the station's own features from other levels are drawn
+  const sr=p.surroundings;if(sr){const sg=add(pg,'g',{class:'plan-surr'});
    if(sr.parks)add(sg,'path',{d:sr.parks,class:'plan-surr-park'});
    if(sr.buildings)add(sg,'path',{d:sr.buildings,class:'plan-surr-building'});
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street-casing','stroke-width':t.w+.0035});
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street plan-street-'+t.class,'stroke-width':t.w})}
-  if(lv===0){for(const w of p.water)add(pg,'path',{d:w.d,class:'plan-water'+(w.type==='line'?' plan-water-line':'')});
-   for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind})}
+  for(const w of p.water)add(pg,'path',{d:w.d,class:'plan-water'+(w.type==='line'?' plan-water-line':'')});
+  if(lv===0)for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind});
+  if(lv!==0){for(const t of p.tracks.filter(t=>t.level===0))add(pg,'path',{d:t.d,class:'plan-track plan-base-track'});
+   const [x0,y0,x1,y1]=sr?.patch||p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-veil'})}
   for(const a of p.areas.filter(here))add(pg,'path',{d:a.d,class:`plan-area plan-${a.kind}`});
   for(const l of p.lines.filter(here))add(pg,'path',{d:l.d,class:'plan-line'});
   for(const pl of p.platforms.filter(here)){const el=add(pg,'path',{d:pl.d,class:'plan-platform'+(rrPlanFocus?.station===name&&pl.faces.includes(rrPlanFocus.face)?' is-focus':'')});el.dataset.faces=pl.faces.join(' ')}
@@ -199,6 +201,7 @@ function rrPlanConnCard(name,c){
 const rrPlanBoxes=new Map();
 function rrPlanBox(d){let b=rrPlanBoxes.get(d);if(b)return b;const n=d.match(/-?\d+(\.\d+)?/g).map(Number);b=[Infinity,Infinity,-Infinity,-Infinity];
  for(let i=0;i+1<n.length;i+=2){b[0]=Math.min(b[0],n[i]);b[1]=Math.min(b[1],n[i+1]);b[2]=Math.max(b[2],n[i]);b[3]=Math.max(b[3],n[i+1])}rrPlanBoxes.set(d,b);return b}
+function rrPlanLevelChip(l){return l===0?'<span data-rr-fr="0">G</span>':l>0?String(l):'−'+(-l)}
 function rrPlanIcon(fac,size){
  const html=rrFacilityIcon(fac);if(!html||!/<use /.test(html))return '';
  return html.replace('<svg ',`<svg x="${-size/2}" y="${-size/2}" width="${size}" height="${size}" `);
@@ -216,7 +219,7 @@ function rrPlanHasFacility(name,fac){
 function rrPlanControls(cur){
  let box=document.getElementById('planLevels');
  if(!box){box=document.createElement('div');box.id='planLevels';box.className='plan-levels';box.setAttribute('role','group');container.append(box)}
- if(!cur){box.hidden=true;box.replaceChildren();document.getElementById('planNote')?.remove();return}
+ if(!cur){box.hidden=true;box.replaceChildren();document.getElementById('planNote')?.remove();document.getElementById('planScale')?.remove();return}
  const [name,p]=cur,lv=rrPlanLevelOf(name),key=name+'|'+lv+'|'+rrActiveLocale;
  box.hidden=false;box.setAttribute('aria-label',rrPlanT('Levels'));
  const zc=container.querySelector('.zoom-control');if(zc?.offsetHeight)box.style.bottom=(container.clientHeight-zc.offsetTop+8)+'px';   // always just above the zoom buttons, whatever their number
@@ -224,6 +227,10 @@ function rrPlanControls(cur){
   box.innerHTML=[...p.levels].sort((a,b)=>b-a).map(l=>`<button type="button" data-level="${l}" aria-pressed="${l===lv}" title="${rrPlanLevelName(l,p)}">${rrPlanLevelChip(l)}</button>`).join('');
   box.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{rrPlanLevel.set(name,Number(b.dataset.level));rrDrawPlans()}));
  }
+ // scale bar (db.info): a round length about 80 px long, in the network legend's place while a station map is open
+ let bar=document.getElementById('planScale');
+ if(!bar){bar=document.createElement('div');bar.id='planScale';bar.className='plan-scale';bar.setAttribute('aria-hidden','true');container.append(bar)}
+ {const ppk=rrPlanPxPerKm(),m=[10,20,50,100,200,500,1000].find(v=>v/1000*ppk>=60)||1000;bar.innerHTML=`<span style="width:${(m/1000*ppk).toFixed(1)}px"></span>${m<1000?m+' m':'1 km'}`}
  let note=document.getElementById('planNote');
  if(!note){note=document.createElement('div');note.id='planNote';note.className='plan-note';container.append(note)}
  note.innerHTML=`<strong>${name}</strong><span>${rrPlanLevelName(lv,p)}</span><span class="plan-note-src">${rrPlanT('Tracks and platforms from GIS · building layout planned')}</span>`;

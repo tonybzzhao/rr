@@ -1715,7 +1715,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dir-open{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:6px;padding:0 14px;border:0;border-radius:var(--rr-radius-control);background:var(--ui);color:var(--ui-on);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);cursor:pointer}
 .plan-dir-open:hover{background:var(--ui-hover)}
 .plan-dir-open svg{width:16px;height:16px}
-.plan-dir-note{margin:8px 0 0;color:var(--muted);font-size:var(--fs-small)}
+.plan-dir-note{margin:8px 0 0;color:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
 .fac-map-link{margin-top:8px;padding:0;border:0;background:none;color:var(--main);font:inherit;font-size:var(--fs-small);font-weight:var(--fw-bold);cursor:pointer}
 .fac-map-link:hover{text-decoration:underline}
 .fac-locatable{cursor:pointer}
@@ -1727,7 +1727,15 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* planned surroundings: streets at true width (world units), blocks and parks; calm under the station */
 #planWorld .plan-surr path{vector-effect:none}
 .plan-surr-park{fill:color-mix(in srgb,var(--rr) 10%,var(--map-land));fill-rule:evenodd;stroke:none}
-.plan-surr-building{fill:var(--stroke-soft);fill-rule:evenodd;stroke:none}
+.plan-surr-building{fill:var(--hair);fill-rule:evenodd;stroke:var(--stroke);stroke-width:.5px;vector-effect:non-scaling-stroke}
 .plan-street-casing{fill:none;stroke:var(--hair);stroke-linecap:butt;stroke-linejoin:round}
 .plan-street{fill:none;stroke:var(--surface);stroke-linecap:butt;stroke-linejoin:round}
-.plan-sheet{fill:var(--map-land);stroke:none}
+/* off street level: the street map under a dark veil (db.info), the floor in view on top */
+.plan-veil{fill:var(--ink);fill-opacity:.42;stroke:none}
+:root[data-theme="dark"] .plan-veil{fill:#000;fill-opacity:.55}
+.plan-base-track{stroke:var(--stroke-strong)}
+/* the station's own floor: warm, as db.info's station interiors against the grey city */
+.plan-building,.plan-concourse,.plan-underpass,.plan-footbridge,.plan-mezzanine{fill:color-mix(in srgb,var(--status-expected,#C98A00) 10%,var(--surface))}
+.map-container.plan-mode .map-legend{display:none}
+.plan-scale{position:absolute;left:var(--rr-gutter);bottom:var(--rr-gutter);display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow);color:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-regular);pointer-events:none}
+.plan-scale span{display:block;height:6px;border:1.5px solid var(--ink-soft);border-top:0}
