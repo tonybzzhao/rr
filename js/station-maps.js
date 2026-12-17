@@ -18,7 +18,7 @@ const rrPlanFr=(en,fr)=>rrActiveLocale==='fr'?fr:en;
 const rrPlanT=s=>rrActiveLocale==='fr'?rrFrenchText(s):s;
 const RR_PLAN_FR={'Levels':'Niveaux','Ground floor':'Rez-de-chaussée','Level 1':'Niveau 1','Level 2':'Niveau 2','Level −1':'Niveau −1','Level −2':'Niveau −2',
  'Tracks and platforms from GIS · building layout planned':'Voies et quais d’après le SIG · bâtiment projeté','Show on station map':'Voir sur le plan de la gare',
- 'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Street level':'Niveau de la rue','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
+ 'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Surroundings © OpenStreetMap contributors':'Environs © les contributeurs d’OpenStreetMap','Street level':'Niveau de la rue','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
 {const base=rrFrenchText;rrFrenchText=function(src){const k=src?.trim();if(!k)return base(src);
  if(Object.hasOwn(RR_PLAN_FR,k))return src.replace(k,RR_PLAN_FR[k]);
  let m=/^Level (−?\d+) · (.+)$/.exec(k);if(m&&Object.hasOwn(RR_PLAN_FR,m[2]))return src.replace(k,`Niveau ${m[1]} · ${RR_PLAN_FR[m[2]]}`);
@@ -104,7 +104,9 @@ function rrDrawPlans(){
   const here=x=>x.level===lv;
   // street level is the base map on every level (db.info): off street level it lies under a dark veil, for orientation
   // only, and none of the station's own features from other levels are drawn
-  const sr=p.surroundings;if(sr){const sg=add(pg,'g',{class:'plan-surr'});
+  const sr=rrPlanSurroundings(p);if(sr){const sg=add(pg,'g',{class:'plan-surr'});
+   {const [x0,y0,x1,y1]=sr.patch;add(sg,'rect',{x:Math.min(x0,x1),y:Math.min(y0,y1),width:Math.abs(x1-x0),height:Math.abs(y1-y0),class:'plan-surr-ground'})}
+   if(sr.railway)add(sg,'path',{d:sr.railway,class:'plan-surr-rail'});
    if(sr.parks)add(sg,'path',{d:sr.parks,class:'plan-surr-park'});
    if(sr.buildings)add(sg,'path',{d:sr.buildings,class:'plan-surr-building'});
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street-casing','stroke-width':t.w+.0035});
@@ -148,7 +150,7 @@ function rrDrawPlans(){
   if(ppk>=RR_PLAN_POI_PX_PER_KM)for(const poi of p.pois.filter(q=>q.level===lv)){
    const s=S_(poi.x,poi.y);
    if(poi.fac==='Entrance'){const once=!labelled.has(poi.name);labelled.add(poi.name);const e=add(lab,'g',{class:'plan-entrance'+cls(poi.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-    add(e,'circle',{r:4.5});const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):rrPlanFr('Entrance','Entrée');if(once&&poi.level===lv&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x,s.y-12,textW(t,11)+4,14))add(e,'text',{y:-12,'text-anchor':'middle','dominant-baseline':'central',class:'plan-entrance-label'}).textContent=t;continue}
+    add(e,'rect',{x:-8,y:-8,width:16,height:16,rx:3});e.insertAdjacentHTML('beforeend','<svg x="-7" y="-7" width="14" height="14" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-way-out"/></svg>');const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):rrPlanFr('Entrance','Entrée');if(once&&poi.level===lv&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x,s.y-15,textW(t,11)+4,14))add(e,'text',{y:-15,'text-anchor':'middle','dominant-baseline':'central',class:'plan-entrance-label'}).textContent=t;continue}
    if(poi.fac==='Metro entrance'){if(poi.level!==lv)continue;const e=add(lab,'g',{class:'plan-conn',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
     add(e,'rect',{x:-9,y:-9,width:18,height:18,rx:4});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-underground"/></svg>');taken.push({x:s.x,y:s.y,w:20,h:20});
     const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):'';if(t&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+13+textW(t,11)/2,s.y,textW(t,11)+4,14))add(lab,'text',{x:s.x+13,y:s.y,class:'plan-entrance-label is-metro','dominant-baseline':'central'}).textContent=t;continue}
@@ -183,7 +185,7 @@ function rrDrawPlans(){
    if(seen.some(q=>Math.hypot(q.x-s.x,q.y-s.y)<20)||taken.some(r=>Math.abs(r.x-s.x)<r.w/2+8&&Math.abs(r.y-s.y)<r.h/2+8))continue;seen.push(s);
    const b=add(lab,'g',{class:'plan-link',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
    add(b,'rect',{x:-8,y:-8,width:16,height:16,rx:3});
-   if(k.kind==='stairs')add(b,'path',{d:'M-5 4H-2V1H1V-2H4V-5',class:'plan-stairs'});else b.insertAdjacentHTML('beforeend',rrPlanIcon(k.kind==='lift'?'Lift':'Escalator',14))}
+   b.insertAdjacentHTML('beforeend',k.kind==='stairs'?'<svg x="-7" y="-7" width="14" height="14" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-stairs"/></svg>':rrPlanIcon(k.kind==='lift'?'Lift':'Escalator',14))}
  }
  for(const [name] of rrPlansInView(80)){
   document.querySelectorAll(`#stationLayer g[data-station="${name}"],#stationLayer .mapnode[aria-label="${name}"],#labelLayer .station-label[data-station="${name}"]`).forEach(n=>n.classList.add('plan-hidden'));
@@ -202,6 +204,11 @@ const rrPlanBoxes=new Map();
 function rrPlanBox(d){let b=rrPlanBoxes.get(d);if(b)return b;const n=d.match(/-?\d+(\.\d+)?/g).map(Number);b=[Infinity,Infinity,-Infinity,-Infinity];
  for(let i=0;i+1<n.length;i+=2){b[0]=Math.min(b[0],n[i]);b[1]=Math.min(b[1],n[i+1]);b[2]=Math.max(b[2],n[i]);b[3]=Math.max(b[3],n[i+1])}rrPlanBoxes.set(d,b);return b}
 function rrPlanLevelChip(l){return l===0?'<span data-rr-fr="0">G</span>':l>0?String(l):'−'+(-l)}
+// each station's surroundings are fetched the first time its map is drawn
+function rrPlanSurroundings(p){
+ if(p.surroundings||!p.surroundings_url)return p.surroundings||null;
+ p._surr??=fetch(p.surroundings_url).then(r=>r.ok?r.json():null).then(j=>{if(j){p.surroundings=j;rrDrawPlans()}}).catch(()=>{});
+ return null}
 function rrPlanIcon(fac,size){
  const html=rrFacilityIcon(fac);if(!html||!/<use /.test(html))return '';
  return html.replace('<svg ',`<svg x="${-size/2}" y="${-size/2}" width="${size}" height="${size}" `);
@@ -233,7 +240,7 @@ function rrPlanControls(cur){
  {const ppk=rrPlanPxPerKm(),m=[10,20,50,100,200,500,1000].find(v=>v/1000*ppk>=60)||1000;bar.innerHTML=`<span style="width:${(m/1000*ppk).toFixed(1)}px"></span>${m<1000?m+' m':'1 km'}`}
  let note=document.getElementById('planNote');
  if(!note){note=document.createElement('div');note.id='planNote';note.className='plan-note';container.append(note)}
- note.innerHTML=`<strong>${name}</strong><span>${rrPlanLevelName(lv,p)}</span><span class="plan-note-src">${rrPlanT('Tracks and platforms from GIS · building layout planned')}</span>`;
+ note.innerHTML=`<strong>${name}</strong><span>${rrPlanLevelName(lv,p)}</span><span class="plan-note-src">${rrPlanT('Tracks and platforms from GIS · building layout planned')}</span>${p.surroundings_source==='osm'?`<span class="plan-note-src">${rrPlanT('Surroundings © OpenStreetMap contributors')}</span>`:''}`;
 }
 // cards on the map (DB Info style): a platform's next trains, a facility's hours
 function rrPlanCloseCard(){rrPlanCard?.el.remove();rrPlanCard=null}
@@ -316,7 +323,7 @@ function rrPlanDirectory(name){
  for(const [f,lv] of byFac)rows.push({cat:RR_PLAN_CAT_OF[f]||'services',key:'fac:'+f,picto:rrFacilityIcon(f),name:pictoLabel(f),levels:[...lv]});
  if(p.links.some(k=>k.kind==='lift'))rows.push({cat:'access',key:'lifts',picto:'<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-lift"/></svg>',name:'Lifts to every platform',levels:[...new Set(p.links.filter(k=>k.kind==='lift').flatMap(k=>k.levels))]});
  const units=p.areas.filter(a=>a.kind.startsWith('unit-')).length;
- if(units)rows.push({cat:'food',key:'units',picto:'<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-vending"/></svg>',name:`${units} shops and food outlets`,levels:[-1],sub:'Concourse'});
+ if(units)rows.push({cat:'food',key:'units',picto:'<svg viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-shopping"/></svg>',name:`${units} shops and food outlets`,levels:[-1],sub:'Concourse'});
  const cats=RR_PLAN_CATS.filter(([c])=>rows.some(r=>r.cat===c));
  const order=Object.fromEntries(RR_PLAN_CATS.map(([c],i)=>[c,i]));rows.sort((a,b)=>order[a.cat]-order[b.cat]);
  const card=document.createElement('section');card.className='rr-card plan-dir';card.setAttribute('aria-label','Station map');
