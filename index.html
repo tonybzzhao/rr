@@ -537,7 +537,7 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
     await loadWithRetry(document.getElementById('rrApplicationAsset').href);
     if (document.getElementById('app').dataset.rrReady !== 'true') throw new Error('RR Info did not initialize');
     // Station maps pilot: GIS station plans drawn inside the national map
-    await loadWithRetry('js/station-plans.js?v=0fd03ea07fed');
+    await loadWithRetry('js/station-plans.js?v=2c05b4ba842c');
     await loadWithRetry('js/station-maps.js?v=8ece74c60c88');
     status.hidden = true;
   } catch (error) {
