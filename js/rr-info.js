@@ -17,6 +17,9 @@ function rrRingWay(mp){const pts=GRAPH.paths?.[mp]?rrMapPath(mp).map(i=>GRAPH.pt
  for(let i=1;i<pts.length;i++)s_+=(pts[i-1][0]-c[0])*(pts[i][1]-c[1])-(pts[i-1][1]-c[1])*(pts[i][0]-c[0]);return s_>0?'cw':'ccw'}
 const rrPublishedTrainCount = TRAINS.length;
 const rrScheduledTrainIds = new Set(TRAINS.map(train => train.id));
+// every number the timetable assigns is reserved before any is generated, so a generated number never takes one that a later
+// pattern owns (R40: one entry per pattern changed the order, and P0092's 15:12 took P0092-B's "RS 5·CA-115")
+if (typeof RR_PATTERNS !== 'undefined') for (const p of RR_PATTERNS) for (const id of Object.values(p.trainIds || {})) rrScheduledTrainIds.add(id);
 const rrPublicRegioLines = new Map();
 const rrWorkingRegioLines = new Map();
 const rrRegioLineKey = (network, line) => `${network}|${line}`;
@@ -43,6 +46,18 @@ function rrScheduledTrainId(pattern, label, minute) {
  return id;
 }
 
+// Through workings (R40, Timetable's Through_workings): a train set that arrives and leaves again as another service, the
+// passengers staying on board. RR_THROUGH names both sides by pattern, direction and start minute, or by a fixed train's id;
+// rrThrough(train) gives {next, prev} - each {train, station, dwell} - or nothing
+let rrThroughMaps=null;
+function rrThrough(t){
+ if(!rrThroughMaps){rrThroughMaps={next:new Map(),prev:new Map()};
+  if(typeof RR_THROUGH!=='undefined'){const byId=new Map(),byRun=new Map();
+   for(const x of TRAINS){byId.set(x.id,x);if(x.startMin!=null)byRun.set(x.patternId+'|'+x.dir+'|'+x.startMin,x)}
+   const find=e=>e.train?byId.get(e.train):byRun.get(e.patternId+'|'+e.dir+'|'+e.start);
+   for(const r of RR_THROUGH){const a=find(r.in),b=find(r.out);if(!a||!b)continue;
+    rrThroughMaps.next.set(a.id,{train:b,station:r.station,dwell:r.dwell});rrThroughMaps.prev.set(b.id,{train:a,station:r.station,dwell:r.dwell})}}}
+ const next=rrThroughMaps.next.get(t.id),prev=rrThroughMaps.prev.get(t.id);return next||prev?{next,prev}:null}
 if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const isNumberedRegio=p.pat==='RS'||p.pat==='RX';
  if(isNumberedRegio){
@@ -54,12 +69,13 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const ring=isRing?rrRingWay(p.mp):null;
  if(ring&&p.net===rrReviewNames.city('Havenbolme'))p.line=ring==='cw'?'S11':'S12';
  const label=ring&&p.type==='Local'&&p.net!==rrReviewNames.city('Havenbolme')?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,defaultPlatform=String(p.dir);
- const platforms=Object.assign(Object.fromEntries(p.stops.map(n=>[n,defaultPlatform])),p.platforms);
- const plat=platforms[p.stops[0]]||defaultPlatform;
- for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
+ const platforms0=Object.assign(Object.fromEntries(p.stops.map(n=>[n,defaultPlatform])),p.platforms);
+ // R40 (2026-12-18): faces are allocated per working - an entry's platforms are its usual faces, platAt[start] the stops where
+ // that start differs (one entry per pattern and direction, not one per platform signature)
+ for(const s0 of p.starts){const at=p.platAt?.[s0],platforms=at?{...platforms0,...at}:platforms0,plat=platforms[p.stops[0]]||defaultPlatform;const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
   const id=rrScheduledTrainId(p,label,s0);
   const arrivals=p.arrOff&&Object.fromEntries(p.stops.flatMap((name,i)=>p.arrOff[i]!==p.off[i]?[[name,tm(s0+p.arrOff[i])]]:[]));
-  TRAINS.push({id,formerIds:p.formerIds?.[s0],workingKey:isNumberedRegio?'r-'+id:undefined,arrivals,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platforms,callPoints:p.callPoints,ring})}}
+  TRAINS.push({id,patternId:p.patternId,startMin:s0,formerIds:p.formerIds?.[s0],workingKey:isNumberedRegio?'r-'+id:undefined,arrivals,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platAt?.[s0]?{...p.platforms,...p.platAt[s0]}:p.platforms,callPoints:p.callPoints,ring})}}
 /* Daily operations. The timetable is identical every day; what changes is
    the day's running: delays, cancellations and platform alterations. They are
    drawn from a seed made of Radeland's date, so every visitor sees the
@@ -291,6 +307,10 @@ function rrRingTag(t){if(!t.ring)return '';const nm=rrRingName(t.ring);
 // a ring train's calling-at list ends with the line running on into a ring icon: it carries on round the circle (user 2026-11-22)
 function rrRingContinues(t){if(!t.ring)return '';const w=t.ring==='cw'?'outer':'inner';
  return `<div class="stop stop-continues" aria-label="Continues round the ${w} circle"><div class="stop-marker">${rrRingIcon(t)}</div><div class="stop-time"></div><span class="stop-name stop-cont-text">Continues round the ${w} circle</span></div>`}
+// a through working (owner 2026-12-18, A as DB Navigator / SBB; layout 2026-12-18 screenshot): the last stop stays a normal stop with
+// a caption below in the check-in / ferry caption style, "Continues as" and the next train's badge, which opens that train's page
+function rrThroughCall(t,i){if(t.bus||i!==t.route.length-1)return '';const n=rrThrough(t)?.next;if(!n||t.route[i][0]!==n.train.route[0][0])return '';
+ return `<div class="stop-marker stop-marker-cont" aria-hidden="true"></div><span class="rr-through-call"><span>Continues as</span>${rrBadge(n.train,t.route[i][0])}</span>`}
 // the same "via" as links to each station (train page), the separator kept with the name before it so no line starts or ends with "·"
 function rrRingDestLinks(t,isArrival){const v=rrVia(t,isArrival);if(!v.length)return rrRingName(t.ring);
  return 'via '+v.map((n,i)=>`<span class="ring-via-stop">${rrStnLink(n)}${i<v.length-1?'&nbsp;·':''}</span>`).join(' ')}
@@ -2258,7 +2278,7 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  const callTime=i=>stopTimeMarkup(t,i,i===here&&!t.bus?null:callDay,i===t.route.length-1||(i===here&&isArrival));
  // Many passed stops fold between the origin and the stop before this one (same toggle as a journey leg's stops).
  const fold=here>=5?here-2:0,ckDay=rrTrainDayBase(t);
- const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${callTime(i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:rrFerryCall(t,i)}</div>`).join('');
+ const stops=t.route.map(([name,time],i)=>`${fold&&i===1?`<div class="stop travelled stop-fold"><div class="stop-marker"></div><button type="button" class="jt-calls-toggle stop-fold-btn" aria-expanded="${rrFoldOpen.has(t.id)}" data-count="${fold}"><span>${rrFoldOpen.has(t.id)?'Hide earlier stops':fold+' earlier stops'}</span>${RR_DISCLOSURE_CHEVRON}</button></div>`:''}<div class="stop${i===here?' current':''}${i<here?' travelled':''}${fold&&i>=1&&i<=fold?' stop-folded':''}${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?' has-checkin':''}"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${callTime(i)}</div><button class="stop-name stop-station" type="button" data-stop-index="${i}" title="View station information">${name}</button>${i>=here&&rrCheckInShown(t,i,undefined,ckDay)?`<div class="stop-marker stop-marker-cont" aria-hidden="true"></div>${rrCheckInHint()}`:rrFerryCall(t,i)}${rrThroughCall(t,i)}</div>`).join('');
  const summary=t.bus?rrReplacementSummary(t,here,isArrival,callDay):`<div class="train-hero" style="--service-color:${rrTrainCss(t)}${rrInk(t)}"><div class="train-hero-top"><div class="service-title">${t.type==='Regio'||t.type==='Local'?`<button type="button" ${rrTrainBadgeAttrs(t,'train-number train-route-link')} style="${rrInk(t).slice(1)}" title="Route details">${rrTrainLabel(t)}</button>`:`<div ${rrTrainBadgeAttrs(t,'train-number')}>${rrTrainLabel(t)}</div>`}</div><div class="train-departure"><div class="depart-time">${callTime(here)}</div><div class="depart-label">${isArrival?'Arrival':'Departure'}</div>${rrDetailDate(rrLocalDayOff(t.boardRel||0))}</div></div>${t.ring?`<div class="destination-label">Ring line</div><div class="service-dest ring-dest"><span class="ring-via">${rrRingDestLinks(t)}</span>${rrRingTag(t)}</div>`:`<div class="destination-label">${isArrival?'From':'To'}</div><div class="service-dest">${rrStnLink(isArrival?t.origin:t.dest)}${rrFastTag(t)}</div>`}</div>${rrAlertMarkup(t,'rr-alert-banner')}<dl class="info-grid" aria-label="Train information"><div class="fact-row"><dt class="keylabel">Platform</dt><dd class="infoval">${rrBoardPlatform(t,currentStation)}</dd></div><div class="fact-row"><dt class="keylabel">Status</dt><dd class="infoval" data-rr-live-status="${rrBoardStatus(t,isArrival)}">${statusTag(rrBoardStatus(t,isArrival))}</dd></div>${rrCrowd(t,here)?`<div class="fact-row"><dt class="keylabel">Crowding</dt><dd class="infoval">${rrCrowdMarkup(t,here,true)}</dd></div>`:''}${t.type==='Regio'?`<div class="fact-row"><dt class="keylabel">Type</dt><dd class="infoval">${t.pattern==='AX'?'Airport Express':t.pattern==='RX'?'Regional Express':'Regional Sprinter'}</dd></div>`:''}<div class="fact-row"><dt class="keylabel">Operator</dt><dd class="infoval">${rrOpenAccessIdentity(t)??rrSystemLink(t.type,t.network,t)}</dd></div>${t.ring?'':`<div class="fact-row"><dt class="keylabel">Origin</dt><dd class="infoval">${rrStnLink(t.origin)}</dd></div>`}</dl>`;
  detail.innerHTML=`${rrTrainReturn?.trainId===t.id?rrBackToJourneyMarkup():''}${summary}<div class="stops-heading">Calling at</div><div class="stop-list${here>0?' is-en-route':''}${rrFoldOpen.has(t.id)?' show-passed':''}${delayMinutes(t.status)?' has-disruptions':''}" style="--route:${rrTrainCss(t)};--route-travelled:var(--passed)">${stops}${rrRingContinues(t)}</div>${t.bus?'':rrCoachFormation(t)}`;
  if(rrTrainReturn?.trainId===t.id){const ret=rrTrainReturn;$('backToJourney').addEventListener('click',()=>rrReturnToJourney(ret))}
@@ -2266,6 +2286,7 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  rrFitFerrySpine();requestAnimationFrame(rrEnsureCoachVisible);
  detail.querySelector('.train-route-link')?.addEventListener('click',()=>fillRouteInfo(t.type,t.network,t.line,currentStation));
  detail.querySelector('.stop-fold-btn')?.addEventListener('click',e=>{const b=e.currentTarget,open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);b.firstElementChild.textContent=open?'Hide earlier stops':b.dataset.count+' earlier stops';open?rrFoldOpen.add(t.id):rrFoldOpen.delete(t.id);b.closest('.stop-list').classList.toggle('show-passed',open)});
+ detail.querySelector('.rr-through-call .rr-train-link')?.addEventListener('click',()=>{const b=rrThrough(t).next.train;setCurrentStation(b.route[0][0]);chooseTrain({...b,hereIndex:0})});
  detail.querySelectorAll(".stop-station").forEach(btn=>btn.addEventListener("click",()=>{const station=t.route[Number(btn.dataset.stopIndex)][0];const returnTrain={train:t,station:currentStation,boardMode:viewMode,journeyReturn:rrTrainReturn};setCurrentStation(station);fillStationInfo(station,returnTrain)}));
 }
 let rrTrainReturn=null;   // the journey a train page was opened from (its train number in a journey result), for Back to journey
@@ -5336,7 +5357,7 @@ const rrFrenchExact=Object.freeze({
  'Choose a via station or remove it.':'Choisissez une gare de passage ou retirez ce champ.',
  'Choose a different station for each stop.':'Choisissez une gare différente pour chaque arrêt.',
  'Swap From and To stations':'Inverser le départ et l’arrivée',
- 'View station information':'Voir les informations sur la gare',
+ 'View station information':'Voir les informations sur la gare','Continues as':'Continue comme',
  'View station':'Voir la gare','Railway information':'Informations ferroviaires',
  'Journey planner':'Recherche de trajets',
  'Interactive RR Info railway map':'Carte ferroviaire interactive RR Info',
@@ -5828,6 +5849,8 @@ function rrApplyHash(){
  for(const [old,label] of rrReviewNames.cities)formerStationNames.set(old+' (any station)',label+' (any station)');
  formerStationNames.set('Windale (any station)','Vindelle (any station)');
  formerStationNames.set('Windale','Vindelle-Central');
+ // stations a release retires (R40: 24 Mapleriver Local stops): an old link opens the station whose calls they now get
+ if(typeof RR_RETIRED_STATIONS!=='undefined')for(const [old,now] of Object.entries(RR_RETIRED_STATIONS))formerStationNames.set(old,now);
  const cityAliases=new Map([["Port-des-Étiers", "Sancerre"]]);
  if(kind==='local')parameters[0]=cityAliases.get(parameters[0])??parameters[0];
  if(kind==='route'&&parameters[0]==='Local')parameters[1]=cityAliases.get(parameters[1])??parameters[1];

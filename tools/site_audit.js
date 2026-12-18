@@ -154,6 +154,10 @@
    if(got[0]){const cls=app.className;got[0].click();if(!(rrPlanFocus?.station===name&&rrPlanFocus.door===+got[0].dataset.door))bad('way-out square does not open its way out',name);
     rrPlanExit?.();rrSetPhoneView(cls.split(' ').includes('phone-map'),false);app.className=cls}}   // back to the panel the audit was on (a phone opens the map)
   out.counts['way-out squares checked']=nw}
+// every train has its own number (R40 integration 2026-12-18: two trains shared "RS 5·CA-115" when a generated number took
+// one that a later pattern assigns): no two trains on the site carry the same id
+{const seen=new Map();for(const t of TRAINS)seen.set(t.id,(seen.get(t.id)||0)+1);const d=[...seen].filter(([,n])=>n>1);
+  for(const [id,n] of d.slice(0,20))bad('train number used twice',id+' x'+n);out.counts['train numbers unique checked']=TRAINS.length}
 // rings on whole device pixels (owner 2026-12-18 "why ring width is uneven? IC as well"): every inset ring in the style sheets is
 // a --ring-* token, --dp is this screen's device pixel, and every drawn ring (outlined badges, the selected row) is a whole
 // number of device pixels wide
@@ -1331,6 +1335,26 @@
    if(last?.classList.contains('stop-continues')&&W){const ic=last.querySelector('svg').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(last.querySelector('.stop-cont-text'));const l1=r.getClientRects()[0];if(ic.height&&l1&&Math.abs((ic.top+ic.height/2)-(l1.top+l1.height/2))>1)bad('loop icon not level with its text',Math.round((ic.top+ic.height/2)-(l1.top+l1.height/2))+' px')}
    if(rrFrenchText('Continues round the inner circle')!=='Continue sur la boucle intérieure')bad('loop continuation not in French','')}
   setCurrentStation(st0||LABELS[0]);out.counts['ring loops checked']=nk}
+ // continues as (owner 2026-12-18, A as DB Navigator / SBB; layout per owner screenshot): every through working in RR_THROUGH reaches
+ // its two trains; on a through train's page the last stop stays a normal stop with a caption below in the check-in / ferry caption
+ // style - "Continues as" and the next train's badge on one line - and the badge opens that train; a train that ends has no caption
+ if(typeof RR_THROUGH!=='undefined'){const st0=currentStation;let nc=0;const linked=TRAINS.filter(t=>rrThrough(t)?.next).length;
+  if(linked!==RR_THROUGH.length)bad('through workings not reaching their trains',(RR_THROUGH.length-linked)+' of '+RR_THROUGH.length);
+  const picks=[...new Map(TRAINS.filter(t=>rrThrough(t)?.next).map(t=>[t.type,t])).values()];
+  const plain=TRAINS.find(t=>!t.ring&&!rrThrough(t)?.next);
+  for(const t of picks){const n=rrThrough(t).next.train;setCurrentStation(t.route[0][0]);openAuditedTrain(t);nc++;
+   const last=detail.querySelector('.stop-list>.stop:last-child'),cap=last?.querySelector(':scope>.rr-through-call'),lab=rrTrainLabel(n);
+   if(!cap){bad('through train without its continues-as caption',t.id);continue}
+   if(last.querySelector('.stop-name')?.textContent.trim()!==t.route.at(-1)[0])bad('continues-as changed the last stop',t.id);
+   const badge=cap.querySelector('button.service.rr-train-link');if(badge?.textContent.trim()!==lab)bad('continues-as badge not the next train',t.id+' -> '+badge?.textContent);
+   if(cap.firstElementChild?.textContent.trim()!=='Continues as'||/stay on board/i.test(cap.textContent))bad('continues-as caption wording',t.id+': '+cap.textContent.trim());
+   const ref=document.querySelector('.rr-checkin-hint,.rr-ferry-call')||cap,a=getComputedStyle(cap),r=getComputedStyle(ref);
+   if(['fontSize','fontWeight','color','lineHeight'].some(k=>a[k]!==r[k]))bad('continues-as caption not in the caption style',t.id);
+   const cy=e=>{const b=e.getBoundingClientRect();return b.top+b.height/2};if(W&&badge&&Math.abs(cy(badge)-cy(cap.firstElementChild))>1)bad('continues-as text and badge not on one line',t.id);
+   badge?.click();if(selectedTrain?.id!==n.id)bad('continues-as badge does not open the next train',t.id+' -> '+selectedTrain?.id)}
+  if(plain){setCurrentStation(plain.route[0][0]);openAuditedTrain(plain);if(detail.querySelector('.rr-through-call'))bad('continues-as caption on a train that ends',plain.id)}
+  if(rrFrenchText('Continues as')!=='Continue comme')bad('continues-as caption not in French','');
+  setCurrentStation(st0||LABELS[0]);out.counts['through workings checked']=nc}
  // one line, one type size (2026-11-22: "via" larger than the station names after it): in every heading-like line - train page
  // destination, station name, route / system hero, board destination - every piece of text has the same font size and weight
  {const st0=currentStation;let nt=0;const runs=el=>{const out=[],tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(!n.nodeValue.trim())continue;const p=n.parentElement;if(p.closest('.rr-fast-tag,.rr-ring-tag,.status-tag,svg'))continue;const cs=getComputedStyle(p);out.push(cs.fontSize+'/'+cs.fontWeight)}return out};
