@@ -64,11 +64,14 @@ rrMaxZoom=function(){return rrPlanMode?Math.max(rrNetMaxZoom(),RR_PLAN_PX_PER_KM
 function rrPlanMinFactor(factor,from=zoom){
  const at=rrPlanMode&&factor<1&&rrPlanAtCentre(),zf=at&&rrPlanFitZoom(at);
  return zf?Math.max(factor,Math.min(1,zf/from)):factor}
+/* Phones keep the route map and the station map apart (owner 2026-12-18 "you can still zoom in out from route map to station map"):
+   a station map opens only from its station's button and closes only with ✕; zooming never crosses between the two. */
+const rrPlanZoomEntry=()=>rrPlans.size&&!matchMedia('(max-width:750px)').matches;
 {const base=rrSetMapScale;rrSetMapScale=function(factor,px=W/2,py=H/2,...rest){
- if(!rrPlanMode&&rrPlans.size&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(px,py))rrPlanMode=true;
+ if(!rrPlanMode&&rrPlanZoomEntry()&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(px,py))rrPlanMode=true;
  return base(rrPlanMinFactor(factor),px,py,...rest)}}
 {const base=rrAnimateZoom;rrAnimateZoom=function(factor,x=W/2,y=H/2){
- if(!rrPlanMode&&rrPlans.size&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(x,y))rrPlanMode=true;
+ if(!rrPlanMode&&rrPlanZoomEntry()&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(x,y))rrPlanMode=true;
  factor=rrPlanMinFactor(factor,rrZoomMotion?.target??zoom);
  if(factor===1&&!rrZoomMotion)return;
  return base(factor,x,y)}}
@@ -87,7 +90,10 @@ function rrPlanFrameStation(name){
  const p=rrPlans.get(name);if(!p)return;rrStopZoomMotion?.();zoom=rrPlanFitZoom(name);
  const c=p._bbox?[(p._bbox[0]+p._bbox[2])/2,(p._bbox[1]+p._bbox[3])/2]:p.anchor,sc=fit*zoom;
  panX=W/2-c[0]*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-c[1]*sc-((H-graphHeight*sc)/2-minY*sc);updateWorld()}
-{const base=fitMap;fitMap=function(...a){const at=rrPlanMode&&(rrPlanHere||rrPlanAtCentre());if(at)return rrPlanFrameStation(at);return base(...a)}}
+/* Fit frames what the map is showing (owner 2026-12-18): a station map its station, a route (train, line, journey or Local
+   network) the route, and only the plain network the whole country. */
+{const base=fitMap;fitMap=function(...a){const at=rrPlanMode&&(rrPlanHere||rrPlanAtCentre());if(at)return rrPlanFrameStation(at);
+ if(!rrPlanMode&&(selectedPath.length||rrLocalSystemPoints().length)){rrStopZoomMotion();return focusRoute()}return base(...a)}}
 $('zoomFit')&&($('zoomFit').onclick=()=>fitMap());
 function rrPlanExit(){
  const name=rrPlanAtCentre();rrPlanMode=false;rrPlanFocus=null;rrPlanCloseCard();
@@ -833,9 +839,7 @@ document.addEventListener('click',e=>{
 // action + show hours card"); on a phone the map would cover the hours, so there the panel keeps its map link
  if(e.target.closest?.('.station-facilities'))setTimeout(rrPlanSyncList,0);   // open or fold: the map follows
  const lc=e.target.closest?.('[data-fac-loc]');if(lc){e.preventDefault();rrOpenStationPlan(rrFacStation||currentStation,{fac:lc.dataset.facLoc,at:+lc.dataset.at});return}
- // a board's platform number opens that platform on the station map
- const plat=e.target.closest?.('#board .platform,.route-dep-plat');
- if(plat&&rrPlans.has(currentStation)){const face=plat.textContent.trim();if(rrPlanFaceAnchor(currentStation,face)){e.stopPropagation();e.preventDefault();rrOpenStationPlan(currentStation,{face})}}
+ // a timetable's platform number is plain text, never a way into the map (owner 2026-12-18 "do not make timetable card platform clickable")
 },true);
 
 {const base=rrApplyLocale;rrApplyLocale=function(code){base(code);if(rrPlans.size){rrPlanCloseCard();rrDrawPlans()}}}

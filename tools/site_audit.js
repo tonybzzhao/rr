@@ -1185,6 +1185,25 @@
   const cs=getComputedStyle(b),pad=parseFloat(getComputedStyle(b.closest('.time-delayed')).getPropertyValue('--clock-pad'));if(parseFloat(cs.paddingLeft)!==pad||parseFloat(cs.paddingRight)!==pad)bad('revised-time box side padding not its --clock-pad',cs.paddingLeft+'/'+cs.paddingRight+' vs '+pad);
   const old=b.closest('.time-delayed').querySelector('.scheduled-time');if(old&&getComputedStyle(b.closest('.time-delayed')).flexDirection==='column'/* stacked layouts only; the narrow board puts them side by side (owner 2026-12-18) */){const r=document.createRange();r.selectNodeContents(b);const nl=[...r.getClientRects()].map(q=>q.left).filter(Boolean),ol=old.getBoundingClientRect().left;if(nl.length&&Math.abs(b.getBoundingClientRect().left+pad-ol)>1)bad('new time digits not under the old time',n+': '+Math.round(b.getBoundingClientRect().left+pad-ol)+' px')}break}
   setCurrentStation(st0||LABELS[0]);out.counts['revised-time boxes checked']=nr}
+ // the map modes (owner 2026-12-18): on phones zooming never crosses between the route map and a station map; Fit frames
+ // what the map shows - a station map its station, a route its route, the plain network the whole country
+ {const st=[...rrPlans.keys()].find(n=>S.has(n));if(st){const z0=zoom,x0=panX,y0=panY,phone=matchMedia('(max-width:750px)').matches,pm=app.classList.contains('phone-map');
+   if(phone)rrSetPhoneView(true,false);resize();const [ax,ay]=rrPlans.get(st).anchor,at=z=>{zoom=z;const sc=fit*zoom;panX=W/2-ax*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-ay*sc-((H-graphHeight*sc)/2-minY*sc);updateWorld()};
+   rrPlanMode=false;at(rrNetMaxZoom());rrSetMapScale(1.5,W/2,H/2);rrPlaceWorld();if(phone&&rrPlanMode)bad('phone: zooming in opens the station map',st);rrPlanMode=false;rrPlanHere=null;
+   rrPlanMode=true;rrPlanFrameStation(st);const fz=rrPlanFitZoom(st);for(let i=0;i<6;i++){rrSetMapScale(.5,W/2,H/2);rrPlaceWorld()}if(!rrPlanMode||Math.abs(zoom/fz-1)>.01)bad('zooming out leaves the station map',st);
+   zoom=fz*3;rrPlaceWorld();$('zoomFit').click();if(!rrPlanMode||Math.abs(zoom/fz-1)>.01)bad('Fit does not frame the station map',st);rrPlanExit();
+   const sp=selectedPath;if(!sp.length&&!rrLocalSystemPoints().length){zoom=9;updateWorld();$('zoomFit').click();if(zoom!==1)bad('Fit on the plain network is not the whole country',zoom)}
+   selectedPath=getTrainPath(TRAINS.find(t=>t.route.length>3))||[];if(selectedPath.length){focusRoute();const zr=zoom,xr=panX;zoom=1;panX=panY=0;updateWorld();$('zoomFit').click();if(Math.abs(zoom-zr)>1e-6||Math.abs(panX-xr)>1e-6)bad('Fit does not frame the shown route',zoom.toFixed(2)+' vs '+zr.toFixed(2))}
+   selectedPath=sp;if(phone)rrSetPhoneView(pm,false);zoom=z0;panX=x0;panY=y0;updateWorld();out.counts['map modes checked']=1}}
+ // a timetable's platform number is plain text: tapping it never opens the station map (owner 2026-12-18)
+ {const st0=currentStation;for(const n of [...rrPlans.keys()].filter(n=>S.has(n))){setViewMode('departures');setCurrentStation(n);const p=document.querySelector('#board .trainrow .platform');if(!p)continue;const was=rrPlanFocus;rrPlanFocus=null;
+   p.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));if(rrPlanFocus?.face)bad('timetable platform opens the station map',n);rrPlanFocus=was;app.classList.remove('detail-open')}setCurrentStation(st0||LABELS[0])}
+ // phones: the map window's top edge on the timetable page's Stations / Journeys toggle, its bottom 12 px above the floating
+ // Timetable button, never under it (owner 2026-12-18)
+ {const tg=$('rrPhoneToggle');if(tg&&matchMedia('(max-width:750px)').matches){const pm=app.classList.contains('phone-map'),dO=app.classList.contains('detail-open');rrSetPhoneView(true,false);app.classList.remove('detail-open');
+   const t=tg.getBoundingClientRect(),c=container.getBoundingClientRect();if(t.height&&Math.abs(t.top-c.bottom-12)>.5)bad('phone map window not 12 px above the Timetable button',(t.top-c.bottom).toFixed(1)+' px');
+   rrSetPhoneView(false,false);const tb=document.querySelector('.board-tabs.main-tabs')?.getBoundingClientRect();rrSetPhoneView(true,false);if(tb?.height&&Math.abs(container.getBoundingClientRect().top-tb.top)>.5)bad('phone map window top not on the Stations / Journeys toggle top',(container.getBoundingClientRect().top-tb.top).toFixed(1)+' px');   // owner 2026-12-18
+   rrSetPhoneView(pm,false);if(dO)app.classList.add('detail-open');out.counts['phone map window checked']=1}}
  // ring lines (user 2026-11-22, option D): a ring train is shown as "via <next major station>" with an Inner / Outer circle badge
  // (icon + name, like Fast; French "Intérieure / Extérieure"); "clockwise" / "Sens horaire" is never the passenger label
  {const st0=currentStation,loc0=rrActiveLocale;let nr=0;const rings=TRAINS.filter(t=>t.ring);
