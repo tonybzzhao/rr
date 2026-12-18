@@ -2102,6 +2102,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dir-board{margin:10px 0 0;padding:14px;border-radius:var(--rr-radius-control);background:var(--rr-canvas)}
 .details-body .plan-dir-board{background:var(--surface)}
 .plan-dir-face[aria-pressed="true"]{outline:2px solid var(--ink-strong);outline-offset:2px}
+.plan-dir-exit{background:var(--wayout-on);color:var(--wayout)}   /* way outs: the platform squares in the way-out sign colours, yellow with black figures (owner 2026-12-18) */
 /* a head of one line shares the badge's centreline (owner 2026-12-18 "if single row - text share centreline with badge"); taller heads keep the badge on the top line */
 .plan-card-lines{align-self:center}
 /* a card section's spacing says what belongs together (owner 2026-12-18 "even spacing between third line-divider-heading-content

@@ -130,11 +130,30 @@
 // Onward travel (owner 2026-12-17, superseding the 2026-11-23 card of its own): connections are the first group of the
 // Facilities card, as db.info's local-transport group, never a "Connections" group inside Services
 {let no=0;for(const x of STATIONS.filter(x=>x.conn?.length).slice(0,15)){fillStationInfo(x.name);no++;const fac=detail.querySelector('.station-facilities');
-  const first=fac?.querySelector('.rr-card-sub:not(.plan-dir-platforms)');
+  const first=fac?.querySelector('.rr-card-sub:not(.plan-dir-platforms,.plan-dir-wayouts)');
   if(!first||!first.classList.contains('station-onward-sub'))bad('Onward travel not the first Facilities group',x.name+': '+(first?.textContent||'no Facilities card'));
   if(detail.querySelector('.rr-card.station-onward'))bad('Onward travel still a card of its own',x.name);
   if([...detail.querySelectorAll('.station-svc-group')].some(h=>h.textContent==='Connections'))bad('Connections group still inside Services',x.name);
   if((fac?.querySelectorAll('.station-onward .station-conn').length||0)!==x.conn.length)bad('Onward travel rows missing',x.name)}out.counts['Onward travel groups checked']=no}
+// way outs under the platforms (owner 2026-12-18 "add way outs under platforms, use same square number badges just change to
+// yellow square black text"; "platforms, squares, divider, way outs, squares"): every mapped station with numbered way outs
+// lists each once, in number order, straight under the platform squares and a divider; the squares are the platform squares'
+// size in the way-out colours; a tap opens that way out on the map
+{let nw=0;const rs=getComputedStyle(document.documentElement),col=v=>{const e=document.createElement('i');e.style.color=v;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+  for(const [name,p] of rrPlans){const want=p.pois.filter(q=>q.fac==='Entrance'&&q.exit!=null).map(q=>String(q.exit)).sort((a,b)=>a-b);
+   setCurrentStation(name);fillStationInfo(name);const fac=detail.querySelector('.station-facilities'),row=fac?.querySelector('.plan-dir-exits'),got=[...(row?.querySelectorAll('.plan-dir-exit')||[])];
+   if(!want.length){if(row)bad('way-out squares at a station without numbered way outs',name);continue}
+   if(got.map(b=>b.textContent.trim()).join(',')!==want.join(','))bad('way-out squares not the station\'s numbered way outs in order',name+': '+got.map(b=>b.textContent).join(',')+' vs '+want.join(','));
+   const h=row?.previousElementSibling,pl=h?.previousElementSibling;
+   if(!h?.matches('.rr-card-sub.plan-dir-wayouts')||!pl?.matches('.plan-dir-faces:not(.plan-dir-exits)')||!pl.previousElementSibling?.matches('.plan-dir-platforms'))bad('way outs not straight under the platform squares',name);
+   else if(parseFloat(getComputedStyle(h).borderTopWidth)<1)bad('no divider between platforms and way outs',name);
+   const f0=fac?.querySelector('.plan-dir-faces:not(.plan-dir-exits) .plan-dir-face');
+   for(const b of got){nw++;const cs=getComputedStyle(b);
+    if(cs.backgroundColor!==col(rs.getPropertyValue('--wayout-on'))||cs.color!==col(rs.getPropertyValue('--wayout')))bad('way-out square not yellow with black figures',name+' '+b.textContent+': '+cs.backgroundColor+' / '+cs.color);
+    if(f0){const a=b.getBoundingClientRect(),c=f0.getBoundingClientRect();if(Math.abs(a.height-c.height)>.5||cs.fontSize!==getComputedStyle(f0).fontSize||cs.borderRadius!==getComputedStyle(f0).borderRadius)bad('way-out square not the platform square\'s size',name+' '+b.textContent)}}
+   if(got[0]){const cls=app.className;got[0].click();if(!(rrPlanFocus?.station===name&&rrPlanFocus.door===+got[0].dataset.door))bad('way-out square does not open its way out',name);
+    rrPlanExit?.();rrSetPhoneView(cls.split(' ').includes('phone-map'),false);app.className=cls}}   // back to the panel the audit was on (a phone opens the map)
+  out.counts['way-out squares checked']=nw}
 // every facility sits in exactly one named group (owner 2026-12-17 regrouping, after db.info)
 {let nf=0;for(const x of STATIONS.slice(0,40)){fillStationInfo(x.name);const fac=detail.querySelector('.station-facilities');if(!fac){bad('station without a Facilities card',x.name);continue}
   const subs=[...fac.querySelectorAll('.rr-card-sub')].map(h=>h.textContent);if(subs.some(t=>/^(Standard|Additional|Help and services)$/.test(t)))bad('old facility group name',x.name+': '+subs.join(' / '));
