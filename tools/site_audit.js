@@ -252,6 +252,12 @@
   if(!t)bad('no eligible RR coach formation to check','');
   if(t){setCurrentStation(t.route[0][0]);openAuditedTrain(t);const w=detail.querySelector('.rr-formation');
    if(!w)bad('train formation missing',rrTrainLabel(t));else{if(w.querySelector('.rr-car[aria-pressed="true"]'))bad('a coach is selected before any click',rrTrainLabel(t));
+    // coaches keep the frame they were drawn in (owner 2026-12-18): the station maps' optical reframing never reaches the formation,
+    // and a middle coach's roof and floor span x 2-30 of its 32-unit drawing - 35 of its 40 px
+    {const chk=()=>w.querySelectorAll('use').forEach(u=>{const sy=document.getElementById((u.getAttribute('href')||'').slice(1));if(!sy||sy.dataset.optical||sy.getAttribute('viewBox')!==(sy.dataset.frame||sy.getAttribute('viewBox'))||(document.getElementById(sy.id.replace(/-frame$/,''))?.dataset.frame??sy.getAttribute('viewBox'))!==sy.getAttribute('viewBox'))bad('train formation drawn from a reframed pictogram',u.getAttribute('href'))});
+     chk();const mid=w.querySelector('.rr-car:not(.rr-end-left):not(.rr-end-right):not(.rr-unpowered) .rr-car-outline');
+     if(mid){const iw=mid.querySelector('use').getBoundingClientRect().width,ow=mid.getBoundingClientRect().width;if(Math.abs(iw-ow*28/32)>.6)bad('coach outline not drawn across its slot',rrTrainLabel(t)+' '+iw.toFixed(1)+' of '+ow.toFixed(1)+' px')}
+     const c0=w.querySelector('.rr-car[data-rr-coach="0"]');c0.click();chk();c0.click()}
     const c=w.querySelector('.rr-car[data-rr-coach="0"]');c.click();if(c.getAttribute('aria-pressed')!=='true'||!w.querySelector('.rr-selected-summary').textContent.trim())bad('clicking a coach does not select it',rrTrainLabel(t));
     c.click();if(w.querySelector('.rr-car[aria-pressed="true"]')||w.querySelector('.rr-selected-summary').textContent.trim())bad('clicking the selected coach does not deselect it',rrTrainLabel(t));
     detail.scrollTop=0;c.click();const sb=w.querySelector('.rr-selected-summary').getBoundingClientRect(),db=detail.getBoundingClientRect();
