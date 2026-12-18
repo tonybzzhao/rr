@@ -5357,7 +5357,7 @@ const rrFrenchExact=Object.freeze({
  'Choose a via station or remove it.':'Choisissez une gare de passage ou retirez ce champ.',
  'Choose a different station for each stop.':'Choisissez une gare différente pour chaque arrêt.',
  'Swap From and To stations':'Inverser le départ et l’arrivée',
- 'View station information':'Voir les informations sur la gare',
+ 'View station information':'Voir les informations sur la gare','View train information':'Voir les informations sur le train',
  'View station':'Voir la gare','Railway information':'Informations ferroviaires',
  'Journey planner':'Recherche de trajets',
  'Interactive RR Info railway map':'Carte ferroviaire interactive RR Info',
@@ -5432,7 +5432,7 @@ function rrFrenchText(source){
   .replace(/^Open now · closes (\S+)$/,'Ouvert · ferme à $1').replace(/^Closed · opens tomorrow (\S+)$/,'Fermé · ouvre demain à $1').replace(/^Closed · opens (\d\d:\d\d)$/,'Fermé · ouvre à $1')
   .replace(/^Closed · opens (Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\S+)$/,(_,d,t)=>'Fermé · ouvre '+RR_DAYS_FR[RR_DAYS.findIndex(x=>x.startsWith(d))]+' à '+t)
   .replace(/^(\d+) earlier stops$/,'$1 arrêts précédents')
-  .replace(/^Continues as (.+) · stay\u00a0on\u00a0board$/,'Continue comme $1 · restez\u00a0à\u00a0bord')
+  .replace(/^Continues as (.+) · stay\s+on\s+board$/,'Continue comme $1 · restez\u00a0à\u00a0bord')
   .replace(/^Next departures from (.+)$/,'Prochains départs de $1').replace(/^Towards (.+)$/,'Direction $1')
   .replace(/^First and last trains from (.+)$/,'Premiers et derniers trains au départ de $1')
   .replace(/^Coach (\d+)$/,'Voiture $1')
