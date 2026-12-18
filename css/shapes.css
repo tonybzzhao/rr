@@ -802,7 +802,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    delayed clocks & unify one-line horizontal spacing proportions"): every gap is a fixed share of the new time's size, so a
    clock looks the same at every size. Two lines: the old figures' baseline to the box is --clock-gap-y. One line: old and box
    --clock-gap-x apart. The box: --clock-pad either side of the figures and 1.55 x its size tall. */
-:root{--clock-gap-y:.2;--clock-gap-x:.3;--clock-pad:.36em}
+:root{--clock-gap-y:.4;--clock-gap-x:.3;--clock-pad:.36em}   /* two-line gap: owner chose .4 from previews .2-.63 (2026-12-18) */
 .time-delayed:not(.rr-plat-delayed){gap:calc(var(--clock-new) * var(--clock-gap-y)) calc(var(--clock-new) * var(--clock-gap-x))}
 .time-delayed:not(.rr-plat-delayed) .scheduled-time{font-size:calc(var(--clock-new) * var(--clock-ratio));line-height:1.15}
 .time-delayed:not(.rr-plat-delayed) .retime-box{font-size:var(--clock-new);align-items:center;padding:0 var(--clock-pad);
