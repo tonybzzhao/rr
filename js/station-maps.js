@@ -100,26 +100,38 @@ function rrPlanCurrent(){
 }
 function rrPlanLevelOf(name){const p=rrPlans.get(name);return rrPlanLevel.get(name)??p.home_level??0}
 {const base=drawMap;drawMap=function(){base();rrDrawPlans()}}
+// while the map moves between redraws, the plan's markers ride the same transform as the network's labels (as the route map
+// does), so they move with the map instead of standing still and jumping when the redraw comes
+{const base=rrPlaceWorld;rrPlaceWorld=function(){base();const pl=document.getElementById('planLabels');if(pl&&pl.childElementCount){const t=labels.getAttribute('transform');t?pl.setAttribute('transform',t):pl.removeAttribute('transform')}}}
 function rrDrawPlans(){
  if(!rrPlans.size||!W)return;
- const [g,lab]=rrPlanEnsureLayers();g.replaceChildren();lab.replaceChildren();lab.removeAttribute('transform');   // drawn afresh in screen space, like the network's labels
+ const [g,lab]=rrPlanEnsureLayers();lab.replaceChildren();lab.removeAttribute('transform');   // labels: drawn afresh in screen space, like the network's labels
+ // Geometry is drawn once and then only moves (owner 2026-12-17 "improve map rendering ... learn from your route map"): as the
+ // route map's tracks, the plan's areas, platforms, tracks and street surroundings sit in map units under the world transform,
+ // so panning and zooming only change that transform. Rebuilding them on every redraw (each wheel step, each pause in a drag)
+ // made the browser re-parse and re-rasterise ~600 paths and ~100 kB of path data each time. They are rebuilt only when what
+ // they show changes: the stations in view, a level, the surroundings arriving, or the platform in focus.
  const ppk=rrPlanPxPerKm(),on=ppk>=RR_PLAN_SHOW_PX_PER_KM;
  map.classList.toggle('plan-on',on);container.classList.toggle('plan-mode',on);
  const cur=rrPlanCurrent();rrPlanControls(cur);
- if(!on){rrPlanCloseCard();return}
+ if(!on){rrPlanCloseCard();g.replaceChildren();delete g.dataset.key;return}
  const fade=Math.min(1,(ppk-RR_PLAN_SHOW_PX_PER_KM)/(RR_PLAN_SHOW_PX_PER_KM*.8));
  g.style.opacity=lab.style.opacity=fade.toFixed(3);
  const detail=ppk>=RR_PLAN_DETAIL_PX_PER_KM;
- for(const [name,p] of rrPlansInView(80)){
+ const inView=[...rrPlansInView(80)];
+ const worldKey=inView.map(([n,p])=>`${n}:${rrPlanLevelOf(n)}:${p.surroundings?1:0}`).join('|')+'#'+(rrPlanFocus?.face?rrPlanFocus.station+'/'+rrPlanFocus.face:'');
+ const keep=g.dataset.key===worldKey;if(!keep){g.replaceChildren();g.dataset.key=worldKey}
+ for(const [name,p] of inView){
   const lv=rrPlanLevelOf(name),cls=l=>l===lv?'':' plan-off';
   const add=(parent,tag,attrs)=>{const n=se(tag,attrs);parent.append(n);return n};
-  const pg=add(g,'g',{class:'plan','data-station':name});
   // only the level in view is drawn (owner 2026-12-17: "do not show stuff from other levels"); above or below street level
   // the plan sits on a blank sheet, as airport and station floor maps do; the street surroundings belong to street level
   const here=x=>x.level===lv;
   // street level is the base map on every level (db.info): off street level it lies under a dark veil, for orientation
   // only, and none of the station's own features from other levels are drawn
-  const sr=rrPlanSurroundings(p);if(sr){const sg=add(pg,'g',{class:'plan-surr'});
+  const sr=rrPlanSurroundings(p);   // asks for the surroundings the first time; they redraw the plan when they arrive
+  if(!keep){const pg=add(g,'g',{class:'plan','data-station':name});   // geometry only when it changed (see above)
+  if(sr){const sg=add(pg,'g',{class:'plan-surr'});
    {const [x0,y0,x1,y1]=sr.patch;add(sg,'rect',{x:Math.min(x0,x1),y:Math.min(y0,y1),width:Math.abs(x1-x0),height:Math.abs(y1-y0),class:'plan-surr-ground'})}
    if(sr.water)add(sg,'path',{d:sr.water,class:'plan-water'});
    if(sr.streams)add(sg,'path',{d:sr.streams,class:'plan-water plan-surr-stream'});
@@ -140,13 +152,17 @@ function rrDrawPlans(){
   if(lv===0)for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind});
   if(lv!==0){for(const t of p.tracks.filter(t=>t.level===0))add(pg,'path',{d:t.d,class:'plan-track plan-base-track'});
    const [x0,y0,x1,y1]=sr?.patch||p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-veil'});
-   // below ground the tunnels are what is near you: drawn above the veil (db.info shows the S-Bahn tunnel on its level)
-   if(lv<0&&sr?.rail?.tunnel)add(pg,'path',{d:sr.rail.tunnel,class:'plan-surr-tunnel is-below'})}
+   // below ground (owner 2026-12-17 "underground rail cutting surface road"; drawn as OSM and indoor maps do): the tunnel
+   // is a faint dashed line that masks nothing - the streets read through it - and the station is a walled box around its
+   // platforms; tracks stop at the box ends (build2 clip_below)
+   if(lv<0&&sr?.rail?.tunnel)add(pg,'path',{d:sr.rail.tunnel,class:'plan-surr-tunnel is-below'});
+   for(const b of (p.boxes||[]).filter(here)){add(pg,'path',{d:b.d,class:'plan-ug-wall','stroke-width':b.w+.012});add(pg,'path',{d:b.d,class:'plan-ug-box','stroke-width':b.w})}}
   for(const a of p.areas.filter(here))add(pg,'path',{d:a.d,class:`plan-area plan-${a.kind}`});
   for(const l of p.lines.filter(here))add(pg,'path',{d:l.d,class:'plan-line'});
   for(const pl of p.platforms.filter(here)){const el=add(pg,'path',{d:pl.d,class:'plan-platform'+(rrPlanFocus?.station===name&&pl.faces.includes(rrPlanFocus.face)?' is-focus':'')});el.dataset.faces=pl.faces.join(' ')}
   for(const t of p.tracks.filter(here))add(pg,'path',{d:t.d,class:'plan-track'});
   for(const a of p.access.filter(here))add(pg,'path',{d:a.d,class:'plan-access'});
+  }
   // screen-space labels: platform numbers (buttons), sections, facilities, area names
   const S_=(x,y)=>rrProjectScreenPoint(x,y);
   // label boxes already placed (screen px): a label that would overlap one is left out, as on the network map; the map's
@@ -245,7 +261,10 @@ function rrPlanLevelLine(l,p){const nm=p?.level_names?.[l]?.[0]||(l===0?'Street 
  return `<span class="plan-card-level"><span class="plan-lv-chip">${rrPlanLevelChip(l)}</span><span>${rrPlanT(nm)}</span></span>`}
 const rrPlanFact=(picto,html)=>`<li><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${picto}"/></svg><span>${html}</span></li>`;
 function rrPlanLevelChip(l){return l===0?'<span data-rr-fr="0">G</span>':l>0?String(l):'−'+(-l)}
-// each station's surroundings are fetched the first time its map is drawn
+// each station's surroundings are fetched the first time its map is drawn. Kept as vector (owner 2026-12-17 asked for the
+// fastest-loading format; WebP raster tiles were built and measured on Vindelle: same 8 ms drag and 17 ms zoom frames, but
+// 190-350 kB of tiles for the opening view against 32 kB gzipped for this file, and slower to paint - see
+// _work/station_maps_claude/RESEARCH.md)
 function rrPlanSurroundings(p){
  if(p.surroundings||!p.surroundings_url)return p.surroundings||null;
  p._surr??=fetch(p.surroundings_url).then(r=>r.ok?r.json():null).then(j=>{if(j){p.surroundings=j;rrDrawPlans()}}).catch(()=>{});
@@ -299,7 +318,7 @@ rrPlatformSectionsAt=t=>{
 function rrPlanControls(cur){
  let box=document.getElementById('planLevels');
  if(!box){box=document.createElement('div');box.id='planLevels';box.className='plan-levels';box.setAttribute('role','group');container.append(box)}
- if(!cur){box.hidden=true;box.replaceChildren();delete box.dataset.key;document.getElementById('planNote')?.remove();document.getElementById('planScale')?.remove();document.getElementById('planCredit')?.remove();return}
+ if(!cur){box.hidden=true;box.replaceChildren();delete box.dataset.key;document.getElementById('planNote')?.remove();document.getElementById('planFrame')?.remove();document.getElementById('planScale')?.remove();document.getElementById('planCredit')?.remove();return}
  const [name,p]=cur,lv=rrPlanLevelOf(name),key=name+'|'+lv+'|'+rrActiveLocale;
  box.hidden=false;box.setAttribute('aria-label',rrPlanT('Levels'));
  // one control family: the level buttons take the zoom buttons' size and right edge and sit 8 px above them, as one
@@ -319,15 +338,18 @@ function rrPlanControls(cur){
  if(p.surroundings_source==='osm'){if(!cr){cr=document.createElement('div');cr.id='planCredit';cr.className='plan-credit';container.append(cr)}
   if(cr.dataset.loc!==rrActiveLocale){cr.dataset.loc=rrActiveLocale;cr.innerHTML=`<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" data-rr-fr="© les contributeurs d’OpenStreetMap">${rrActiveLocale==='fr'?'© les contributeurs d’OpenStreetMap':'© OpenStreetMap contributors'}</a>`}}else cr?.remove();
  let note=document.getElementById('planNote');
- if(!note){note=document.createElement('button');note.type='button';note.id='planNote';note.className='plan-exit';note.addEventListener('click',rrPlanExit);container.append(note)}
+ document.getElementById('planFrame')?.remove();
+ // closing the station map (owner 2026-12-17: "no station name, just one close button top right corner"): one map control,
+ // the zoom and level controls' 38 px tile, on their right edge, as far from the top as the zoom row is from the bottom
+ if(!note||note.tagName!=='BUTTON'){note?.remove();note=document.createElement('button');note.type='button';note.id='planNote';note.className='plan-close';note.addEventListener('click',rrPlanExit);container.append(note)}
  if(note.dataset.key!==key){note.dataset.key=key;note.setAttribute('aria-label',rrPlanT('Close the station map'));
-  note.innerHTML=`<span>${name}</span><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-ui-xmark"/></svg>`}
+  note.innerHTML='<svg class="rr-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-xmark"/></svg>'}
 }
 // cards on the map (DB Info style): a platform's next trains, a facility's hours
 function rrPlanCloseCard(){rrPlanCard?.el.remove();rrPlanCard=null}
 function rrPlanPlaceCard(){
  const {el,anchor}=rrPlanCard,s=rrProjectScreenPoint(...anchor),r=el.getBoundingClientRect();
- // cards stay clear of the map's controls: the close pill (top left), the control column (right) and the bottom row
+ // cards stay clear of the map's controls: the close button and control column (right) and the bottom row
  const ctl=(parseFloat(getComputedStyle(container).getPropertyValue('--plan-ctl'))||38)+16+8,top0=16+ctl-8+8;
  el.style.left=Math.max(16,Math.min(W-r.width-ctl,s.x-r.width/2))+'px';el.style.top=Math.max(top0,Math.min(H-r.height-ctl,s.y+18))+'px';
 }
@@ -353,7 +375,7 @@ function rrPlanFaceCard(name,face){
  const facts=(walk?rrPlanFact('way-out',rrPlanFr(`${walk} min to the ${en}`,`${walk} min jusqu’à l’${fr}`)):'')
   +(pl.level===0?rrPlanFact('wheelchair',rrPlanFr('Step-free','Sans marche')):lift?rrPlanFact('lift',rrPlanFr('Step-free by lift','Sans marche par ascenseur')):'');
  const rows=next.map(t=>`<button type="button" class="plan-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span>${rrBadge(t)}<span class="plan-dep-dest">${rrStnText(t.dest)}</span></button>`).join('');
- const el=rrPlanShowCard(`<div class="plan-card-head"><span class="plan-face-chip">${face}</span><strong>${rrPlanT('Platform')} ${face}</strong>${rrPlanLevelLine(pl.level,p)}</div>${facts?`<ul class="plan-facts">${facts}</ul>`:''}<h4 class="plan-card-h">${rrPlanT('Next departures')}</h4>${rows||`<p class="plan-card-none">${rrPlanT('No more departures today.')}</p>`}`,hit.xy);
+ const el=rrPlanShowCard(`<div class="plan-card-head"><span class="plan-face-chip">${face}</span><strong>${rrPlanT('Platform')} ${face}</strong>${rrPlanLevelLine(pl.level,p)}</div>${facts?`<ul class="plan-facts">${facts}</ul>`:''}<h4 class="plan-card-h">${rrPlanT('Next departures')}</h4>${rows?`<div class="plan-deps">${rows}</div>`:''}${rows?'':`<p class="plan-card-none">${rrPlanT('No more departures today.')}</p>`}`,hit.xy);
  el.querySelectorAll('.plan-dep').forEach(b=>b.addEventListener('click',()=>{const t=upcoming(name).find(x=>x.id===b.dataset.train);if(t){setCurrentStation(name);chooseTrain(t)}}));
  rrDrawPlans();
 }
@@ -394,12 +416,6 @@ container.addEventListener('pointerdown',e=>{if(rrPlanCard&&!rrPlanCard.el.conta
 //  2. in Facilities, each row it can locate carries its level(s) and opens the map at it.
 // A station without a map shows exactly the same card minus those additions - no placeholder, no "coming soon".
 // (Replaces the earlier what's-where list with category filters, which repeated Facilities and pushed the hero down.)
-function rrPlanMini(name){
- const p=rrPlans.get(name);rrPlanFitZoom(name);const [x0,y0,x1,y1]=p._bbox,m=(x1-x0)*.04;
- const area=p.areas.filter(a=>a.level===0&&!a.kind.startsWith('unit-')).map(a=>`<path d="${a.d}" class="plan-mini-area plan-mini-${a.kind}"/>`).join('');
- const tr=p.tracks.filter(t=>t.level===0).map(t=>`<path d="${t.d}" class="plan-mini-track"/>`).join('');
- const pl=p.platforms.map(x=>`<path d="${x.d}" class="plan-mini-platform${x.level!==0?' is-off':''}"/>`).join('');
- return `<svg class="plan-mini" viewBox="${x0-m} ${y0-m} ${x1-x0+2*m} ${y1-y0+2*m}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${area}${tr}${pl}</svg>`}
 // Availability per location (owner 2026-12-17, db.info lift status): each lift, escalator, toilet and ticket-machine
 // location has its own daily status, simulated like the site's station faults (rrStationFault: a station's faulty
 // facility takes its first location out). Facilities list: green = every location works, amber = some out of order,
@@ -410,20 +426,45 @@ function rrPlanLocOut(name,fac,i){if(!(fac in RR_PLAN_STATUS_RATE))return false;
 function rrPlanAvail(name,fac){if(!(fac in RR_PLAN_STATUS_RATE))return null;const L=rrPlanLocs(name,fac);if(!L.length)return null;return {n:L.length,out:L.filter((_,i)=>rrPlanLocOut(name,fac,i)).length}}
 const RR_PLAN_MANY=new Set(['Toilet','Accessible Toilet','Ticket machines','Information','Café','Restaurant','Lift','Escalator','Stairs','Water fountain','Seating','Cycle parking','Baby Changing']);
 const rrPlanLevelChips=levels=>`<span class="plan-dir-levels">${[...new Set(levels)].sort((a,b)=>b-a).map(l=>`<span class="plan-dir-level">${rrPlanLevelChip(l)}</span>`).join('')}</span>`;
+// Map and facilities together (owner 2026-12-17 "map & facilities together"): a map station adds its plan to the cards
+// every station already has, in the order the site already uses (Services, Onward travel, Facilities - owner 2026-11-23):
+//  - Onward travel: the plan's connections (the card every station with connections has), each row with its level and
+//    opening the map at it;
+//  - Facilities: opens with the small plan and the platforms, then the usual groups, each row with where it is and
+//    whether it works. A station without a map shows the same cards without these additions.
 function rrPlanDirectory(name){
- const p=rrPlans.get(name);detail.querySelector('.plan-dir')?.remove();
+ const p=rrPlans.get(name);detail.querySelectorAll('.plan-onward').forEach(e=>e.remove());
+ const lvLine=l=>{const t=l===0?['Level G','Niveau 0']:[`Level ${l>0?l:'−'+(-l)}`,`Niveau ${l>0?l:'−'+(-l)}`];return `<small class="fac-count" data-rr-fr="${t[1]}">${t[0]}</small>`};
+ // Facilities - onward travel is its first group (owner 2026-12-17, db.info): the plan's connections fill it where the station
+ // has none of its own; each row carries its level and opens the map at it
+ const fac=detail.querySelector('.station-facilities');if(!fac)return;
+ let onward=fac.querySelector('.station-onward');
+ if(!onward&&p.connections?.some(c=>c.mode!=='cycle')){
+  fac.querySelector('.rr-card-title').insertAdjacentHTML('afterend',`<h4 class="rr-card-sub station-onward-sub plan-onward" data-rr-fr="Correspondances">Onward travel</h4><div class="station-services station-onward plan-onward">${p.connections.filter(c=>c.mode!=='cycle').map(c=>rrConnRow([c.mode,c.name],name).replace('<div class="station-svc station-conn"',`<div class="station-svc station-conn" data-plan-conn="${c.mode}"`).replace(`<span>${c.name}</span>`,`<span data-rr-fr="${c.name_fr||c.name}">${c.name}</span>`)).join('')}</div>`);
+  onward=fac.querySelector('.station-onward')}
+ onward?.querySelectorAll('.station-conn').forEach(r=>{const c=p.connections?.find(q=>q.mode===(r.dataset.planConn||r.dataset.mode));if(!c)return;
+  r.querySelector('.station-svc-name')?.insertAdjacentHTML('beforeend',lvLine(c.level));r.classList.add('fac-locatable');r.setAttribute('role','button');r.tabIndex=0;
+  const go=()=>rrOpenStationPlan(name,{conn:c.mode});r.addEventListener('click',go);r.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
+ // then the map's way in and the platforms, above the groups
  const faces=[...new Set(p.platforms.flatMap(x=>x.faces))].sort((a,b)=>(parseInt(a)||99)-(parseInt(b)||99)||a.localeCompare(b));
- const conns=(p.connections||[]).map(c=>`<button type="button" class="plan-dir-row" data-conn="${c.mode}"><span class="plan-dir-badge"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${RR_PLAN_CONN_PICTO[c.mode]||'interchange'}"/></svg></span><span class="plan-dir-name" data-rr-fr="${c.name_fr||c.name}">${c.name}</span>${rrPlanLevelChips([c.level])}<svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('');
- const card=document.createElement('section');card.className='rr-card plan-dir';card.setAttribute('aria-label','Station map');
- card.innerHTML=`<h3 class="rr-card-title">Station map</h3>
-  <button type="button" class="plan-dir-open" aria-label="Open the station map">${rrPlanMini(name)}<span class="plan-dir-open-pill"><svg aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-map"></use></svg><span>Open the station map</span></span></button>
-  <h4 class="rr-card-sub" data-rr-fr="Quais">Platforms</h4>
-  <div class="plan-dir-faces" role="group" aria-label="Platforms">${faces.map(f=>`<button type="button" class="plan-dir-face" data-face="${f}" aria-label="Platform ${f}">${f}</button>`).join('')}</div>
-  ${conns?`<h4 class="rr-card-sub" data-rr-fr="Correspondances">Getting around</h4><div class="plan-dir-list">${conns}</div>`:''}`;
- (detail.querySelector('.station-hero')||detail.firstElementChild)?.after(card);
- card.querySelectorAll('.plan-dir-row').forEach(r=>r.addEventListener('click',()=>rrOpenStationPlan(name,{conn:r.dataset.conn})));
- card.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>rrOpenStationPlan(name,{face:b.dataset.face})));
- card.querySelector('.plan-dir-open').addEventListener('click',()=>rrOpenStationPlan(name));
+ fac.classList.add('plan-dir');
+ // one way into the station map (owner 2026-12-17: "don't see the need to show this window"): a button like the hero's actions
+ fac.querySelector('.rr-card-title').insertAdjacentHTML('afterend',`<button type="button" class="station-action plan-dir-open"><svg class="rr-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-map"></use></svg><span data-rr-fr="Plan de la gare">Station map</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>
+  <h4 class="rr-card-sub plan-dir-platforms" data-rr-fr="Quais">Platforms</h4><div class="plan-dir-faces" role="group" aria-label="Platforms">${faces.map(f=>`<button type="button" class="plan-dir-face" data-face="${f}" aria-label="Platform ${f}">${f}</button>`).join('')}</div>`);
+ fac.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>rrOpenStationPlan(name,{face:b.dataset.face})));
+ // the card's title says what it holds (owner 2026-12-17: "if map available: Map and facilities")
+ const ttl=fac.querySelector('.rr-card-title');ttl.textContent='Map and facilities';ttl.dataset.rrFr='Plan et équipements';
+ // category filters, as db.info's: All plus one chip per facility group in this card; a chip shows that group alone
+ const groups=[...fac.querySelectorAll('.rr-card-sub')].filter(h=>!h.classList.contains('plan-dir-platforms')&&(h.nextElementSibling?.classList.contains('station-picto-grid')||h.nextElementSibling?.classList.contains('station-onward')));
+ if(groups.length>1){
+  const bar=document.createElement('div');bar.className='plan-dir-filter';bar.setAttribute('role','group');bar.setAttribute('aria-label','Show');bar.dataset.rrFrAria='Afficher';
+  bar.innerHTML=[['all','All','Tout'],...groups.map((h,i)=>[String(i),h.textContent,h.dataset.rrFr||''])].map(([k,t,f],i)=>`<button type="button" class="plan-dir-chip" data-cat="${k}" aria-pressed="${i===0}"${f?` data-rr-fr="${f}"`:''}>${t}</button>`).join('');
+  groups[0].before(bar);
+  bar.querySelectorAll('.plan-dir-chip').forEach(b=>b.addEventListener('click',()=>{
+   bar.querySelectorAll('.plan-dir-chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+   groups.forEach((h,i)=>{const off=b.dataset.cat!=='all'&&b.dataset.cat!==String(i);h.hidden=off;h.nextElementSibling.hidden=off;h.classList.toggle('is-first-shown',!off&&groups.slice(0,i).every(g=>g.hidden))})}));
+ }
+ fac.querySelector('.plan-dir-open').addEventListener('click',()=>rrOpenStationPlan(name));
 }
 {const base=fillStationInfo;fillStationInfo=function(name=currentStation,...rest){
  base(name,...rest);if(!rrPlans.has(name))return;
@@ -433,6 +474,7 @@ function rrPlanDirectory(name){
  // One-off facilities (RR Services, city check-in, lounge, police - one, at a big station two) show just where they are;
  // facilities found throughout a station (toilets, ticket machines...) also say how many places (owner 2026-12-17)
  const levels=new Map();for(const q of rrPlans.get(name).pois){const k=pictoLabel(q.fac);if(!levels.has(k))levels.set(k,{fac:q.fac,lv:new Set(),n:0});const h=levels.get(k);h.lv.add(q.level);h.n++}
+ for(const c of rrPlans.get(name).connections||[])if(c.mode==='cycle')levels.set(pictoLabel('Cycle parking'),{fac:'Cycle parking',lv:new Set([c.level]),n:1});   // cycle parking is a facility; the plan has it as a connection
  for(const [kind,fac] of [['lift','Lift'],['escalator','Escalator']]){const L=rrPlans.get(name).links.filter(k=>k.kind===kind);if(L.length)levels.set(pictoLabel(fac),{fac,lv:new Set(L.flatMap(k=>k.levels)),n:L.length})}
  // the list goes to one column here: each row carries a second line, so the narrow two-column layout would wrap names
  detail.querySelectorAll('.station-picto-grid').forEach(g=>g.classList.add('fac-located'));

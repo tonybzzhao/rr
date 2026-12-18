@@ -1693,9 +1693,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dir-name{overflow:hidden;text-overflow:ellipsis}
 .plan-dir-sub{display:block;color:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
 .plan-dir-level{min-width:var(--badge-s-h);height:var(--badge-s-h);padding:0 var(--badge-s-px);border-radius:var(--rr-radius-badge);background:var(--rr-tray);color:var(--ink);font-size:var(--badge-s-fs);font-weight:var(--fw-bold);line-height:var(--badge-s-h);text-align:center;font-variant-numeric:tabular-nums}
-.plan-dir-open{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:6px;padding:0 14px;border:0;border-radius:var(--rr-radius-control);background:var(--ui);color:var(--ui-on);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);cursor:pointer}
-.plan-dir-open:hover{background:var(--ui-hover)}
-.plan-dir-open svg{width:16px;height:16px}
 .plan-dir-note{margin:8px 0 0;color:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
 .fac-map-link{margin-top:8px;padding:0;border:0;background:none;color:var(--main);font:inherit;font-size:var(--fs-small);font-weight:var(--fw-bold);cursor:pointer}
 .fac-map-link:hover{text-decoration:underline}
@@ -1725,26 +1722,14 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-surr-track{fill:none;stroke:color-mix(in srgb,var(--ink) 45%,var(--map-land));stroke-width:1.2px;stroke-linecap:butt}
 .plan-surr-deck{fill:color-mix(in srgb,var(--ink) 12%,var(--map-land));stroke:color-mix(in srgb,var(--ink) 60%,var(--map-land));stroke-width:1px}
 .plan-surr-tunnel{fill:none;stroke:color-mix(in srgb,var(--ink) 40%,var(--map-land));stroke-width:1.2px;stroke-dasharray:6 4}
-.plan-surr-tunnel.is-below{stroke:var(--map-land);stroke-width:2px;stroke-dasharray:none;opacity:.7}
+.plan-surr-tunnel.is-below{stroke:var(--map-land);stroke-width:2px;stroke-dasharray:5 4;opacity:.85}   /* OSM tunnel: dashed, masks nothing */
+/* the underground station box (indoor maps): a walled hall around the platforms, in the level's floor colour */
+.plan-ug-wall,.plan-ug-box{fill:none;stroke-linecap:butt;stroke-linejoin:round}
+.plan-ug-wall{stroke:var(--stroke-strong,var(--ink-muted))}
+.plan-ug-box{stroke:var(--map-land)}
 .plan-bridge-casing{fill:none;stroke:color-mix(in srgb,var(--ink) 60%,var(--map-land));stroke-linecap:butt}
 /* station map: close pill (station name), © beside the scale; side card with mini plan and platform buttons */
-.plan-exit{position:absolute;left:var(--rr-gutter);top:var(--rr-gutter);display:flex;align-items:center;gap:8px;max-width:calc(100% - 2*var(--rr-gutter) - 60px);height:34px;padding:0 10px 0 14px;border:0;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow);color:var(--ink-strong);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);cursor:pointer}
-.plan-exit span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.plan-exit svg{flex:none;width:16px;height:16px;color:var(--muted)}
-.plan-exit:hover{background:var(--control-hover)}
-.plan-exit:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .plan-scale small{margin-left:6px;font-size:var(--fs-caption);font-weight:var(--fw-regular);color:var(--muted)}
-.plan-dir-open{position:relative;display:block;width:100%;height:150px;min-height:0;margin:10px 0 0;padding:0;border:1px solid var(--stroke);border-radius:var(--rr-radius-control);background:color-mix(in srgb,var(--ink) 4%,var(--map-land));overflow:hidden;cursor:pointer}
-.plan-dir-open:hover{background:color-mix(in srgb,var(--ink) 7%,var(--map-land))}
-.plan-dir-open .plan-mini{display:block;width:100%;height:100%}
-.plan-mini path{vector-effect:non-scaling-stroke}
-.plan-mini-area{fill:color-mix(in srgb,var(--status-expected,#C98A00) 10%,var(--surface));stroke:var(--stroke-strong);stroke-width:1px}
-.plan-mini-forecourt,.plan-mini-bus{fill:var(--surface);stroke:var(--stroke)}
-.plan-mini-track{fill:none;stroke:var(--stroke-strong);stroke-width:1px}
-.plan-mini-platform{fill:var(--ink-soft);stroke:none}
-.plan-mini-platform.is-off{fill:var(--muted);opacity:.55}
-.plan-dir-open-pill{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--ui);color:var(--ui-on);font-size:var(--fs-small);font-weight:var(--fw-bold)}
-.plan-dir-open-pill svg{width:14px;height:14px}
 .plan-dir-faces{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .plan-dir-face{min-width:30px;height:30px;padding:0 8px;border:0;border-radius:var(--rr-radius-badge);background:var(--ui);color:var(--ui-on);font:inherit;font-size:var(--fs-body);font-weight:var(--fw-bold);cursor:pointer}
 .plan-dir-face:hover{background:var(--ui-hover)}
@@ -1782,7 +1767,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* map controls as one family with the zoom control (unchanged): 16 px grid, the zoom button's size (--plan-ctl, read from
    it), radius, shadow, no inner separators; the scale is centred on the zoom row, the credit sits in the corner below it */
 .plan-levels button{width:var(--plan-ctl,38px);height:var(--plan-ctl,38px);border-top:0}
-.plan-exit{height:var(--plan-ctl,38px);padding:0 12px 0 14px}
 .map-container .plan-scale{left:16px;bottom:calc(16px + (var(--plan-ctl,38px) - 26px)/2);height:26px;box-sizing:border-box}
 .map-container .plan-credit{left:16px;bottom:5px}
 @media (max-width:750px){.map-container .plan-scale{bottom:calc(var(--rr-gutter) + 58px)}.map-container .plan-credit{left:16px;bottom:5px}}
@@ -1798,7 +1782,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 #planWorld .plan-bus-island{fill:color-mix(in srgb,var(--ink) 8%,var(--surface));stroke:color-mix(in srgb,var(--ink) 22%,var(--map-land));stroke-width:1px}
 #planWorld .plan-cycle{fill:color-mix(in srgb,var(--ink) 7%,var(--surface));stroke:none}
 #planWorld .plan-tree{fill:color-mix(in srgb,var(--rr) 28%,var(--map-land));stroke:none}
-.plan-mini-tree{display:none}
 /* OSM credit as OpenStreetMap recommends: "© OpenStreetMap contributors" linked to openstreetmap.org/copyright; the legal tier */
 .map-container .plan-credit{font-size:var(--fs-legal);font-weight:var(--fw-regular);line-height:1;opacity:1;pointer-events:auto}
 .plan-credit a{color:color-mix(in srgb,var(--muted) 75%,transparent);text-decoration:none}
@@ -1860,3 +1843,68 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .station-picto-grid .facility .fac-count.is-out{color:var(--status-cancelled)}
 .plan-card-status .fac-status.is-out{color:var(--status-cancelled);font-weight:var(--fw-bold)}
 .station-picto-grid .facility .fac-count.is-partial{color:var(--status-expected)}
+.plan-dir .plan-dir-faces+.rr-card-sub{border-top:1px solid var(--stroke);padding-top:14px!important;margin-top:14px!important}
+.plan-dir .plan-dir-open+.rr-card-sub{margin-top:14px}
+.station-conn.fac-locatable{cursor:pointer}
+.station-conn.fac-locatable:hover .station-svc-name>span:first-child{text-decoration:underline}
+.station-conn .fac-count{display:block;color:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-regular);line-height:1.2}
+/* Map side card on one grid (owner 2026-12-17 "a lot of alignment problem"): a badge column as wide as a badge (22 px) and
+   a text column 10 px after it. The marker chip, the level chip, every fact pictogram and the status share the badge column;
+   title, level name and fact text share the text column. Departures are one table: time, train badge, destination, so the
+   destinations line up whatever the badge width. The close button has no tile of its own (one background, the card's) and
+   sits centred on the title row. */
+.plan-card{--plan-col:var(--badge-s-h);--plan-gap:10px}
+.plan-card-head{grid-template-columns:minmax(var(--plan-col),max-content) minmax(0,1fr);column-gap:var(--plan-gap);row-gap:6px;align-items:center}
+.plan-card-head>.plan-face-chip,.plan-card-head>.plan-poi-chip{grid-row:1;justify-self:start}
+.plan-card-head .plan-card-level{display:contents}
+.plan-card-head .plan-card-level>.plan-lv-chip{grid-column:1;justify-self:center;min-width:var(--plan-col);height:var(--plan-col);padding:0 4px}
+.plan-card-head .plan-card-level>span:last-child{grid-column:2;color:var(--ink-soft);font-size:var(--fs-small)}
+.plan-facts li{grid-template-columns:var(--plan-col) minmax(0,1fr);column-gap:var(--plan-gap)}
+.plan-facts svg{justify-self:center}
+.plan-card-status{padding-left:calc(var(--plan-col) + var(--plan-gap))}
+.plan-deps{display:grid;grid-template-columns:max-content max-content minmax(0,1fr);column-gap:var(--plan-gap)}
+.plan-deps .plan-dep{grid-column:1/-1;grid-template-columns:subgrid;gap:0 var(--plan-gap)}
+.plan-deps .plan-dep>*{align-self:center;margin-block:0}
+.plan-deps .plan-dep>.service{justify-self:start}
+.plan-card-close{top:calc(var(--rr-card-pad) + var(--plan-col)/2 - 14px);right:8px;background:none!important;color:var(--muted)}
+.plan-card-close:hover,.plan-card-close:focus-visible{color:var(--ink-strong)}
+/* the marker in focus grows rather than taking an outline: one solid plate, as a sign (owner 2026-12-17) */
+#planLabels .is-focus:not(.plan-face)>*{transform:scale(1.27)}   /* a platform's badges sit side by side in one sign: the platform itself is highlighted instead */
+#planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect,#planLabels .plan-link.is-focus rect{stroke:none}
+/* Map and facilities (owner 2026-12-17 "uniform item UI design"): every item row in the card is the site's list row, the one
+   Services and Onward travel use - a 24 px pictogram at the card's edge, the name 10 px after it, bold body text, a caption
+   line under it, the status light at the row's end. Category chips (db.info) filter the facility groups. */
+.rr-card .station-picto-grid.fac-located{row-gap:0!important;margin:6px 0 14px}
+.station-picto-grid.fac-located .facility,.station-picto-grid.fac-located .facility.has-hours{display:grid!important;grid-template-columns:24px minmax(0,1fr);column-gap:10px;align-items:center;min-height:36px;padding:3px 22px 3px 0!important;border-radius:0}
+.station-picto-grid.fac-located .facility .fac-icon,.station-picto-grid.fac-located .facility>svg{width:24px!important;height:24px!important}
+.station-picto-grid.fac-located .facility svg{width:24px!important;height:24px!important}
+.station-picto-grid.fac-located .facility svg.fac-rr{height:12px!important}
+.station-picto-grid.fac-located .facility>span:not(.fac-icon){font-size:var(--fs-body)!important;font-weight:var(--fw-bold)!important;color:var(--ink-strong);line-height:1.25}
+.station-picto-grid.fac-located .facility .fac-count{font-weight:var(--fw-regular)}
+.station-picto-grid.fac-located .fac-dot{right:0}
+.station-picto-grid.fac-located .facility:hover{background:none}
+.station-picto-grid.fac-located .facility.fac-locatable:hover>span:not(.fac-icon)>:first-child,.station-picto-grid.fac-located .facility.fac-locatable:hover>span:not(.fac-icon){text-decoration:none}
+.plan-dir-filter{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px;padding-top:14px;border-top:1px solid var(--stroke)}
+.plan-dir-chip{height:30px;padding:0 12px;border:1px solid var(--stroke);border-radius:15px;background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs-small);font-weight:var(--fw-regular);cursor:pointer}
+.plan-dir-chip:hover{background:var(--control-hover)}
+.plan-dir-chip[aria-pressed="true"]{border-color:var(--ui);background:var(--ui);color:var(--ui-on);font-weight:var(--fw-bold)}
+.plan-dir .plan-dir-filter+.rr-card-sub,.plan-dir .rr-card-sub.is-first-shown{border-top:0!important;padding-top:0!important;margin-top:14px!important}
+.plan-dir [hidden]{display:none!important}
+.station-picto-grid.fac-located .facility .fac-count{font-size:var(--fs-caption)!important}
+.station-picto-grid.fac-located .facility>span:not(.fac-icon){line-height:16px!important}.station-picto-grid.fac-located .facility .fac-count{line-height:13px}
+/* station map close (owner 2026-12-17): one map control in the top right corner - the zoom control's tile (38 px, surface,
+   control radius, card shadow) on the control column's right edge, 16 px from the top as the zoom row is from the bottom */
+.map-container .plan-close{position:absolute;right:16px;top:16px;z-index:6;display:grid;place-items:center;width:var(--plan-ctl,38px);height:var(--plan-ctl,38px);padding:0;border:0;border-radius:var(--rr-radius-control);background:var(--surface);box-shadow:var(--rr-card-shadow);color:var(--ink-strong);cursor:pointer}
+.map-container .plan-close .rr-action-icon{width:20px;height:20px;fill:currentColor}
+.map-container .plan-close:hover{background:var(--control-hover)}
+.map-container .plan-close:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.plan-dir .station-action.plan-dir-open{display:flex;align-items:center;gap:10px;width:100%;margin:6px 0 0}
+.plan-dir .station-action.plan-dir-open>span{flex:1;text-align:left}
+/* back buttons (owner 2026-12-17): the site's chevron asset, pointing back, instead of an arrow */
+.rr-chevron-back{transform:scaleX(-1)}
+.details-body .back-to-train .rr-arrow-icon.rr-chevron-back{width:16px;height:16px;fill:currentColor}
+/* station map performance (owner 2026-12-17 "slowness and crashing"): the rail-region border is one dashed, non-scaling line
+   across the country; at station-map zoom (~3,700x) it becomes millions of 3 px dashes, redrawn every frame (54 ms a drag
+   frame; 8 ms without it) - enough to stall or crash the page. A region border means nothing inside a station: hidden there. */
+#map.plan-on #railRegionBorders{display:none}
+.station-picto-grid.fac-located .fac-detail{margin-top:8px!important}   /* uniform rows (2026-12-17) are flush boxes: 8 px keeps the 2026-11-22 gap between a row and its hours card */

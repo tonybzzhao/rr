@@ -1472,11 +1472,11 @@ function pictoItem(name){
  return `<div class="facility" title="${label}"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${kind}"></use></svg><span>${label}</span></div>`;
 }
 const STATION_CORE=['Information','Assistance','Defibrillator (AED)','Ticket machines','Accessible','Accessible Toilet','Toilet','Lift','Escalator'];   // no Seating (user 2026-11-22: "remove seating from facilities")
-const STATION_AMENITIES={
- national:['Café','Restaurant','Pharmacy','Business centre','Wi-Fi','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
- major:['Café','Restaurant','Pharmacy','Wi-Fi','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
- regional:['Café','Wi-Fi','Left luggage','Drop-off','Baby Changing','Water fountain'],
- local:['Café','Wi-Fi']
+const STATION_AMENITIES={   // no Wi-Fi at stations (owner 2026-12-17: "do not show wifi as facilities"); on-board Wi-Fi stays a train feature
+ national:['Café','Restaurant','Pharmacy','Business centre','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
+ major:['Café','Restaurant','Pharmacy','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
+ regional:['Café','Left luggage','Drop-off','Baby Changing','Water fountain'],
+ local:['Café']
 };
 function stationFacilities(name){
  const airport=AIRPORT_STATIONS.has(name);
@@ -1563,11 +1563,26 @@ function rrStationHoursLine(name){const h=rrStationHours(name);if(!h)return '';
 function rrServicesCard(svc,station){
  const groups=RR_SERVICE_GROUPS.map(([g,types])=>[g,svc.filter(x=>types.includes(x.type))]);
  for(const x of svc)if(!RR_SERVICE_GROUPS.some(([,types])=>types.includes(x.type))){let g=groups.find(([k])=>k===x.type);if(!g)groups.push(g=[x.type,[]]);g[1].push(x)}   // a kind not listed yet still shows, under its own name
- return `<section class="rr-card"><h3 class="rr-card-title">Services</h3>${groups.filter(([,l])=>l.length).map(([g,l])=>`<h4 class="rr-card-sub station-svc-group">${g}</h4><div class="station-services${g==='Mainline'?' station-mainline-services':''}">${l.map(rrServiceRow).join('')}</div>`).join('')}</section>${rrOnwardCard(station)}`}
+ return `<section class="rr-card"><h3 class="rr-card-title">Services</h3>${groups.filter(([,l])=>l.length).map(([g,l])=>`<h4 class="rr-card-sub station-svc-group">${g}</h4><div class="station-services${g==='Mainline'?' station-mainline-services':''}">${l.map(rrServiceRow).join('')}</div>`).join('')}</section>`}
 // Onward travel (user 2026-11-23: its own section, not "Local transport", which clashes with RR Local): metro, buses, coaches,
 // taxis, ferries, airport, cruise terminal - not RR services, so a card of its own after Services (FR "Correspondances")
-function rrOnwardCard(station){const c=S.get(station)?.conn;if(!c?.length)return '';
- return `<section class="rr-card station-onward"><h3 class="rr-card-title">Onward travel</h3><div class="station-services">${c.map(x=>rrConnRow(x,station)).join('')}</div></section>`}
+function rrOnwardGroup(station){const c=S.get(station)?.conn;if(!c?.length)return '';
+ return `<h4 class="rr-card-sub station-onward-sub" data-rr-fr="Correspondances">Onward travel</h4><div class="station-services station-onward">${c.map(x=>rrConnRow(x,station)).join('')}</div>`}
+// Facility groups (owner 2026-12-17 "recategorize facilities to make it make sense, including onward travel, learn from
+// db.info"): db.info sorts a station by what a passenger is doing - local transport, step-free, service, ways, amenities,
+// cycle, car. Here, in that spirit: onward travel first (the card's first group), then tickets and information, access and
+// assistance (lifts, escalators and everything step-free), safety, amenities, food and shops, cycles and cars. Each facility
+// sits in one group; one not listed falls into Amenities.
+const RR_FAC_GROUPS=[
+ ['Tickets and information','Billets et information',['RR Services','Information','Ticket machines','City check-in','First Class lounge','Lost property']],
+ ['Access and assistance','Accessibilité et assistance',['Accessible','Lift','Escalator','Accessible Toilet','Assistance','Mobility assistance','Changing Places']],
+ ['Safety','Sécurité',['Police','First aid','Defibrillator (AED)']],
+ ['Amenities','Commodités',['Toilet','Left luggage','Baby Changing','Baby feeding room','Family room','Water fountain','Pet water point','Animal relief area','Photo booth','Business centre']],
+ ['Food and shops','Restauration et commerces',['Café','Restaurant','Pharmacy']],
+ ['Cycles and cars','Vélos et voitures',['Cycle parking','Drop-off']]];
+function rrFacilityGroups(list){const out=RR_FAC_GROUPS.map(([en,fr,m])=>[en,fr,m.filter(f=>list.includes(f))]);   // in the group's own order
+ const amen=out.find(g=>g[0]==='Amenities');for(const f of list)if(!RR_FAC_GROUPS.some(g=>g[2].includes(f)))amen[2].push(f);
+ return out.filter(g=>g[2].length)}
 // Give each station one position and each consecutive pair one connection.
 // A station shared by several runs belongs to the longest run that reaches it.
 function rrLocalRouteLayout(runs, stations){
@@ -1826,7 +1841,7 @@ function rrRingRoute(type,net,line,from=currentStation){
  drawBoard();drawRoute();drawMap();
  detail.scrollTop=0;app.classList.add('detail-open');requestAnimationFrame(()=>{resize();focusRoute()});rrSyncHash();
 }
-function rrBackToJourneyMarkup(){return `<button type="button" class="back-to-train" id="backToJourney"><span aria-hidden="true"><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-left"></use></svg></span><span>Back to journey</span></button>`}
+function rrBackToJourneyMarkup(){return `<button type="button" class="back-to-train" id="backToJourney"><span aria-hidden="true"><svg class="rr-arrow-icon rr-chevron-back" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></span><span>Back to journey</span></button>`}
 // back to a journey as it was left: chosen, its legs' stops open or shut, its scroll places
 function rrReturnToJourney(ret){
  viewMode='journeys';updateBoardTabs();chooseJourney(ret.journey);
@@ -1838,13 +1853,12 @@ function fillStationInfo(name=currentStation, returnTrain=null, returnJourney=nu
  const facilities=stationFacilities(name);
  const additional=facilities.filter(f=>!STATION_CORE.includes(f));
  const tierHours=STATION_HOURS[rrStationTier(name)],hours0=rrCityCheckIn(name)?{...tierHours,'City check-in':tierHours['RR Services']}:tierHours,hours=rrFirstLounge(name)&&!hours0['First Class lounge']?{...hours0,'First Class lounge':RR_LOUNGE_MAJOR_HOURS}:hours0,help=STATION_HELP.filter(f=>hours[f]),fault=rrStationFault(name);rrFacStation=name;
- const backButton=returnTrain?`<button type="button" class="back-to-train" id="backToTrain" aria-label="Back to train ${rrTrainLabel(returnTrain.train)}"><span aria-hidden="true"><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-left"></use></svg></span><span>Back to</span>${rrBadge(returnTrain.train)}</button>`:returnJourney?rrBackToJourneyMarkup():'';
+ const backButton=returnTrain?`<button type="button" class="back-to-train" id="backToTrain" aria-label="Back to train ${rrTrainLabel(returnTrain.train)}"><span aria-hidden="true"><svg class="rr-arrow-icon rr-chevron-back" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></span><span>Back to</span>${rrBadge(returnTrain.train)}</button>`:returnJourney?rrBackToJourneyMarkup():'';
  const svc=rrStationServices(name),plats=new Set(TRAINS.map(t=>t.platforms?.[name]).filter(Boolean));
  detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['departures','Departures'],['arrivals','Arrivals'],['from','Journey from here'],['to','Journey to here']].map(([k,l])=>`<button type="button" class="station-action" data-action="${k}"><span>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div></div>
  ${rrServicesCard(svc,name)}
  ${rrFootLink(name)?`<section class="rr-card"><h3 class="rr-card-title" data-rr-fr="Correspondance à pied">Walking connection</h3><p>${rrFootTitle(rrFootLink(name))} · ${rrFootLink(name).minutes} min · ${rrFootLink(name).meters} m</p></section>`:''}
- <section class="rr-card"><h3 class="rr-card-title">Facilities</h3>${help.length?`<h4 class="rr-card-sub">Help and services</h4><div class="station-picto-grid">${help.map(f=>rrFacilityTile(f,hours[f])).join('')}</div>`:''}<h4 class="rr-card-sub" data-rr-fr="Standard">Standard</h4><div class="station-picto-grid">${STATION_CORE.map(f=>rrFacilityTile(f,null,fault?.facility===f?fault:null)).join('')}</div>
- ${additional.length?`<h4 class="rr-card-sub" data-rr-fr="Supplémentaires">Additional</h4><div class="station-picto-grid">${additional.map(f=>rrFacilityTile(f,hours[f],fault?.facility===f?fault:null)).join('')}</div>`:''}</section>`;
+ <section class="rr-card station-facilities"><h3 class="rr-card-title">Facilities</h3>${rrOnwardGroup(name)}${rrFacilityGroups([...help,...STATION_CORE,...additional.filter(f=>!help.includes(f))]).map(([en,fr,l])=>`<h4 class="rr-card-sub" data-rr-fr="${fr}">${en}</h4><div class="station-picto-grid">${l.map(f=>rrFacilityTile(f,STATION_CORE.includes(f)?null:hours[f],fault?.facility===f?fault:null)).join('')}</div>`).join('')}</section>`;
  rrWireFacilityHours(detail,f=>hours[f],f=>fault?.facility===f?fault:null);
  detail.querySelectorAll('.route-link').forEach(b=>b.addEventListener('click',()=>fillRouteInfo(b.dataset.routeType,b.dataset.routeNet,b.dataset.routeLine,name)));
  detail.querySelectorAll('.station-action').forEach(b=>b.addEventListener('click',()=>{

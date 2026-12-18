@@ -127,13 +127,18 @@
   setViewMode('departures')}
 // every main / central station has Regio trains (user 2026-11-21: "why regio won't serve a central station???")
 {let nm=0;for(const x of STATIONS)if(LABELS.includes(x.name)||/(Central|Centrale|Hbf|Main)$/.test(x.name)){nm++;if(!/R/.test(x.sys||''))bad('main station without Regio trains',x.name)}out.counts['main stations with Regio checked']=nm}
-// Onward travel (user 2026-11-23): connections sit in their own "Onward travel" card right after Services and before Facilities,
-// never as a "Connections" group inside Services
-{let no=0;for(const x of STATIONS.filter(x=>x.conn?.length).slice(0,15)){fillStationInfo(x.name);no++;const cards=[...detail.querySelectorAll('.rr-card')],t=cards.map(c=>c.querySelector('.rr-card-title')?.textContent);
-  const i=t.indexOf('Onward travel');if(i<0){bad('station connections without an Onward travel card',x.name);continue}
-  if(t[i+1]!=='Facilities'||(t.includes('Services')&&t.indexOf('Services')!==i-1))bad('Onward travel card out of place',x.name+': '+t.join(' / '));
+// Onward travel (owner 2026-12-17, superseding the 2026-11-23 card of its own): connections are the first group of the
+// Facilities card, as db.info's local-transport group, never a "Connections" group inside Services
+{let no=0;for(const x of STATIONS.filter(x=>x.conn?.length).slice(0,15)){fillStationInfo(x.name);no++;const fac=detail.querySelector('.station-facilities');
+  const first=fac?.querySelector('.rr-card-sub:not(.plan-dir-platforms)');
+  if(!first||!first.classList.contains('station-onward-sub'))bad('Onward travel not the first Facilities group',x.name+': '+(first?.textContent||'no Facilities card'));
+  if(detail.querySelector('.rr-card.station-onward'))bad('Onward travel still a card of its own',x.name);
   if([...detail.querySelectorAll('.station-svc-group')].some(h=>h.textContent==='Connections'))bad('Connections group still inside Services',x.name);
-  if(cards[i].querySelectorAll('.station-conn').length!==x.conn.length)bad('Onward travel rows missing',x.name)}out.counts['Onward travel cards checked']=no}
+  if((fac?.querySelectorAll('.station-onward .station-conn').length||0)!==x.conn.length)bad('Onward travel rows missing',x.name)}out.counts['Onward travel groups checked']=no}
+// every facility sits in exactly one named group (owner 2026-12-17 regrouping, after db.info)
+{let nf=0;for(const x of STATIONS.slice(0,40)){fillStationInfo(x.name);const fac=detail.querySelector('.station-facilities');if(!fac){bad('station without a Facilities card',x.name);continue}
+  const subs=[...fac.querySelectorAll('.rr-card-sub')].map(h=>h.textContent);if(subs.some(t=>/^(Standard|Additional|Help and services)$/.test(t)))bad('old facility group name',x.name+': '+subs.join(' / '));
+  const seen=new Set();for(const t of fac.querySelectorAll('.station-picto-grid .facility')){nf++;const k=t.dataset.fac||t.textContent.trim();if(seen.has(k))bad('facility listed twice',x.name+': '+k);seen.add(k)}}out.counts['facility rows grouped checked']=nf}
 // station Connections (user 2026-11-21): every station with GIS connections shows them, each mode with its pictogram (metro: its
 // own logo once provided), no airport row repeating the station's name, and an airport station always has its airport row
 {const st0=currentStation;let nc=0;const withC=STATIONS.filter(x=>x.conn?.length);
@@ -401,9 +406,10 @@
    }
   }
   setCurrentStation(st0||LABELS[0]);out.counts['responsive delay statuses checked']=ne}
- // metro connections carry the official names (user 2026-11-22, Metro_names_for_approval.csv): English = official name, French "Métro"
+ // metro connections carry the official names (user 2026-11-22, Metro_names_for_approval.csv): English = official name, French "Métro";
+ // a U-Bahn keeps its name in every language (owner 2026-12-17: "Havenbolme should be U-Bahn in all languages")
  {const OFFICIAL=new Set(['Peiting URS','Metrail','Prinsburg Underground','Somerfield Underground','Yuchow Underground','Chungsia Metro','Windale Metro','Victoria Metro','Yenchia Metro','Touraine Metro','Havenbolme U-Bahn','Amptonside Metro']);let nm=0;
-  for(const x of STATIONS)for(const c of x.conn||[])if(c[0]==='metro'){nm++;if(!OFFICIAL.has(c[1]))bad('metro connection not under its official name',x.name+': '+c[1]);if(c[3]!=='Métro')bad('metro connection not "Métro" in French',x.name+': '+c[3])}
+  for(const x of STATIONS)for(const c of x.conn||[])if(c[0]==='metro'){nm++;if(!OFFICIAL.has(c[1]))bad('metro connection not under its official name',x.name+': '+c[1]);if(c[3]!==(/U-Bahn$/.test(c[1])?c[1]:'Métro'))bad('metro connection not "Métro" in French',x.name+': '+c[3])}
   out.counts['metro names checked']=nm}
  // a Connections row never repeats the plane after the airport name: its pictogram says it (user 2026-11-22: "why tf icon in connections")
  {let nc=0;for(const x of STATIONS.filter(x=>(x.conn||[]).some(c=>c[0]==='airport')).slice(0,20)){fillStationInfo(x.name);for(const r of document.querySelectorAll('#detailsBody .station-conn')){nc++;if(r.textContent.includes('✈'))bad('plane glyph in a Connections row',x.name+': '+r.textContent.trim())}}
@@ -1032,7 +1038,7 @@
  // after the first has one line above it
  {const st0=currentStation;let nd=0;for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);
   for(const r of detail.querySelectorAll('.station-svc,.station-picto-grid .facility')){nd++;const cs=getComputedStyle(r);if(parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderBottomWidth)>0){bad('divider inside a category',n+': '+r.textContent.trim().slice(0,30));break}}
-  for(const card of detail.querySelectorAll('.rr-card')){const hs=[...card.querySelectorAll(':scope>.rr-card-sub')];hs.forEach((h,i)=>{nd++;const w=parseFloat(getComputedStyle(h).borderTopWidth);if(i===0&&w>0)bad('divider above the first category',n+': '+h.textContent);if(i>0&&!(w>0))bad('no divider between categories',n+': '+h.textContent)})}}
+  for(const card of detail.querySelectorAll('.rr-card')){const hs=[...card.querySelectorAll(':scope>.rr-card-sub')];hs.forEach((h,i)=>{nd++;const w=parseFloat(getComputedStyle(h).borderTopWidth);if(i===0&&w>0)bad('divider above the first category',n+': '+h.textContent);const pf=h.previousElementSibling;if(i>0&&!(w>0)&&!(pf?.classList.contains('plan-dir-filter')&&parseFloat(getComputedStyle(pf).borderTopWidth)>0))bad('no divider between categories',n+': '+h.textContent)})}}
   setCurrentStation(st0||LABELS[0]);out.counts['category dividers checked']=nd}
  // Services rows: one height inside every category (user 2026-11-22: "slightly tighter spacing inside that category": 36 px)
  {const st0=currentStation;let ns=0;for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);
