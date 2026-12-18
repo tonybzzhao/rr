@@ -796,7 +796,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 :root{--clock-ratio:calc(12 / 14);--clock-new:var(--fs-body)}
 .depart-time{--clock-new:var(--fs-primary)}                                                 /* the train page's 21 px time */
 :is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta){--clock-new:var(--fs-small)}     /* 14 px times */
-.plan-dep .route-dep-time{--clock-new:var(--fs-caption)}                                    /* the station-map card's 12 px times */
+.plan-dep .route-dep-time{--clock-new:var(--fs-small)}                                      /* the station-map card's 12 px times (--fs-small, the card's text; --fs-caption is 11 px) */
 .journey-summary-time strong{--clock-new:var(--fs-hero)}                                    /* the summary's display times */
 /* Spacing (owner 2026-12-18 "bring new time closer to old time, establish a proportional vertical spacing rule for two-line
    delayed clocks & unify one-line horizontal spacing proportions"): every gap is a fixed share of the new time's size, so a

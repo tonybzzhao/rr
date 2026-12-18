@@ -1335,6 +1335,13 @@
    if(last?.classList.contains('stop-continues')&&W){const ic=last.querySelector('svg').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(last.querySelector('.stop-cont-text'));const l1=r.getClientRects()[0];if(ic.height&&l1&&Math.abs((ic.top+ic.height/2)-(l1.top+l1.height/2))>1)bad('loop icon not level with its text',Math.round((ic.top+ic.height/2)-(l1.top+l1.height/2))+' px')}
    if(rrFrenchText('Continues round the inner circle')!=='Continue sur la boucle intérieure')bad('loop continuation not in French','')}
   setCurrentStation(st0||LABELS[0]);out.counts['ring loops checked']=nk}
+ // retired stations (R40 live check 2026-12-18: the page read only four tables from js/app.js, so the retired list never arrived and
+ // old links went nowhere): every retired name the data file carries reaches the page, and an old link to it opens its successor
+ {const net=document.getElementById('rrNetworkAsset')?.content,src=net?await (await fetch(net,{cache:'no-store'})).text():'',m=/\nconst RR_RETIRED_STATIONS=(.*);\n/.exec(src);
+  const file=m?JSON.parse(m[1]):{},st0=currentStation;let nr=0;
+  for(const [old,now] of Object.entries(file)){if(RR_RETIRED_STATIONS[old]!==now){bad('retired station not read from the data file',old);continue}
+   rrApplyHash('#departures/'+encodeURIComponent(old));nr++;if(currentStation!==now)bad('old link to a retired station does not open its successor',old+' -> '+currentStation)}   // passed in, not through history.replaceState: Chrome ignores it after many calls (phone audit 2026-12-18)
+  setCurrentStation(st0||LABELS[0]);out.counts['retired station links checked']=nr}
  // continues as (owner 2026-12-18, A as DB Navigator / SBB; layout per owner screenshot): every through working in RR_THROUGH reaches
  // its two trains; on a through train's page the last stop stays a normal stop with a caption below in the check-in / ferry caption
  // style - "Continues as" and the next train's badge on one line - and the badge opens that train; a train that ends has no caption
