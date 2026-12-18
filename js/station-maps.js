@@ -153,7 +153,7 @@ function rrDrawPlans(){
   // own controls (close pill, level buttons, zoom, scale) count as placed, so nothing is drawn under them
   const mr=map.getBoundingClientRect();
   const taken=[...container.querySelectorAll('#planLevels:not([hidden]),.zoom-control,#planNote,#planScale,#planCredit')].map(e=>e.getBoundingClientRect()).filter(r=>r.width)
-   .map(r=>({x:r.left-mr.left+r.width/2,y:r.top-mr.top+r.height/2,w:r.width+8,h:r.height+8}));
+   .map(r=>({x:r.left-mr.left+r.width/2,y:r.top-mr.top+r.height/2,w:r.width+24,h:r.height+24}));   // map controls are a keep-out zone with 12 px clearance for every marker and label
   const ctlN=taken.slice();
   const fits=(x,y,w,h)=>{if(x-w/2<4||y-h/2<4||x+w/2>W-4||y+h/2>H-4||taken.some(r=>x-w/2<r.x+r.w/2&&x+w/2>r.x-r.w/2&&y-h/2<r.y+r.h/2&&y+h/2>r.y-r.h/2))return false;taken.push({x,y,w,h});return true};
   const textW=(t,px)=>t.length*px*.56;
@@ -251,7 +251,7 @@ function rrPlanSurroundings(p){
 // yellow on black), so a plated symbol gets a "-glyph" twin once: plate removed, white artwork in currentColor. EXCEPT
 // the AED and the accessibility assistance point, which keep their own fixed sign colours (owner 2026-12-17 "AED and
 // accessibility use hard code color"): they are drawn whole, as the badge itself
-const RR_PLAN_OWN_PLATE=new Set(['aed','help-point']);
+const RR_PLAN_OWN_PLATE=new Set(['aed','first-aid','help-point']);   // life-safety signs keep their statutory green (NR/GN/CIV/300/01 6.16)
 function rrPlanOwnPlate(fac){const k=ICONS[fac]||ICONS[facilityLabel?.(fac)];return RR_PLAN_OWN_PLATE.has(k)}
 // accessibility markers take the fixed accessibility-sign blue of that plate, so they read as one family
 const RR_PLAN_ACCESS=new Set(['wheelchair','accessible-toilet','mobility','help-point','changing-places']);

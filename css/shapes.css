@@ -1813,10 +1813,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    2026-12-17 "official wayfinding color in station is blue/white (DB like) base, way out black/yellow"): every marker is
    the site's small badge - 22 px, badge radius, no outline or tray. Wayfinding (platforms, facilities, lifts, stairs,
    connections) = white on blue; way out = yellow on black, its name inside the sign (owner: "black base and yellow
-   text/icon"; Network Rail signage yellow); doors use the entrance pictogram (owner: "currently it's exit icon"); RR Services on the RR symbol colour; AED and accessibility keep fixed sign colours (owner: "AED and accessibility use hard code color"): the AED
+   text/icon"; Network Rail signage yellow); doors use the entrance pictogram (owner: "currently it's exit icon"); RR Services on the RR symbol colour; AED, first aid and accessibility keep fixed sign colours (owner: "AED and accessibility use hard code color"): the AED
    sign drawn whole as the badge, accessibility markers on the accessibility-sign blue #0066B2. The selected marker keeps its colour
    and gets an ink ring. Labels beside markers: caption size, bold, ink, right of the marker */
-:root{--wayfind:#1D3A87;--wayfind-on:#FFFFFF;--wayout:#1A1A1A;--wayout-on:#FFD200 /* PROVISIONAL until the Network Rail signage yellow is confirmed */;--sign-access:#0066B2}
+/* Network Rail Wayfinding Design Guidance NR/GN/CIV/300/01 5.4 colour palette: Way Out = yellow RAL 1018 (RGB 244/228/0)
+   on black RAL 9005; PRM (accessibility) pictograms on blue PMS 3025 (RGB 0/81/114); 6.16: first aid and other life-safety
+   signs keep their statutory colours, never used elsewhere */
+:root{--wayfind:#1D3A87;--wayfind-on:#FFFFFF;--wayout:#000000;--wayout-on:#F4E400;--sign-access:#005172}
 [data-theme="dark"]{--wayfind:#2E55B8}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--wayfind:#2E55B8}}
 #planLabels .plan-face rect,#planLabels .plan-poi rect,#planLabels .plan-conn rect,#planLabels .plan-entrance rect,#planLabels .plan-link rect{rx:var(--rr-radius-badge);ry:var(--rr-radius-badge);stroke:none;fill:var(--wayfind)}
