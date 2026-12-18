@@ -943,9 +943,12 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
  --clock-old:var(--fs-small);
  --clock-pad:5px;
 }
-.depart-time .time-delayed:not(.rr-plat-delayed){
+/* the board's rows and the train page: the new time at the size of every other time, the old one a step below, the box
+   scaled with them (owner 2026-12-18 "new time is still smaller text than regular time") */
+:is(.depart-time,.trainrow .row-time) .time-delayed:not(.rr-plat-delayed){
  --clock-new:var(--fs-primary);--clock-old:var(--fs-body);--clock-pad:6px
 }
+.trainrow .row-time .time-delayed:not(.rr-plat-delayed) .retime-box{border-radius:5px!important}
 :is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta) .time-delayed:not(.rr-plat-delayed){
  --clock-new:var(--fs-small);--clock-old:var(--fs-caption);--clock-pad:4px
 }
@@ -1196,7 +1199,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
   .boardhead,.trainrow{grid-template-columns:45px 76px minmax(0,1fr) 50px}
 }
 /* the Fast badge line sits as far below the destination as the status line does (it touched the name: 1 px) */
-.trainrow .row-via{margin-top:4px}
+.trainrow .row-via{margin-top:2px}   /* to and via read as one block (owner 2026-12-18 "slightly shrink distance between to and via") */
 .trainrow .row-via:has(.rr-fast-tag){row-gap:4px}
 /* journey leg alert (user 2026-11-22): a badge with the alert icon right after the status tag - same height and radius, 6 px apart -
    and the message in a small card under the leg head on hover, keyboard focus or tap (Escape closes) */
@@ -1631,13 +1634,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-track{fill:none;stroke:var(--ink-soft);stroke-width:1.4px;stroke-linecap:round}
 .plan-tunnel{stroke-dasharray:6 4}
 .plan-platform{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
-.plan-platform.is-focus{fill:color-mix(in srgb,var(--main) 10%,var(--surface));stroke:var(--main);stroke-width:1.5px}
+.plan-platform.is-focus{fill:color-mix(in srgb,var(--ink-strong) 12%,var(--surface));stroke:var(--ink-strong);stroke-width:1.5px}   /* neutral, as every highlight on the map (owner 2026-12-18) */
 .plan-area{stroke:var(--stroke-strong);stroke-width:1px}
 .plan-building,.plan-concourse,.plan-underpass,.plan-footbridge,.plan-mezzanine{fill:var(--surface)}
 .plan-room{fill:var(--surface);stroke:var(--stroke)}
 .plan-forecourt{fill:var(--rr-canvas);stroke:none}
 .plan-bus{fill:var(--rr-tray);stroke:var(--stroke)}
-.plan-metro{fill:color-mix(in srgb,var(--main) 9%,var(--surface));stroke:var(--main)}
+.plan-metro{fill:var(--surface);stroke:var(--stroke-strong)}   /* a metro platform is drawn as the main-line platforms: neutral (owner 2026-12-18 "why blue highlight?"); its marker says what it is */
 .plan-unit-food{fill:color-mix(in srgb,var(--regio) 24%,var(--surface));stroke:var(--stroke)}
 .plan-unit-shop{fill:color-mix(in srgb,var(--main) 16%,var(--surface));stroke:var(--stroke)}
 .plan-unit-service{fill:var(--rr-tray);stroke:var(--stroke)}
@@ -1653,7 +1656,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 #planLabels .plan-face text{fill:var(--ui-on);stroke:none;font-size:var(--badge-s-fs);font-weight:var(--fw-bold)}
 .plan-face:focus-visible{outline:none}
 .plan-section{fill:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
-.plan-section.is-lit{fill:var(--main)}
+.plan-section.is-lit{fill:var(--ink-strong)}   /* every map highlight is neutral (owner 2026-12-18) */
 .plan-poi,.plan-conn{cursor:pointer}
 .plan-poi:focus-visible,.plan-conn:focus-visible{outline:none}
 .plan-stairs{fill:none;stroke:var(--ui-on);stroke-width:1.6px}
@@ -1683,7 +1686,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .fac-map-link{margin-top:8px;padding:0;border:0;background:none;color:var(--main);font:inherit;font-size:var(--fs-small);font-weight:var(--fw-bold);cursor:pointer}
 .fac-map-link:hover{text-decoration:underline}
 .fac-locatable{cursor:pointer}
-.plan-stop-band{fill:none;stroke:var(--main);stroke-width:5px;stroke-linecap:butt}
+.plan-stop-band{fill:none;stroke:var(--ink-strong);stroke-width:5px;stroke-linecap:butt}
 .plan-below{fill:var(--rr-tray);fill-opacity:.7;stroke:none}
 @media (max-width:750px){.plan-note .plan-note-src{display:none}}
 /* planned surroundings: streets at true width (world units), blocks and parks; calm under the station */
@@ -1769,11 +1772,15 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    signs keep their statutory colours, never used elsewhere */
 /* official signage colours (owner 2026-12-17, with the example sign): primary blue for where people travel (platforms,
    connections, tickets), secondary grey for amenities, accessibility blue, way out yellow on black. */
-:root{--wayfind:#001F5A;--wayfind-on:#FFFFFF;--sign-secondary:#1E1E1E;--wayout:#000000;--wayout-on:#FFDA00;--sign-access:#0066B2}
-/* the primary signage blue has a dark-theme variant (owner 2026-12-17 "accessibility compatible"; #001F5A is the light-mode
-   value): same hue, 3.0:1 against the dark map ground (WCAG 1.4.11 for the plate) and 4.55:1 for its white pictogram (1.4.3) */
-[data-theme="dark"]{--wayfind:#3571E2}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--wayfind:#3571E2}}
+/* the signs' screen colours (owner 2026-12-18 "avoid using old signage board colors ... pretty dark and not digitally friendly
+   (hard to distinguish on screen)"): the physical navy, near-black grey and accessibility blue read as one dark family on
+   screen, so the screen set keeps their meaning but pulls them apart - a clear royal blue, a mid grey and a bright azure
+   (CIELAB distance blue-grey 64, was 38). One set per theme, never inverted: dark mode slightly lighter. White on every plate
+   >= 3:1 (pictograms, WCAG 1.4.11); white numbers on the blue >= 4.5:1 (1.4.3); every plate >= 3:1 on its map ground.
+   Way out keeps the official yellow on black */
+:root{--wayfind:#2A55C4;--wayfind-on:#FFFFFF;--sign-secondary:#5E6066;--wayout:#000000;--wayout-on:#FFDA00;--sign-access:#0A82C8}
+[data-theme="dark"]{--wayfind:#466ED3;--sign-secondary:#707277;--sign-access:#1E90D6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--wayfind:#466ED3;--sign-secondary:#707277;--sign-access:#1E90D6}}
 #planLabels .plan-face rect,#planLabels .plan-poi rect,#planLabels .plan-conn rect,#planLabels .plan-entrance rect,#planLabels .plan-link rect{rx:var(--rr-radius-badge);ry:var(--rr-radius-badge);stroke:none;fill:var(--wayfind)}
 #planLabels .plan-face text{fill:var(--wayfind-on)}
 #planLabels .plan-poi svg,#planLabels .plan-conn svg,#planLabels .plan-link svg,#planLabels .plan-poi .fac-rr{color:var(--wayfind-on)}
@@ -1783,7 +1790,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 #planLabels .plan-poi:focus-visible rect,#planLabels .plan-conn:focus-visible rect,#planLabels .plan-face:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
 #planLabels .plan-conn-label,#planLabels .plan-entrance-label{fill:var(--ink-strong);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
 #planLabels .plan-entrance{cursor:pointer}
-#planLabels .plan-entrance .plan-exit-no{fill:var(--wayout-on);rx:2px;ry:2px}
+#planLabels .plan-entrance .plan-exit-no{fill:var(--wayout-on);rx:3px;ry:3px}   /* concentric with the black plate: 6 - its 3 inset (owner 2026-12-18) */
 #planLabels .plan-exit-num{stroke:none;fill:var(--wayout);font-size:var(--fs-caption);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums}
 #planLabels .plan-entrance:focus-visible{outline:none}#planLabels .plan-entrance:focus-visible>rect:first-of-type{stroke:var(--focus-ring);stroke-width:3px}
 #planLabels .plan-poi.is-own rect{fill:none}
@@ -1856,11 +1863,11 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 
 /* ==== Design system: rows, badges, map card (owner 2026-12-17 "think and act systematically"; spec review/DESIGN_SYSTEM.md).
    These rules are the only definition of these parts: change the tokens, never add a per-element override. ==== */
-:root{--fac-inset:10px;--row-pad:4px;--row-title-lh:18px;--row-cap-lh:16px;--row-gap:0px;--row-icon:24px;--row-icon-gap:12px;
+:root{--fac-inset:10px;--row-pad:5px;--row-title-lh:18px;--row-cap-lh:16px;--row-gap:0px;--row-icon:24px;--row-icon-gap:12px;
  --plate:var(--wayfind);--plate-on:var(--wayfind-on);--plate-sec:var(--sign-secondary);--plate-sec-on:var(--wayfind-on);
  --plate-access:var(--sign-access);--plate-edge:0;--badge-h:var(--badge-s-h)}
-[data-theme="dark"]{--plate-sec:var(--wayfind-on);--plate-sec-on:var(--sign-secondary);--plate-edge:1}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--plate-sec:var(--wayfind-on);--plate-sec-on:var(--sign-secondary);--plate-edge:1}}
+[data-theme="dark"]{--plate-edge:1}   /* no inversion: the grey plate stays grey, its pictogram white (owner 2026-12-17) */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--plate-edge:1}}
 
 /* 1. list row: Services, Onward travel, Facilities. Height comes from content: one line 36 px, title + caption 54 px */
 .station-conn-row,.station-picto-grid.fac-located .facility,.station-picto-grid.fac-located .facility.has-hours{min-height:0;padding-block:var(--row-pad)!important}
@@ -1869,7 +1876,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .station-conn .fac-count,.station-picto-grid.fac-located .fac-count,.station-conn-detail{display:block;margin-top:var(--row-gap);color:var(--muted);font-size:var(--fs-small)!important;font-weight:var(--fw-regular)!important;line-height:var(--row-cap-lh)!important;white-space:nowrap}
 .rr-card .station-picto-grid.fac-located{grid-template-columns:minmax(0,1fr)!important;row-gap:0!important;margin:6px 0 14px}
 .station-picto-grid.fac-located .facility,.station-picto-grid.fac-located .facility.has-hours{display:grid!important;grid-template-columns:var(--row-icon) minmax(0,1fr);column-gap:var(--row-icon-gap);align-items:center;padding-inline:var(--fac-inset) 36px!important;margin:0!important;border-radius:0;isolation:isolate;background:none!important;
- min-height:calc(2*var(--row-pad) + var(--row-title-lh) + var(--row-gap) + var(--row-cap-lh))!important}   /* one height per list (gate): the two-line row, 50 px */
+ min-height:calc(2*var(--row-pad) + var(--row-icon))!important}   /* two heights, as Next trains (owner 2026-12-18): standard = one line on its 24 px icon, wide = title + caption; rows stack with an even 2 x row-pad = 10 px between contents */
 .station-conn-row{grid-template-columns:var(--row-icon) minmax(0,1fr) auto;column-gap:var(--row-icon-gap)}
 .station-picto-grid.fac-located .facility :is(.fac-icon,>svg),.station-picto-grid.fac-located .facility svg{width:var(--row-icon)!important;height:var(--row-icon)!important}
 .station-picto-grid.fac-located .facility svg.fac-rr{height:calc(var(--row-icon)/2)!important}
@@ -1893,13 +1900,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-poi-chip.is-sec{background:var(--plate-sec);color:var(--plate-sec-on)}
 .plan-poi-chip.is-access{background:var(--plate-access)}
 .plan-poi-chip.is-access,.plan-poi-chip.is-access>svg{color:var(--wayfind-on)!important}   /* the plate owns its glyph's white, whatever row it sits in (light mode drew it in the row's ink) */
-.plan-poi-chip.is-own{background:none}.plan-poi-chip.is-own svg{width:100%;height:100%}
+.plan-poi-chip.is-own{background:none;overflow:hidden;border-radius:calc(var(--badge-h)*6/22)}   /* a statutory green sign keeps its own plate, cut to the badges' corner (owner 2026-12-18) */.plan-poi-chip.is-own svg{width:100%;height:100%}
 .plan-poi-chip.is-rr{background:var(--rr)}
-.plan-poi-chip.is-rr svg{width:calc(var(--badge-h)*14/22);height:calc(var(--badge-h)*6.5/22);color:var(--wayfind-on)}   /* as the map plate: mark 14 of 22 */
+.plan-poi-chip.is-rr svg{width:calc(var(--badge-h)*17.5/22);height:calc(var(--badge-h)*8.1/22);color:var(--wayfind-on)}   /* as the map plate: mark 17.5 of 22, the pictograms' 80 % frame (owner 2026-12-18 'too small') */
 .plan-lv-chip{background:var(--rr-tray);color:var(--ink)}
 .plan-exit-chip{display:inline-flex;gap:calc(var(--badge-h)*2/22);padding:0 calc(var(--badge-h)*3/22);background:var(--wayout);color:var(--wayout-on)}
 .plan-exit-chip svg{width:calc(var(--badge-h)*18/22);height:calc(var(--badge-h)*18/22)}
-.plan-exit-chip b{display:grid;place-items:center;min-width:calc(var(--badge-h)*12/22);height:calc(var(--badge-h)*16/22);padding:0 calc(var(--badge-h)*2/22);border-radius:2px;background:var(--wayout-on);color:var(--wayout);font-size:var(--badge-fs-sub,var(--fs-caption))}
+.plan-exit-chip b{display:grid;place-items:center;width:calc(var(--badge-h)*16/22);height:calc(var(--badge-h)*16/22);padding:0;border-radius:calc(var(--badge-h)*3/22);background:var(--wayout-on);color:var(--wayout);font-size:var(--badge-fs-sub,var(--fs-caption))}
 /* station-information platform buttons: the same badge at the touch size */
 .plan-dir-faces{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
 .plan-dir-face{--badge-h:28px;--badge-fs:var(--fs-primary);position:relative;cursor:pointer}   /* owner 2026-12-17: between S (too small) and 32 (too big); badge proportions; hit area 32 px */
@@ -1920,16 +1927,17 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* 3. map card - ONE template for every card on the map (platform, facility, way out, connection), the place-card pattern
    (db.info, Google Maps): a HEADER (identity badge 28 px beside the title and a meta line with the level; close at top
    right), then BODY SECTIONS, each after a hairline, made of rows: 22 px badge column, text 10 px after it */
-.plan-card{position:absolute;z-index:5;display:block;width:max-content;min-width:200px;max-width:min(300px,calc(100% - 16px));padding:14px 10px 14px 14px;
+.plan-card{position:absolute;z-index:5;display:block;width:max-content;min-width:200px;max-width:min(300px,calc(100% - 16px));padding:14px;
  border-radius:var(--rr-radius-card);background:var(--surface);color:var(--ink);box-shadow:var(--rr-card-shadow);font-size:var(--fs-body);font-weight:var(--fw-regular)}
 .plan-card>*{margin:0}
-.plan-card-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;align-items:center}
-.plan-card-head>:is(.plan-face-chip,.plan-poi-chip,.plan-exit-chip){--badge-h:28px;--badge-fs:var(--fs-primary);--badge-fs-sub:var(--fs-small);grid-column:1;grid-row:1/3;align-self:center}   /* centred on the title and level lines; a third line (step-free) hangs below (owner 2026-12-17) */
-.plan-card-head strong{grid-column:2;grid-row:1;align-self:end;font-size:var(--fs-primary);font-weight:var(--fw-bold);line-height:20px;color:var(--ink-strong)}
-.plan-card-level{grid-column:2;grid-row:2;align-self:start;display:flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:var(--fs-small);line-height:16px}
+.plan-card-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:start}   /* badge, lines, close: one top line (owner 2026-12-17) */
+.plan-card-lines{grid-column:2;display:grid;row-gap:2px;min-width:0}
+.plan-card-head>:is(.plan-face-chip,.plan-poi-chip,.plan-exit-chip){--badge-h:28px;--badge-fs:var(--fs-primary);--badge-fs-sub:var(--fs-small);grid-column:1;grid-row:1;align-self:start}   /* its top edge on the card's 14 px line, as its left edge (owner 2026-12-17) */
+.plan-card-lines>strong{font-size:var(--fs-primary);font-weight:var(--fw-bold);line-height:20px;color:var(--ink-strong)}
+.plan-card-level{display:flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:var(--fs-small);line-height:16px}
 .plan-card-level>.plan-lv-chip,.fac-levels>.plan-lv-chip{--badge-h:16px;--badge-fs:var(--fs-caption);padding:0 4px}   /* one level badge: a caption's height wherever it labels a row or card (owner 2026-12-17) */
 .fac-levels{display:flex;gap:4px;margin-top:4px}.plan-card-level .fac-levels{margin-top:0}
-.plan-card-close{grid-column:3;grid-row:1/3;align-self:start;display:grid;place-items:center;width:28px;height:28px;margin:-4px 0 0 4px;padding:0;border:0;border-radius:var(--rr-radius-badge);background:none;color:var(--muted);cursor:pointer}
+.plan-card-close{grid-column:3;grid-row:1;align-self:start;display:grid;place-items:center;width:28px;height:28px;margin:-6px -6px 0 4px;padding:0;border:0;border-radius:var(--rr-radius-badge);background:none;color:var(--muted);cursor:pointer}
 .plan-card-close:hover,.plan-card-close:focus-visible{color:var(--ink-strong)}
 .plan-card-close svg{width:16px;height:16px}
 /* body sections */
@@ -1955,13 +1963,13 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
  box-shadow:inset 0 0 0 calc(var(--plate-edge)*var(--badge-h)*1.5625/40) var(--wayfind-on)}   /* inset shadow keeps the exact width; an outline rounds down to whole device pixels */   /* native ring inside the edge: 1.5625/40 of the plate, dark theme only (owner 2026-12-17) */
 .plan-poi-chip.is-access svg{width:calc(var(--badge-h)*36/40);height:calc(var(--badge-h)*36/40)}
 .fac-access,.fac-plate{--badge-h:var(--row-icon);flex:none}
-/* a plate owns its glyph (owner 2026-12-17 "are you sure you are using me 001F5A 1E1E1E"): white on the primary and secondary
-   plates (#1E1E1E on the inverted dark-theme secondary), at the map card's proportions - the row's icon rules no longer reach in */
+/* a plate owns its glyph (owner 2026-12-17 "are you sure you are using me 001F5A 1E1E1E"): white on every
+   plate in both themes (no inversion since 2026-12-18), at the map card's proportions - the row's icon rules no longer reach in */
 .station-picto-grid .fac-plate{color:var(--plate-on)!important}
 .station-picto-grid .fac-plate.is-sec{color:var(--plate-sec-on)!important}
 .station-picto-grid .fac-plate.is-access{color:var(--wayfind-on)!important}
 .station-picto-grid .fac-plate>svg{color:inherit!important;width:calc(var(--badge-h)*18/22)!important;height:calc(var(--badge-h)*18/22)!important}
-.station-picto-grid .fac-plate.is-rr>svg{color:var(--wayfind-on)!important;width:calc(var(--badge-h)*14/22)!important;height:calc(var(--badge-h)*6.5/22)!important}
+.station-picto-grid .fac-plate.is-rr>svg{color:var(--wayfind-on)!important;width:calc(var(--badge-h)*17.5/22)!important;height:calc(var(--badge-h)*8.1/22)!important}
 .station-picto-grid .fac-plate.is-own>svg{width:100%!important;height:100%!important}
 .station-picto-grid .facility .fac-plate.is-access svg,.station-picto-grid.fac-located .facility .fac-plate.is-access svg,.station-picto-grid .facility .fac-access svg,.station-picto-grid.fac-located .facility .fac-access svg{width:calc(var(--row-icon)*36/40)!important;height:calc(var(--row-icon)*36/40)!important}
 /* departure cards (owner 2026-12-17): time, destination and platform share one 22 px line box - the train badge's height - so
@@ -1969,7 +1977,10 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    destination sits directly under the time row (its extra 3 px offset removed) */
 .trainrow{padding-top:10px!important}   /* was 12 (owner 2026-12-17: slightly less above the first line) */
 .trainrow,.boardhead{padding-left:14px!important;padding-right:14px!important}   /* header columns stay over the card columns */
-.trainrow .row-time .time-primary,.trainrow .dest,.board .trainrow>.platform{line-height:22px!important}
+.trainrow .row-time .time-primary,.board .trainrow>.platform{line-height:22px!important}
+/* the destination's first line on the time's and platform's 22 px line; a wrapped name tighter (20 px lines, 1 px above and
+   below: one line is 22 tall, centred like the time) - owner 2026-12-18 "time/station name/platform one line" */
+.trainrow .dest{line-height:20px!important;padding-block:1px}
 .trainrow>span:nth-child(3){padding-top:0!important}
 /* a fact without a badge (a street the way out leads to) starts at the card's edge, no empty icon column (owner 2026-12-17) */
 
@@ -2037,11 +2048,11 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dep-train{align-items:flex-start}
 .plan-dep .service{margin-top:5px}
 .plan-dep .route-dep-time{margin-top:8px}
-.plan-dep .route-dep-time:has(.time-delayed){margin-top:7px}
 .plan-dep .plan-dep-dest{display:flex;align-items:center;min-height:32px;white-space:normal}
 .plan-dep-dest>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.plan-dep .time-delayed{position:relative;display:inline-flex}   /* the expected time on the train badge's centreline, the due time over it */
-.plan-dep .time-delayed .scheduled-time{position:absolute;left:0;bottom:calc(100% + 1px)}   /* flush with the box, as the timetable (owner 2026-12-17) */
+.plan-dep .time-delayed{display:inline-flex;flex-direction:column;align-items:flex-start;row-gap:3px}   /* a wide row is one block (owner 2026-12-18): the due time over the expected time, 11 + 3 + 18 = 32 px, its middle on the badge's centreline */
+
+.plan-dep .time-delayed .scheduled-time{position:static}   /* flush with the box, as the timetable (owner 2026-12-17) */
 .plan-dep .time-delayed .scheduled-time,.plan-dep .time-delayed .scheduled-time .time-primary{font-size:var(--fs-legal)!important;line-height:11px!important;color:var(--text-faint);text-decoration:line-through;text-decoration-thickness:1px}
 .plan-dep .time-delayed .retime-box{margin-left:0;padding:1px 4px;border:0;border-radius:2px;background:var(--control-hover);font-weight:var(--fw-regular)}
 .plan-dep .time-delayed .retime-box .time-primary{line-height:16px!important}
@@ -2053,5 +2064,89 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .fac-loc-name>small{display:block}
 
 /* the platform card's step-free line sits right under its level line, in the title's column (owner 2026-12-17) */
-.plan-card-step{grid-column:2;grid-row:3;display:flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:var(--fs-small);line-height:16px}
-.plan-card-step>.plan-poi-chip{--badge-h:16px;flex:none}
+.plan-card-third{display:flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:var(--fs-small);line-height:16px}   /* the optional third line: step-free, out of order */
+.plan-card-third>.plan-poi-chip{--badge-h:16px;flex:none}
+.plan-card-third>.fac-status.is-out{color:var(--status-cancelled);font-weight:var(--fw-bold)}
+
+/* a rich card's section (owner 2026-12-17): a divider 14 px under the head and 14 px over its headline, as the card's padding;
+   8 px from the headline to its content */
+.plan-card-sec{margin-top:14px!important;padding-top:14px;border-top:1px solid var(--stroke)}
+.plan-card-sec>*{margin:0}
+.plan-card-sec>*,.plan-card-sec>* *{border-top:0!important}   /* the archetype's one divider is the section's own (owner 2026-12-18 "no second divider") */
+.plan-card-sec>*{padding-top:0}
+.plan-card-sec>.plan-card-h+*{margin-top:8px}
+/* next trains (owner 2026-12-17 "two heights, standard and wide"): a standard row is one line (the 22 px badge), a wide row two
+   (a late train's two times, or a name on two lines); rows stack with one 10 px gap between them, each row's tap area reaching
+   5 px into the gap on either side */
+.plan-card-sec>.plan-deps{margin:3px 0 -5px}
+.plan-dep{height:auto!important;min-height:0!important;padding:5px 0!important;align-items:center!important}
+.plan-dep-train{align-items:center!important}
+.plan-dep .service,.plan-dep .route-dep-time,.plan-dep .route-dep-time:has(.time-delayed){margin-top:0!important}
+.plan-dep .plan-dep-dest{min-height:0!important}
+
+/* a shop or food unit is its business's marker: tappable, and outlined when its card is open (owner 2026-12-17) */
+#planWorld .plan-biz{cursor:pointer;pointer-events:auto}
+#planWorld .plan-biz:hover,#planWorld .plan-biz:focus-visible{stroke:var(--ink-strong);stroke-width:2px;outline:none}
+#planWorld .plan-biz.is-focus{fill:color-mix(in srgb,var(--ink-strong) 12%,var(--surface));stroke:var(--ink-strong);stroke-width:2px}
+/* a divider only ever sits between two blocks (owner 2026-12-18 "fix redundant dividers"): the first block of a panel has none */
+.fac-detail>:is(.fac-locs,.fac-hours,.fac-vendors):first-child{margin-top:0;padding-top:0;border-top:0}
+
+/* the exit card's "Leads to" list stacks as every list (owner 2026-12-18 "same stack spacing rule for no-icon items"): each row the
+   badge's height whether or not it has a pictogram, two lines when a name wraps, 10 px between rows */
+.plan-card-sec>.plan-exit-to{row-gap:10px}
+.plan-card-sec>.plan-exit-to li{min-height:var(--badge-s-h);align-items:center}
+/* row types (owner 2026-12-18): compact - no icon, the row is its one text line (16 px); standard and wide carry an icon.
+   Every type keeps the stack's one 10 px gap, so a list of mixed rows spaces evenly from edge to edge */
+.plan-card-sec>.plan-exit-to li:not(:has(>.plan-poi-chip)){min-height:0;line-height:16px}
+.plan-card-sec>.plan-exit-to li>.plan-poi-chip{--badge-h:var(--badge-s-h);flex:none}
+
+/* a business's badge in its facility's list (owner 2026-12-18): the list's row icon size and gap, as every row with an icon */
+.fac-detail .fac-vendor{grid-template-columns:var(--row-icon) minmax(0,1fr);column-gap:var(--row-icon-gap)}
+.fac-detail .fac-vendor>.fac-vendor-logo{--badge-h:var(--row-icon);flex:none}
+
+/* a no-map station's platform panel (owner 2026-12-18): the map's platform card, set in the Facilities card - the list's
+   panel surface and 14 px padding; the chip that opened it stays pressed */
+.plan-dir-board{margin:10px 0 0;padding:14px;border-radius:var(--rr-radius-control);background:var(--rr-canvas)}
+.details-body .plan-dir-board{background:var(--surface)}
+.plan-dir-face[aria-pressed="true"]{outline:2px solid var(--ink-strong);outline-offset:2px}
+/* a head of one line shares the badge's centreline (owner 2026-12-18 "if single row - text share centreline with badge"); taller heads keep the badge on the top line */
+.plan-card-lines{align-self:center}
+/* a card section's spacing says what belongs together (owner 2026-12-18 "even spacing between third line-divider-heading-content
+   is not logical"): the divider sits in the card's 14 px on both sides; the heading is 6 px from its own content, so it
+   reads with it; the last line keeps the card's 14 px to the edge. Measured from the text and badge edges, not the boxes */
+.plan-card-sec>.plan-card-h{line-height:16px}
+.plan-card-sec>.plan-card-h+*{margin-top:6px}
+.plan-card-sec>.plan-card-h+.plan-deps{margin-top:1px}   /* each train row carries 5 px above and below: 1 + 5 = 6 */
+.plan-card-sec>.plan-card-hours{display:grid;row-gap:6px}
+.plan-card-sec>.plan-card-hours>div{padding:0!important;line-height:16px;min-height:0}
+.plan-card-sec>.plan-card-hours>div>:is(dt,dd){line-height:16px}
+.plan-card-sec>.plan-card-none{line-height:16px}
+/* every map marker that opens something shows the hand, whatever its kind (owner 2026-12-18: lifts had the arrow); stairs and other plain marks keep the arrow */
+#planLabels [role="button"],#planWorld [role="button"]{cursor:pointer}
+/* a name that wraps sits closer (owner 2026-12-18 "slightly shrink spacing between broken two lines"): one line keeps its box
+   (22 px destination, 16 px via), so it still lines up with the time and platform; the lines of a wrapped name are 2 px closer */
+.trainrow .row-via{line-height:14px;padding-block:1px}
+/* one icon, wherever it is shown (owner 2026-12-18 "make sure list icons sync map icons ... same appearance, size"): the map's
+   proportions - pictogram 20 of the plate's 22, corner 6 of 22 - in every list row, onward row, card and vendor badge; RR
+   Services (17.5) and the signs with their own plate keep theirs, as on the map; a list icon is 24 px, a map marker's size at
+   its normal zoom */
+.plan-poi-chip:not(.is-rr):not(.is-own)>svg,.station-conn-icon.plan-poi-chip:not(.is-rr):not(.is-own)>svg{width:calc(var(--badge-h)*20/22);height:calc(var(--badge-h)*20/22)}
+.station-picto-grid.fac-located .facility .plan-poi-chip{--badge-h:var(--row-icon)}
+.station-picto-grid.fac-located .facility .plan-poi-chip:not(.is-rr):not(.is-own)>svg{width:calc(var(--badge-h)*20/22)!important;height:calc(var(--badge-h)*20/22)!important}
+
+/* the exit number's plate is square for every number, the number in its centre; two digits a little tighter, the trailing
+   space the tightening leaves given back so the pair stays centred (owner 2026-12-18) */
+.plan-exit-chip b.is-2{letter-spacing:-.06em;text-indent:-.06em}
+
+/* narrow board (time / train / platform over the destination): a delayed train keeps its old and new time on one line, both
+   on the platform number's centreline (owner 2026-12-18 "delayed time and old time can stay in one line"); each row's time
+   column is as wide as its own time, and the train badge follows at one fixed gap - the 15.5 px an ordinary 40.5 px time
+   already has in its 48 px column (7.5 + the 8 px grid gap), so ordinary rows do not move (owner 2026-12-18 "just do a fix gap
+   between time (or new time shape) to train badge instead of all left aligning column") */
+@media (min-width:751px) and (max-width:1260px){
+  .trainrow{--rr-board-time:max-content}
+  .trainrow>.row-time{padding-right:7.5px}
+  .trainrow .row-time .time-delayed:not(.rr-plat-delayed){display:flex!important;flex-flow:row nowrap!important;align-items:center!important;
+    column-gap:6px!important;height:22px}
+  .trainrow .row-time .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:0!important}
+}

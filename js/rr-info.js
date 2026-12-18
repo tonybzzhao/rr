@@ -1457,7 +1457,7 @@ function rrFacilityGlyph(name){
  if(name==='RR Services')return `<svg class="fac-rr" viewBox="0 0 108 50" aria-hidden="true"><use href="#rr-service-mark"></use></svg>`;
  const kind=ICONS[name]||ICONS[facilityLabel(name)];if(!kind)return '';
  const sym=document.getElementById(`rr-picto-${kind}`),plated=RR_ACCESS_KINDS.has(kind);
- return `<svg viewBox="${plated&&sym?.getAttribute('viewBox')||'0 0 32 32'}" aria-hidden="true"><use href="#${plated?rrPictoGlyph(kind):`rr-picto-${kind}`}"></use></svg>`;
+ return `<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#${plated?rrPictoGlyph(kind):`rr-picto-${kind}`}"></use></svg>`;
 }
 // the list icon: an accessibility symbol on the accessibility plate, everything else bare
 function rrFacilityIcon(name){
@@ -1884,15 +1884,18 @@ function fillStationInfo(name=currentStation, returnTrain=null, returnJourney=nu
  const tierHours=STATION_HOURS[rrStationTier(name)],hours0=rrCityCheckIn(name)?{...tierHours,'City check-in':tierHours['RR Services']}:tierHours,hours=rrFirstLounge(name)&&!hours0['First Class lounge']?{...hours0,'First Class lounge':RR_LOUNGE_MAJOR_HOURS}:hours0,help=STATION_HELP.filter(f=>hours[f]),fault=rrStationFault(name);rrFacStation=name;
  const backButton=returnTrain?`<button type="button" class="back-to-train" id="backToTrain" aria-label="Back to train ${rrTrainLabel(returnTrain.train)}"><span aria-hidden="true"><svg class="rr-arrow-icon rr-chevron-back" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></span><span>Back to</span>${rrBadge(returnTrain.train)}</button>`:returnJourney?rrBackToJourneyMarkup():'';
  const svc=rrStationServices(name),plats=new Set(TRAINS.map(t=>t.platforms?.[name]).filter(Boolean));
- detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['departures','Departures'],['arrivals','Arrivals'],['from','Journey from here'],['to','Journey to here']].map(([k,l])=>`<button type="button" class="station-action" data-action="${k}"><span>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div></div>
- ${rrServicesCard(svc,name)}
+ detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['services','Services','Services'],['facilities','Facilities','Équipements'],['from','Journey from here',''],['to','Journey to here','']].map(([k,l,f])=>`<button type="button" class="station-action" data-action="${k}"><span${f?` data-rr-fr="${f}"`:''}>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div></div>
+ ${rrServicesCard(svc,name).replace('<section class="rr-card">','<section class="rr-card station-svc-card">')}
  ${rrFootLink(name)?`<section class="rr-card"><h3 class="rr-card-title" data-rr-fr="Correspondance à pied">Walking connection</h3><p>${rrFootTitle(rrFootLink(name))} · ${rrFootLink(name).minutes} min · ${rrFootLink(name).meters} m</p></section>`:''}
  <section class="rr-card station-facilities"><h3 class="rr-card-title">Facilities</h3>${rrOnwardGroup(name)}${rrFacilityGroups([...help,...STATION_CORE,...additional.filter(f=>!help.includes(f))]).map(([en,fr,l])=>`<h4 class="rr-card-sub" data-rr-fr="${fr}">${en}</h4><div class="station-picto-grid">${l.map(f=>rrFacilityTile(f,STATION_CORE.includes(f)?null:hours[f],fault?.facility===f?fault:null)).join('')}</div>`).join('')}</section>`;
  rrWireFacilityHours(detail,f=>hours[f],f=>fault?.facility===f?fault:null);
  detail.querySelectorAll('.route-link').forEach(b=>b.addEventListener('click',()=>fillRouteInfo(b.dataset.routeType,b.dataset.routeNet,b.dataset.routeLine,name)));
  detail.querySelectorAll('.station-action').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.action;
-  if(k==='departures'||k==='arrivals'){viewMode=k;setCurrentStation(name);return}
+  // Services and Facilities jump to their cards (owner 2026-12-18: the board is already beside the station, so no Departures
+  // or Arrivals buttons); the card's title takes the focus, so the keyboard and screen readers land where the eye does
+  if(k==='services'||k==='facilities'){const c=detail.querySelector(k==='services'?'.station-svc-card':'.station-facilities'),t=c?.querySelector('.rr-card-title');if(!c)return;
+   c.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});if(t){t.tabIndex=-1;t.focus({preventScroll:true})}return}
   rrSelectValue($(k),name);pickerViews.get(k)?.sync();setViewMode('journeys');
  }));
  if(returnTrain){
