@@ -1271,7 +1271,7 @@ const ICONS={
  'Toddler Compartment':'toddler','Power Car':'power-car',
  'Duplex':'duplex','Police':'police','First Class lounge':'first','Lost property':'lost-property','Mobility assistance':'mobility',
  // station pictograms added 2026-11-20 (RR Info/Station)
- 'Assistance':'help-point','First aid':'first-aid','Pharmacy':'pharmacy','Business centre':'business-centre','Changing Places':'changing-places',
+ 'Assistance':'help-point','Car park':'car-park','First aid':'first-aid','Pharmacy':'pharmacy','Business centre':'business-centre','Changing Places':'changing-places',
  'Baby feeding room':'baby-room','Water fountain':'water-fountain','Pet water point':'dog-water','Seating':'seating','Photo booth':'photo-booth',
  'Ticket machines':'ticket-machine','Defibrillator (AED)':'aed','Animal relief area':'animal-relief','Drop-off':'drop-off',
  'City check-in':'city-check-in',
@@ -1433,9 +1433,36 @@ function rrHoursRows(h){
  const f=t=>!t?'Closed':t[0]===0&&t[1]>=1440?'24 hours':rrClock(t[0])+'–'+rrClock(t[1]),wk=f(h.wk),sat=f(h.sat),sun=f(h.sun);
  return wk===sat&&sat===sun?[['Daily',wk]]:[['Mon–Fri',wk],['Saturday',sat],['Sunday',sun]];
 }
-function rrFacilityIcon(name){
+// accessibility symbols: drawn on the accessibility plate wherever they appear - station map and facility list alike
+// (owner 2026-12-17: access blue; white edge in dark theme). One set, read by the map too.
+// every accessibility symbol gets a twin made once on demand: without a sign's own plate (Assistance), white artwork drawn
+// in the plate's text colour, and centred - it goes on the shared accessibility plate (owner 2026-12-17)
+function rrPictoGlyph(kind){
+ const id=`rr-picto-${kind}-glyph`;if(document.getElementById(id))return id;
+ const sym=document.getElementById(`rr-picto-${kind}`);if(!sym)return `rr-picto-${kind}`;
+ const g=sym.cloneNode(true);g.id=id;
+ g.querySelectorAll('path').forEach(e=>{if(/^M4,0 L36,0/.test(e.getAttribute('d')||''))e.remove()});   // the sign's own plate
+ g.querySelectorAll('[fill]').forEach(e=>{if(/^#F{4}F[EF]$/i.test(e.getAttribute('fill')))e.setAttribute('fill','currentColor')});
+ sym.after(g);
+ // centre the artwork on the plate (owner 2026-12-17): the same size of box, moved to the artwork's measured centre
+ const [,,w,h]=(sym.getAttribute('viewBox')||'0 0 32 32').split(/[ ,]+/).map(Number);
+ const probe=document.createElementNS('http://www.w3.org/2000/svg','svg');probe.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ probe.style.cssText='position:absolute;left:-9999px;width:'+w+'px;height:'+h+'px';
+ const inner=document.createElementNS('http://www.w3.org/2000/svg','g');[...g.children].forEach(c=>inner.append(c.cloneNode(true)));probe.append(inner);document.body.append(probe);
+ try{const b=inner.getBBox();if(b.width&&b.height)g.setAttribute('viewBox',`${(b.x+b.width/2-w/2).toFixed(3)} ${(b.y+b.height/2-h/2).toFixed(3)} ${w} ${h}`)}catch(e){}
+ probe.remove();return id}
+const RR_ACCESS_KINDS=new Set(['wheelchair','accessible-toilet','mobility','help-point','changing-places']);
+// the bare pictogram (a plated sign by its plate-less twin) - the station map draws its own plate round it
+function rrFacilityGlyph(name){
  if(name==='RR Services')return `<svg class="fac-rr" viewBox="0 0 108 50" aria-hidden="true"><use href="#rr-service-mark"></use></svg>`;
- const kind=ICONS[name]||ICONS[facilityLabel(name)];return kind?`<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${kind}"></use></svg>`:'';
+ const kind=ICONS[name]||ICONS[facilityLabel(name)];if(!kind)return '';
+ const sym=document.getElementById(`rr-picto-${kind}`),plated=RR_ACCESS_KINDS.has(kind);
+ return `<svg viewBox="${plated&&sym?.getAttribute('viewBox')||'0 0 32 32'}" aria-hidden="true"><use href="#${plated?rrPictoGlyph(kind):`rr-picto-${kind}`}"></use></svg>`;
+}
+// the list icon: an accessibility symbol on the accessibility plate, everything else bare
+function rrFacilityIcon(name){
+ const g=rrFacilityGlyph(name),kind=ICONS[name]||ICONS[facilityLabel(name)];
+ return g&&RR_ACCESS_KINDS.has(kind)?`<span class="plan-poi-chip is-access fac-access" aria-hidden="true">${g}</span>`:g;
 }
 // A facility with opening hours is a button: its dot shows open/closed now, and a tap opens the hours under its row.
 function rrFacilityTile(name,hours,fault){
@@ -1465,16 +1492,17 @@ function rrWireFacilityHours(root,hoursOf,faultOf){
   last.insertAdjacentHTML('afterend',fault?rrFaultDetail(f,fault):rrFacilityDetail(f,hoursOf(f)));btn.setAttribute('aria-expanded','true');
  }));
 }
-function pictoLabel(name){return ({'Accessible Toilet':'Accessible toilet','Baby Changing':'Baby changing','Reserved Seats':'Reserved seats','Quiet Zone':'Quiet zone','First Class':'First class','Premium Class':'Premium class'})[name]||name}
+function pictoLabel(name){return ({'Accessible Toilet':'Accessible toilet','Changing Places':'Changing places','Baby Changing':'Baby changing','Reserved Seats':'Reserved seats','Quiet Zone':'Quiet zone','First Class':'First class','Premium Class':'Premium class'})[name]||name}
 function pictoItem(name){
  const kind=ICONS[name]||ICONS[facilityLabel(name)];if(!kind)return '';
  const label=pictoLabel(name);
- return `<div class="facility" title="${label}"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${kind}"></use></svg><span>${label}</span></div>`;
+ return `<div class="facility" title="${label}"><span class="fac-icon">${rrFacilityIcon(name)}</span><span>${label}</span></div>`;   // the icon slot every facility row has
 }
-const STATION_CORE=['Information','Assistance','Defibrillator (AED)','Ticket machines','Accessible','Accessible Toilet','Toilet','Lift','Escalator'];   // no Seating (user 2026-11-22: "remove seating from facilities")
+// no 'Accessible' at stations (owner 2026-12-17: "accessible is not a facility"); step-free access shows per platform and lift
+const STATION_CORE=['Information','Assistance','Defibrillator (AED)','Ticket machines','Accessible Toilet','Toilet','Lift','Escalator'];   // no Seating (user 2026-11-22: "remove seating from facilities")
 const STATION_AMENITIES={   // no Wi-Fi at stations (owner 2026-12-17: "do not show wifi as facilities"); on-board Wi-Fi stays a train feature
- national:['Café','Restaurant','Pharmacy','Business centre','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
- major:['Café','Restaurant','Pharmacy','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
+ national:['Café','Restaurant','Pharmacy','Business centre','Left luggage','Cycle parking','Car park','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
+ major:['Café','Restaurant','Pharmacy','Left luggage','Cycle parking','Car park','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
  regional:['Café','Left luggage','Drop-off','Baby Changing','Water fountain'],
  local:['Café']
 };
@@ -1535,7 +1563,8 @@ const RR_CONN_FR=new Map(STATIONS.flatMap(x=>(x.conn||[]).filter(c=>c[3]).map(c=
 const RR_CONN_PICTO={airport:'airport',tram:'tram',bus:'bus',coach:'coach',ferry:'ferry',taxi:'taxi'},RR_METRO_LOGOS={};
 function rrConnRow([mode,name,detail,translated],station){
  const id=mode==='metro'?RR_METRO_LOGOS[name]||'underground':RR_CONN_PICTO[mode],air=mode==='airport';   // airport: official name (IATA code in detail)
- const icon=`<span class="station-conn-icon" aria-hidden="true">${id?`<svg viewBox="0 0 32 32"><use href="#rr-picto-${id}"></use></svg>`:''}</span>`;
+ // an onward row wears the primary sign plate, as the connection does on the station map (owner 2026-12-17, DESIGN_SYSTEM.md)
+ const icon=`<span class="station-conn-icon${id?' plan-poi-chip':''}" aria-hidden="true">${id?`<svg viewBox="0 0 32 32"><use href="#rr-picto-${id}"></use></svg>`:''}</span>`;
  return `<div class="station-svc station-conn" data-mode="${mode}"><div class="station-conn-row">${icon}<span class="station-svc-name"><span${air&&translated?` data-rr-fr="${translated}"`:""}>${name}</span>${air&&detail?` (${detail})`:''}</span>${detail&&!air?`<span class="station-conn-detail">${detail}</span>`:''}</div></div>`}
 // Station opening hours (user 2026-11-22: "add station operating hours. are stations supposed to be 24 hours?" - no: most close
 // overnight, as London's termini do 01:00-04:30; a hub with trains through the night stays open). From the station's own trains: it
@@ -1574,12 +1603,12 @@ function rrOnwardGroup(station){const c=S.get(station)?.conn;if(!c?.length)retur
 // assistance (lifts, escalators and everything step-free), safety, amenities, food and shops, cycles and cars. Each facility
 // sits in one group; one not listed falls into Amenities.
 const RR_FAC_GROUPS=[
- ['Tickets and information','Billets et information',['RR Services','Information','Ticket machines','City check-in','First Class lounge','Lost property']],
- ['Access and assistance','Accessibilité et assistance',['Accessible','Lift','Escalator','Accessible Toilet','Assistance','Mobility assistance','Changing Places']],
+ ['Tickets and information','Billets et information',['RR Services','Information','Assistance','Mobility assistance','Ticket machines','City check-in','First Class lounge','Lost property']],   // assistance is a help desk, like information (owner 2026-12-17)
+ ['Accessibility','Accessibilité',['Lift','Escalator','Accessible Toilet','Changing Places']],
  ['Safety','Sécurité',['Police','First aid','Defibrillator (AED)']],
  ['Amenities','Commodités',['Toilet','Left luggage','Baby Changing','Baby feeding room','Family room','Water fountain','Pet water point','Animal relief area','Photo booth','Business centre']],
  ['Food and shops','Restauration et commerces',['Café','Restaurant','Pharmacy']],
- ['Cycles and cars','Vélos et voitures',['Cycle parking','Drop-off']]];
+ ['Cycles and cars','Vélos et voitures',['Cycle parking','Car park','Drop-off']]];
 function rrFacilityGroups(list){const out=RR_FAC_GROUPS.map(([en,fr,m])=>[en,fr,m.filter(f=>list.includes(f))]);   // in the group's own order
  const amen=out.find(g=>g[0]==='Amenities');for(const f of list)if(!RR_FAC_GROUPS.some(g=>g[2].includes(f)))amen[2].push(f);
  return out.filter(g=>g[2].length)}
@@ -5240,7 +5269,7 @@ const rrFrenchExact=Object.freeze({
  'Find trains':'Rechercher','Searching…':'Recherche…','Reset':'Effacer','Edit':'Modifier','Edit search':'Modifier la recherche','From':'Départ','To':'Arrivée',
  'Direct only':'Trajets directs uniquement','High-speed only':'Grande vitesse uniquement',
  'Time':'Heure','Train':'Train','Destination':'Destination','To / Via':'Vers / Via','From / Via':'De / Via','Outer circle':'Circulaire extérieure','Continues round the outer circle':'Continue sur la boucle extérieure','Continues round the inner circle':'Continue sur la boucle intérieure','Inner circle':'Circulaire intérieure','Outer circle: clockwise':'Circulaire extérieure : sens horaire','Inner circle: anticlockwise':'Circulaire intérieure : sens antihoraire',
- 'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
+ 'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Changing places':'Toilettes adaptées avec banc','Car park':'Parking','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
  'Departure':'Départ','Arrival':'Arrivée','Calling at':'Gares desservies',
  'Radeland time':'Heure du Radeland',
  'Train cancelled':'Train supprimé',[RR_REPLACEMENT_BUS]:'Car de substitution',

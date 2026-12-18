@@ -2524,10 +2524,10 @@ body{font-size:14px}
  background:var(--rr-oao-logo-light) center/contain no-repeat;
 }
 :root[data-theme="dark"] .rr-oao-logo{background-image:var(--rr-oao-logo-dark)}
-.station-mainline-services .rr-service-identity{
+.station-mainline-services .rr-service-identity,.station-svc .rr-service-identity{   /* every Services row: one logo column, names in one line (owner 2026-12-17) */
  display:grid;grid-template-columns:1.45em minmax(0,1fr);text-align:start;width:100%;
 }
-.station-mainline-services .rr-service-identity > :is(.rr-service-logo,.rr-oao-logo){justify-self:center}
+.station-mainline-services .rr-service-identity > :is(.rr-service-logo,.rr-oao-logo),.station-svc .rr-service-identity > :is(.rr-service-logo,.rr-oao-logo){justify-self:center}
 .station-mainline-services .rr-oao-logo{max-inline-size:100%}
 
 

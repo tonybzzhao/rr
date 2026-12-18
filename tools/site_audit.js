@@ -772,6 +772,41 @@
  // Map speed (2026-11-22, user: "improve desktop/tablet map slow loading problem"): the map is drawn once per change - a resize to
  // the same size or an unchanged theme does not redraw it (startup drew it 7 times) - colour tokens are read from a cache (each
  // read was a forced style recalc), and a redraw stays within budget at three zoom levels (it took 100 ms+ when every name
+ // design system (review/DESIGN_SYSTEM.md, owner 2026-12-17 "think and act systematically"): one list row, one badge family, one card grid
+ {const st=[...rrPlans.keys()].find(n=>S.has(n));if(st){setCurrentStation(st);fillStationInfo(st);
+  const px=(e,k)=>parseFloat(getComputedStyle(e)[k]);
+  for(const t of detail.querySelectorAll('.station-conn .station-svc-name,.fac-located .facility>span:not(.fac-icon)')){if(!t.getBoundingClientRect().height)continue;if(px(t,'fontSize')!==px(document.documentElement,'fontSize')&&getComputedStyle(t).fontSize!==getComputedStyle(document.documentElement).getPropertyValue('--fs-body').trim())bad('list row title off the body tier',t.textContent.trim().slice(0,30)+' '+getComputedStyle(t).fontSize)}
+  for(const c of detail.querySelectorAll('.station-conn .fac-count,.fac-located .fac-count')){if(!c.getBoundingClientRect().height)continue;if(getComputedStyle(c).fontSize!==getComputedStyle(document.documentElement).getPropertyValue('--fs-small').trim())bad('list row caption off the small tier',c.textContent.trim());if(getComputedStyle(c).display!=='block')bad('list row caption not on its own line',c.textContent.trim())}
+  for(const t of detail.querySelectorAll('.fac-located .facility')){const k=ICONS[t.dataset.fac||t.title];if(RR_ACCESS_KINDS.has(k)&&!t.querySelector('.plan-poi-chip.is-access'))bad('accessibility symbol without the accessibility plate',t.dataset.fac||t.title)}
+  // every facility row wears its sign plate, as its map marker (owner 2026-12-17: #001F5A primary, #1E1E1E secondary): never a
+  // bare pictogram, and the glyph in the plate's own colour, not the row's ink
+  for(const t of detail.querySelectorAll('.fac-located .facility .fac-icon')){const c=t.querySelector('.plan-poi-chip');if(!c){bad('facility row icon without its sign plate',t.closest('.facility').dataset.fac||'');continue}
+   const sv=c.querySelector('svg');if(sv&&!c.classList.contains('is-own')&&getComputedStyle(sv).color!==getComputedStyle(c).color&&!c.classList.contains('is-rr'))bad('facility glyph not in its plate colour',t.closest('.facility').dataset.fac||'')}
+  for(const c of detail.querySelectorAll('.plan-dir-chip')){if(px(c,'borderTopWidth')>0)bad('filter button drawn as a ring',c.textContent)}
+  // text first, then its level badge, on every place, vendor and card line, as the facility rows (owner 2026-12-17 "unify")
+  {const tmp=document.createElement('div');tmp.innerHTML=(rrPlanLocList(st,'Lift')||'')+(rrPlanVendorList(st,'Café')||'')+rrPlanLevelLine(0,rrPlans.get(st));
+   for(const l of tmp.querySelectorAll('.fac-loc-line,.plan-card-level'))if(l.firstElementChild?.matches('.plan-lv-chip,.fac-levels'))bad('level badge before its text',l.textContent.slice(0,40))}
+  rrOpenStationPlan(st);const P=rrPlans.get(st),q=P.pois[0];if(q){rrPlanPoiCard(st,q);const card=document.querySelector('.plan-card'),chip=card?.querySelector('.plan-poi-chip'),t=card?.querySelector('strong');
+   if(chip&&t){const g=t.getBoundingClientRect().left-chip.getBoundingClientRect().right;if(Math.abs(g-10)>1)bad('map card title not 10 px after its badge',g.toFixed(1)+' px')}rrPlanCloseCard()}
+  // a platform card (owner 2026-12-17): every fact's text a fixed 10 px after its badge, whatever the badge's width; the next
+  // departures in the facts' one text size, each centred on its badge
+  {const pl=P.platforms.find(x=>x.faces?.length);if(pl){rrOpenStationPlan(st,{face:pl.faces[0]});const card=document.querySelector('.plan-card');
+   if(card){const R=e=>e.getBoundingClientRect();let fs=null;
+    for(const li of card.querySelectorAll('.plan-facts li')){const b=li.firstElementChild,t=li.lastElementChild;fs=fs||getComputedStyle(t).fontSize;if(b!==t&&Math.abs(R(t).left-R(b).right-10)>1)bad('map card fact not 10 px after its badge',(R(t).left-R(b).right).toFixed(1)+' px: '+t.textContent.trim())}
+    for(const d of card.querySelectorAll('.plan-dep')){const b=d.querySelector('.service'),t=d.querySelector('.plan-dep-dest'),tm=d.querySelector('.time-primary');if(!b||!t||!tm)continue;
+     if(fs&&(getComputedStyle(t).fontSize!==fs||getComputedStyle(tm).fontSize!==fs))bad('next departures not in the card facts\' text size',getComputedStyle(t).fontSize+' vs '+fs);
+     if(Math.abs(R(t).left-R(b).right-10)>1)bad('departure destination not 10 px after its badge',(R(t).left-R(b).right).toFixed(1)+' px');
+     if(Math.abs((R(tm).top+R(tm).height/2)-(R(b).top+R(b).height/2))>1)bad('departure time off its badge\'s centreline',t.textContent.trim())}}
+   rrPlanCloseCard()}}
+  // the deepest zoom (owner 2026-12-17): every feature shows, all markers in one size, none overlapping
+  if(st==='Mapleriver Central'){const p_=rrPlans.get(st),b=p_._bbox;for(const lv of p_.levels){rrPlanLevel.set(st,lv);zoom=RR_PLAN_PX_PER_KM/(RR_UNITS_PER_KM*fit);const sc=fit*zoom;
+   panX=W/2-(b[0]+b[2])/2*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-(b[1]+b[3])/2*sc-((H-graphHeight*sc)/2-minY*sc);rrPlaceWorld();rrDrawPlans();
+   if(rrPlanDropped.length)bad('feature missing at the deepest zoom',st+' level '+lv+': '+rrPlanDropped.length);
+   const ks=new Set([...document.querySelectorAll('#planLabels > g[transform]')].map(g=>(g.getAttribute('transform').match(/scale\(([\d.]+)\)/)||[])[1]).filter(Boolean));
+   if(ks.size>1)bad('markers in more than one size at the deepest zoom',st+' level '+lv+': '+[...ks].join('/'));
+   const R=[...document.querySelectorAll('#planLabels > g')].map(e=>e.querySelector('rect')?.getBoundingClientRect()||e.getBoundingClientRect()).filter(r=>r.width);
+   for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],c=R[j];if(a.left<c.right-1&&c.left<a.right-1&&a.top<c.bottom-1&&c.top<a.bottom-1){bad('markers overlap at the deepest zoom',st+' level '+lv);i=R.length;break}}}}}}
+
  // candidate was tested against every on-screen line and dot).
  {clear();app.classList.remove('detail-open');setCurrentStation(null);if(phone)rrSetPhoneView(true,false);resize();const v0={zoom,panX,panY},draw0=drawMap;let n=0;
   const settle=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,50))));await settle();   // earlier steps' queued redraws run first
@@ -853,7 +888,7 @@
   const names=new Set();for(const x of STATIONS){names.add(x.name);for(const c of x.conn||[]){if(c[1])names.add(c[1]);if(c[3])names.add(c[3])}}
   for(const t of TRAINS){names.add(rrTrainLabel(t));if(t.network)names.add(t.network);if(t.line)names.add(String(t.line))}
   const sorted=[...names].filter(n=>n&&n.length>1).sort((a,b)=>b.length-a.length);
-  const SAME=new Set('via train trains min direct services service information bus taxis express sprinter max rs rx ic nightline intercity local regio wc wi-fi date police assistance restaurant type couchette couchettes café locomotive destination english français copyright'.split(' '));
+  const SAME=new Set('via train trains min direct services service information bus taxis express sprinter max rs rx ic nightline intercity local regio wc wi-fi date police assistance restaurant type couchette couchettes café cafés restaurants locomotive destination english français copyright'.split(' '));
   // no English city name in French text (user 2026-11-23: "Windale in native French is Vindelle! Why still RR Banlieue Windale?"):
   // a city whose French form differs may appear only inside a station's own name
   const CITYMIX=[...RR_CITY_FR].filter(([e,f])=>e!==f),STN=STATIONS.map(x=>x.name),mixed=new Map();
@@ -1042,8 +1077,13 @@
   setCurrentStation(st0||LABELS[0]);out.counts['category dividers checked']=nd}
  // Services rows: one height inside every category (user 2026-11-22: "slightly tighter spacing inside that category": 36 px)
  {const st0=currentStation;let ns=0;for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);
-  const hs=new Set([...detail.querySelectorAll('.station-svc')].map(r=>{ns++;return Math.round(r.querySelector(':scope>summary,:scope>.station-svc-row,:scope>.station-conn-row')?.getBoundingClientRect().height||0)}));
-  if(hs.size>1||!hs.has(36))bad('Services rows not one 36 px height',n+': '+[...hs].join('/'))}setCurrentStation(st0||LABELS[0]);out.counts['service rows checked']=ns}
+  const hs=new Set([...detail.querySelectorAll('.station-svc:not(.station-conn)')].map(r=>   /* Services only: Onward travel rows are the two-line facility rows (owner 2026-12-17) */{ns++;return Math.round(r.querySelector(':scope>summary,:scope>.station-svc-row,:scope>.station-conn-row')?.getBoundingClientRect().height||0)}));
+  if(hs.size>1||!hs.has(36))bad('Services rows not one 36 px height',n+': '+[...hs].join('/'))
+  // and one column: every row's logo on one centre and its name on one left edge, Mainline, Regio and Local alike (owner 2026-12-17)
+  const ids=[...detail.querySelectorAll('.station-svc:not(.station-conn) .rr-service-identity')].filter(e=>e.offsetParent);
+  const cen=new Set(ids.map(e=>{const l=e.querySelector('.rr-service-logo,.rr-oao-logo')?.getBoundingClientRect();return l?Math.round(l.left+l.width/2):null}).filter(v=>v!=null));
+  const lft=new Set(ids.map(e=>{const t=e.querySelector(':scope>span:not(.rr-oao-logo)')?.getBoundingClientRect();return t?Math.round(t.left):null}).filter(v=>v!=null));
+  if(cen.size>1||lft.size>1)bad('Services logos or names not in one column',n+': logo centres '+[...cen].join('/')+', names '+[...lft].join('/'))}setCurrentStation(st0||LABELS[0]);out.counts['service rows checked']=ns}
  // Nothing spills out of its box in the details panel (2026-11-22, user: "styling mess up. must not happen again this whole kind of
  // issues"): every visible element of a station-information card stays inside its card; every facility tile stays inside its own grid
  // cell (open or closed); an open facility's details card lines up with the grid edges. Run at every audit width.

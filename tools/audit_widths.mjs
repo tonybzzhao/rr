@@ -1,6 +1,6 @@
 // Site audit at the three reference widths at once: node tools/audit_widths.mjs <url> [375m,934,1400]
 // Each width runs audit_cdp.mjs in its own Chrome; a width that drifts or hangs is relaunched (3 tries). A run whose
-// check-group count is off (92 on the phone view, 94 above; +1 2026-12-17: facility groups) fails, so a skipped section cannot pass unseen.
+// check-group count is off (94; the phone view 92: it has no details-open map view and no current-station capsules) fails, so a skipped section cannot pass unseen.
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const [url, list = '375m,934,1400'] = process.argv.slice(2), runner = fileURLToPath(new URL('audit_cdp.mjs', import.meta.url));
 const GROUPS = { mobile: 92, desktop: 94 }, HEIGHT = { 375: 812, 934: 1100, 1400: 900 };   // the reference viewports
