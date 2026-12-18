@@ -1188,18 +1188,27 @@
   rrApplyLocale(loc0);clear();setViewMode(vm0==='journeys'?'departures':vm0);serviceFilter=f0;setCurrentStation(st0||LABELS[0]);out.counts['British English pages checked']=1}
  // revised-time box (user 2026-11-22): side padding 5 px on the board (one rule for every view), and its digits sit under the old time's
  {let nr=0;const st0=currentStation;setViewMode('departures');for(const n of LABELS){setCurrentStation(n);const b=document.querySelector('#board .trainrow .row-time .time-delayed .retime-box');if(!b)continue;nr++;
-  const cs=getComputedStyle(b),pad=parseFloat(getComputedStyle(b.closest('.time-delayed')).getPropertyValue('--clock-pad'));if(parseFloat(cs.paddingLeft)!==pad||parseFloat(cs.paddingRight)!==pad)bad('revised-time box side padding not its --clock-pad',cs.paddingLeft+'/'+cs.paddingRight+' vs '+pad);
+  const cs=getComputedStyle(b),pad=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clock-pad'))*parseFloat(cs.fontSize);if(Math.abs(parseFloat(cs.paddingLeft)-pad)>.05||Math.abs(parseFloat(cs.paddingRight)-pad)>.05)bad('revised-time box side padding not its --clock-pad',cs.paddingLeft+'/'+cs.paddingRight+' vs '+pad);
   const old=b.closest('.time-delayed').querySelector('.scheduled-time');if(old&&getComputedStyle(b.closest('.time-delayed')).flexDirection==='column'/* stacked layouts only; the narrow board puts them side by side (owner 2026-12-18) */){const r=document.createRange();r.selectNodeContents(b);const nl=[...r.getClientRects()].map(q=>q.left).filter(Boolean),ol=old.getBoundingClientRect().left;if(nl.length&&Math.abs(b.getBoundingClientRect().left+pad-ol)>1)bad('new time digits not under the old time',n+': '+Math.round(b.getBoundingClientRect().left+pad-ol)+' px')}break}
   // delayed clocks (owner 2026-12-18 "delayed time should not [be] as big as regular time ... old/new time proportion should have
   // fixed proportion globally"): the new time is smaller than a regular time placed in the same context, and old / new is one
   // ratio everywhere - boards at every station, then the delayed trains' own pages (train time, calling-at list)
   {const CTX='.row-time,.journey-clock,.stop-time,.depart-time,.route-dep-time,.jt-time,.jt-meta,.journey-summary-time strong',fs=e=>parseFloat(getComputedStyle(e).fontSize),ratios=[];
+   const rs=getComputedStyle(document.documentElement),gy=parseFloat(rs.getPropertyValue('--clock-gap-y')),gx=parseFloat(rs.getPropertyValue('--clock-gap-x')),padK=parseFloat(rs.getPropertyValue('--clock-pad')),trim=CSS.supports('text-box','trim-both cap alphabetic');let nsp=0;
    const clocks=root=>{for(const c of root.querySelectorAll('.time-delayed:not(.rr-plat-delayed)')){if(!c.getClientRects().length)continue;const ctx=c.parentElement.closest(CTX);if(!ctx)continue;
     const nw=fs(c.querySelector('.retime-box .time-primary')),od=fs(c.querySelector('.scheduled-time .time-primary'));
     const pr=document.createElement('span');pr.className='time-value';pr.innerHTML='<span class="time-primary">00:00</span>';ctx.appendChild(pr);const reg=fs(pr.firstChild);pr.remove();
-    if(nw>=reg-.5)bad('delayed time not smaller than the regular time',ctx.className.split(' ')[0]+' '+nw+' vs '+reg+' px');ratios.push([od/nw,ctx.className.split(' ')[0]])}};
+    if(nw>=reg-.5)bad('delayed time not smaller than the regular time',ctx.className.split(' ')[0]+' '+nw+' vs '+reg+' px');ratios.push([od/nw,ctx.className.split(' ')[0]]);
+    // spacing in proportion to the new time (owner 2026-12-18 "proportional vertical spacing rule for two-line delayed clocks &
+    // unify one-line horizontal spacing proportions"): two lines - old figures' baseline to the box = --clock-gap-y; one line -
+    // old to box = --clock-gap-x; the box's sides = --clock-pad. Element boxes, so a narrow '1' cannot fake a difference.
+    const O=c.querySelector('.scheduled-time').getBoundingClientRect(),bx=c.querySelector('.retime-box'),B=bx.getBoundingClientRect(),bs=getComputedStyle(bx),lab=ctx.className.split(' ')[0];
+    if(Math.abs(parseFloat(bs.paddingLeft)/nw-padK)>.01||Math.abs(parseFloat(bs.paddingRight)/nw-padK)>.01)bad('delayed-time box padding not in proportion',lab+' '+bs.paddingLeft+' at '+nw+' px');
+    if(getComputedStyle(c).flexDirection==='column'){if(trim&&Math.abs((B.top-O.bottom)/nw-gy)>.02)bad('two-line delayed time: gap not --clock-gap-y',lab+' '+((B.top-O.bottom)/nw).toFixed(3)+' vs '+gy)}
+    else if(B.top<O.bottom&&B.bottom>O.top&&Math.abs((B.left-O.right)/nw-gx)>.02)bad('one-line delayed time: gap not --clock-gap-x',lab+' '+((B.left-O.right)/nw).toFixed(3)+' vs '+gx);nsp++}};
    const trains=[];for(const n of LABELS){setCurrentStation(n);clocks(document.querySelector('#board'));const r=document.querySelector('#board .trainrow:has(.time-delayed:not(.rr-plat-delayed))');if(r&&trains.length<3)trains.push([n,r])}
    for(const [n] of trains){setCurrentStation(n);const r=document.querySelector('#board .trainrow:has(.time-delayed:not(.rr-plat-delayed))');if(r){r.click();clocks(detail)}}
+   out.counts['delayed-time spacings checked']=nsp;
    if(ratios.length){const lo=Math.min(...ratios.map(x=>x[0])),hi=Math.max(...ratios.map(x=>x[0]));if(hi-lo>.004||hi>=1)bad('old / new delayed time not one fixed ratio',ratios.filter(x=>Math.abs(x[0]-lo)>.004).slice(0,3).map(x=>x[1]+' '+x[0].toFixed(3)).join(', ')+' vs '+lo.toFixed(3))}}
   // one place styles a changed value (owner 2026-12-18 "organize CSS to prevent overrides and hard coding"): no rule that styles a
   // delayed time or changed platform (or what is inside it) uses !important or a hard-coded font size

@@ -760,7 +760,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 /* ── Changed values: a delayed time or a changed platform ──────────────────────────────────────────────────────────────
    The one place that draws them (owner 2026-12-18 "organize CSS to prevent overrides and hard coding"). No rule elsewhere
    sets their size, colours or box, and nothing here needs !important: the regular-time rules skip them (:not(.time-delayed *)).
-   A context only names its sizes (--clock-new, --clock-pad on the context) and, below, how the pair is laid out.
+   A context only names its size (--clock-new on the context) and, below, how the pair is laid out.
    Every view: the old value struck through, then the new one in dark ink on a soft box - one fill everywhere, 7% of the text
    colour into the canvas, which reads on white rows, grey cards and the selected row, a step lighter in dark mode (user
    2026-11-20); one line, left to right, the new value breaking onto a second line only where there is no room. */
@@ -793,11 +793,17 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    have fixed proportion globally"): the new time sits one type tier below the regular times around it, and the old time is
    always the new time x --clock-ratio (12/14, the journey list's pair). The tier is set on the context and inherited;
    the :root default is the 16 px times' (board rows, journey list, timeline stations). */
-:root{--clock-ratio:calc(12 / 14);--clock-new:var(--fs-body);--clock-pad:5px}
-.depart-time{--clock-new:var(--fs-primary);--clock-pad:6px}                                      /* the train page's 21 px time */
-:is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta){--clock-new:var(--fs-small);--clock-pad:4px}   /* 14 px times */
+:root{--clock-ratio:calc(12 / 14);--clock-new:var(--fs-body)}
+.depart-time{--clock-new:var(--fs-primary)}                                                 /* the train page's 21 px time */
+:is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta){--clock-new:var(--fs-small)}     /* 14 px times */
 .plan-dep .route-dep-time{--clock-new:var(--fs-caption)}                                    /* the station-map card's 12 px times */
-.journey-summary-time strong{--clock-new:var(--fs-hero);--clock-pad:.38em}                  /* the summary's display times */
+.journey-summary-time strong{--clock-new:var(--fs-hero)}                                    /* the summary's display times */
+/* Spacing (owner 2026-12-18 "bring new time closer to old time, establish a proportional vertical spacing rule for two-line
+   delayed clocks & unify one-line horizontal spacing proportions"): every gap is a fixed share of the new time's size, so a
+   clock looks the same at every size. Two lines: the old figures' baseline to the box is --clock-gap-y. One line: old and box
+   --clock-gap-x apart. The box: --clock-pad either side of the figures and 1.55 x its size tall. */
+:root{--clock-gap-y:.2;--clock-gap-x:.3;--clock-pad:.36em}
+.time-delayed:not(.rr-plat-delayed){gap:calc(var(--clock-new) * var(--clock-gap-y)) calc(var(--clock-new) * var(--clock-gap-x))}
 .time-delayed:not(.rr-plat-delayed) .scheduled-time{font-size:calc(var(--clock-new) * var(--clock-ratio));line-height:1.15}
 .time-delayed:not(.rr-plat-delayed) .retime-box{font-size:var(--clock-new);align-items:center;padding:0 var(--clock-pad);
  min-height:1.55em}
@@ -809,6 +815,11 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    in the gutter, so both rows of digits stay on the clock axis. */
 :is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed){flex-flow:column nowrap;align-items:flex-start}
 :is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:calc(-1 * var(--clock-pad))}
+/* two lines: the old time's line ends at its figures' baseline, so --clock-gap-y is the whole gap down to the box */
+@supports (text-box:trim-both cap alphabetic){
+ :is(.row-time,.jt-time,.route-dep-time,.journey-summary-time strong) .time-delayed:not(.rr-plat-delayed) .scheduled-time .time-primary{
+  text-box-trim:trim-end;text-box-edge:cap alphabetic}
+}
 .route-dep .time-delayed{line-height:1.15}
 .route-dep .time-delayed .scheduled-time{line-height:1.2}
 .journey-clock .time-delayed{flex-wrap:nowrap}
@@ -820,7 +831,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .train-hero .depart-time .time-delayed .scheduled-time{font-weight:var(--fw-bold);line-height:1.12}
 .train-hero .depart-time .time-delayed .retime-box{line-height:1.12}
 /* the journey summary: old over new in each column, the box as tall as the clock row */
-.journey-summary-time strong .time-delayed{display:flex;flex-flow:column nowrap;align-items:start;row-gap:4px}
+.journey-summary-time strong .time-delayed{display:flex;flex-flow:column nowrap;align-items:start}
 .journey-summary-time .journey-arrival strong .time-delayed{align-items:end}
 .journey-summary-time strong .scheduled-time{line-height:1.05}
 .journey-summary-time strong .time-delayed .retime-box{min-height:var(--clock-height);border-radius:5px}
@@ -833,6 +844,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 @media (min-width:751px) and (max-width:1260px){
  .trainrow .row-time .time-delayed:not(.rr-plat-delayed){display:flex;flex-flow:row nowrap;align-items:center;height:22px}
  .trainrow .row-time .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:0}
+ .trainrow .row-time .time-delayed:not(.rr-plat-delayed) .scheduled-time .time-primary{text-box-trim:none}
 }
 
 /* calling-at lists with a changed time: the time column makes room for old and new side by side (all rows alike) */
@@ -1577,10 +1589,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
   --fs-display:clamp(21px,8.9cqi,28px);
   --clock-new:calc(var(--fs-display) * .75);   /* hero : display (21 : 28), so the new time stays a tier below as the card narrows */
   margin-top:calc(2.5px - var(--fs-display) * .34);
-  & strong .time-delayed{
-   flex-flow:row nowrap;align-items:center;gap:clamp(4px,1.8cqi,7px)
-  }
+  & strong .time-delayed{flex-flow:row nowrap;align-items:center}   /* one line: the shared --clock-gap-x */
   & strong .scheduled-time{display:inline-flex;align-items:center}
+  & strong .scheduled-time .time-primary{text-box-trim:none}
  }
 }
 
