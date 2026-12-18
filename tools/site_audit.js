@@ -791,13 +791,27 @@
   // a platform card (owner 2026-12-17): every fact's text a fixed 10 px after its badge, whatever the badge's width; the next
   // departures in the facts' one text size, each centred on its badge
   {const pl=P.platforms.find(x=>x.faces?.length);if(pl){rrOpenStationPlan(st,{face:pl.faces[0]});const card=document.querySelector('.plan-card');
-   if(card){const R=e=>e.getBoundingClientRect();let fs=null;
+   if(card){const R=e=>e.getBoundingClientRect();let fs=getComputedStyle(card.querySelector('.plan-card-level>span')||card).fontSize;   // the card's one small text size
     for(const li of card.querySelectorAll('.plan-facts li')){const b=li.firstElementChild,t=li.lastElementChild;fs=fs||getComputedStyle(t).fontSize;if(b!==t&&Math.abs(R(t).left-R(b).right-10)>1)bad('map card fact not 10 px after its badge',(R(t).left-R(b).right).toFixed(1)+' px: '+t.textContent.trim())}
-    for(const d of card.querySelectorAll('.plan-dep')){const b=d.querySelector('.service'),t=d.querySelector('.plan-dep-dest'),tm=d.querySelector('.time-primary');if(!b||!t||!tm)continue;
+    for(const d of card.querySelectorAll('.plan-dep')){const b=d.querySelector('.service'),t=d.querySelector('.plan-dep-dest'),tm=d.querySelector('.retime-box .time-primary')||d.querySelector('.time-primary');if(!b||!t||!tm)continue;   // a late train: its expected time, not the small struck due time
      if(fs&&(getComputedStyle(t).fontSize!==fs||getComputedStyle(tm).fontSize!==fs))bad('next departures not in the card facts\' text size',getComputedStyle(t).fontSize+' vs '+fs);
+     {const n_=t.firstElementChild||t;   // owner 2026-12-17: at most two lines, then an ellipsis; centred on its badge; every row 40 px
+      if(getComputedStyle(t).whiteSpace==='nowrap'||R(n_).height>33)bad('departure destination on more than two lines',t.textContent.trim());
+      if(Math.abs((R(n_).top+R(n_).height/2)-(R(b).top+R(b).height/2))>1)bad('departure destination off its badge\'s centreline',t.textContent.trim());
+      if(Math.abs(R(d).height-40)>.5)bad('next trains row not 40 px',t.textContent.trim())}
      if(Math.abs(R(t).left-R(b).right-10)>1)bad('departure destination not 10 px after its badge',(R(t).left-R(b).right).toFixed(1)+' px');
      if(Math.abs((R(tm).top+R(tm).height/2)-(R(b).top+R(b).height/2))>1)bad('departure time off its badge\'s centreline',t.textContent.trim())}}
-   rrPlanCloseCard()}}
+   rrPlanCloseCard()}
+  // the card's badge centred on its title and level lines, whatever hangs below (owner 2026-12-17)
+  {const pl3=P.platforms.find(x=>x.faces?.length);if(pl3){rrOpenStationPlan(st,{face:pl3.faces[0]});const c3=document.querySelector('.plan-card');
+   const ch=c3?.querySelector('.plan-card-head>.plan-face-chip'),t3=c3?.querySelector('.plan-card-head strong'),l3=c3?.querySelector('.plan-card-head .plan-card-level');
+   if(ch&&t3&&l3){const a3=ch.getBoundingClientRect(),m=(t3.getBoundingClientRect().top+l3.getBoundingClientRect().bottom)/2;if(Math.abs(a3.top+a3.height/2-m)>1)bad('card badge not centred on its title and level lines',st)}rrPlanCloseCard()}}
+  // a train ending at a platform is listed there in time order as "Terminates here", as British platform screens (owner 2026-12-17)
+  for(const pl2 of P.platforms)for(const f of pl2.faces||[]){rrOpenStationPlan(st,{face:f});const rows=[...document.querySelectorAll('.plan-card .plan-dep')];
+   const ids=rows.map(r=>r.dataset.train),last=rows.length?Math.max(...rows.map(r=>[...upcoming(st),...arriving(st)].find(t=>t.id===r.dataset.train)?.boardRel??-1e9)):-1e9;
+   for(const t of arriving(st))if(!t.ring&&t.hereIndex===t.route.length-1&&String(rrPlatformAt(t,st))===String(f)&&statusTone(t.status)!=='cancelled'&&t.boardRel<last&&!ids.includes(t.id))bad('train ending at a platform missing from its card',st+' '+f+' '+t.id);
+   for(const r of rows){const t=arriving(st).find(x=>x.id===r.dataset.train&&x.hereIndex===x.route.length-1&&!x.ring);if(t&&!upcoming(st).some(x=>x.id===t.id)&&!/^(Terminates here|Terminus)$/.test(r.querySelector('.plan-dep-dest')?.textContent.trim()))bad('terminating train not shown as Terminates here',st+' '+f)}}
+  rrPlanCloseCard()}
   // the deepest zoom (owner 2026-12-17): every feature shows, all markers in one size, none overlapping
   if(st==='Mapleriver Central'){const p_=rrPlans.get(st),b=p_._bbox;for(const lv of p_.levels){rrPlanLevel.set(st,lv);zoom=RR_PLAN_PX_PER_KM/(RR_UNITS_PER_KM*fit);const sc=fit*zoom;
    panX=W/2-(b[0]+b[2])/2*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-(b[1]+b[3])/2*sc-((H-graphHeight*sc)/2-minY*sc);rrPlaceWorld();rrDrawPlans();

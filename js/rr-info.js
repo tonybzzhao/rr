@@ -5487,8 +5487,8 @@ function rrRefreshBrand(code){
   }
  }
 }
-const RR_WRAP_SEL='.journey-from-station,.journey-to-station,.station-picto-grid .facility>span:not(.fac-icon),.route-stn,.le-side li,.service-dest,.station-name-band,.trainrow .dest,.stop-name,.journey-summary-time .station,.info-grid dd,.fac-note,.fac-detail strong,.rr-card-title,.rr-card-sub,.details-heading h2,.station-svc-name,.route-dep-dest,.jt-station,.jt-towards';
-const RR_PHONE_PLACE_SEL='.journey-from-station,.journey-to-station,.route-stn,.le-side li,.service-dest:not(.ring-dest),.station-name-band,.trainrow .dest,.stop-name:not(.stop-cont-text),.journey-summary-time .station,.route-dep-dest,.jt-station,.jt-towards';
+const RR_WRAP_SEL='.plan-dep-dest,.journey-from-station,.journey-to-station,.station-picto-grid .facility>span:not(.fac-icon),.route-stn,.le-side li,.service-dest,.station-name-band,.trainrow .dest,.stop-name,.journey-summary-time .station,.info-grid dd,.fac-note,.fac-detail strong,.rr-card-title,.rr-card-sub,.details-heading h2,.station-svc-name,.route-dep-dest,.jt-station,.jt-towards';
+const RR_PHONE_PLACE_SEL='.plan-dep-dest,.journey-from-station,.journey-to-station,.route-stn,.le-side li,.service-dest:not(.ring-dest),.station-name-band,.trainrow .dest,.stop-name:not(.stop-cont-text),.journey-summary-time .station,.route-dep-dest,.jt-station,.jt-towards';
 const rrPhoneNames = matchMedia('(max-width:750px)');
 const rrPhoneNameText = new WeakMap();
 

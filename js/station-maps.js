@@ -18,7 +18,7 @@ const rrPlanFr=(en,fr)=>rrActiveLocale==='fr'?fr:en;
 const rrPlanT=s=>rrActiveLocale==='fr'?rrFrenchText(s):s;
 const RR_PLAN_FR={'Levels':'Niveaux','Ground floor':'Rez-de-chaussée','Level 1':'Niveau 1','Level 2':'Niveau 2','Level −1':'Niveau −1','Level −2':'Niveau −2',
  'Tracks and platforms from GIS · building layout planned':'Voies et quais d’après le SIG · bâtiment projeté','Show on station map':'Voir sur le plan de la gare',
- 'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Close the station map':'Fermer le plan de la gare','Next departures':'Prochains départs','Open the station map':'Ouvrir le plan de la gare','Station map':'Plan de la gare','Platforms':'Voies','Surroundings © OpenStreetMap contributors':'Environs © les contributeurs d’OpenStreetMap','Street level':'Rez-de-chaussée','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
+ 'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Close the station map':'Fermer le plan de la gare','Next departures':'Prochains départs','Next trains':'Prochains trains','Open the station map':'Ouvrir le plan de la gare','Station map':'Plan de la gare','Platforms':'Voies','Surroundings © OpenStreetMap contributors':'Environs © les contributeurs d’OpenStreetMap','Street level':'Rez-de-chaussée','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
 {const base=rrFrenchText;rrFrenchText=function(src){const k=src?.trim();if(!k)return base(src);
  if(Object.hasOwn(RR_PLAN_FR,k))return src.replace(k,RR_PLAN_FR[k]);
  let m=/^Level (−?\d+) · (.+)$/.exec(k);if(m&&Object.hasOwn(RR_PLAN_FR,m[2]))return src.replace(k,`Niveau ${m[1]} · ${RR_PLAN_FR[m[2]]}`);
@@ -501,7 +501,7 @@ function rrPlanPlaceCard(){
 }
 function rrPlanShowCard(html,anchor){
  rrPlanCloseCard();const el=document.createElement('div');el.className='plan-card';el.innerHTML=html+`<button type="button" class="plan-card-close" aria-label="${rrPlanT('Close')}"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-ui-xmark"/></svg></button>`;
- container.append(el);rrPlanCard={el,anchor};rrPlanPlaceCard();
+ container.append(el);rrHyphenateLongWords(el);rrPlanCard={el,anchor};rrPlanPlaceCard();   // long names: words first, as everywhere
  el.querySelector('.plan-card-head')?.append(el.querySelector('.plan-card-close'));   // the close button belongs to the header row
  el.querySelector('.plan-card-close').addEventListener('click',rrPlanCloseCard);
  return el;
@@ -510,19 +510,19 @@ function rrPlanFaceAnchor(name,face){const p=rrPlans.get(name),pl=p?.platforms.f
 function rrPlanFaceCard(name,face){
  const hit=rrPlanFaceAnchor(name,face);if(!hit)return;
  rrPlanFocus={station:name,face};rrPlanLevel.set(name,hit.pl.level);
- const next=upcoming(name).filter(t=>String(rrPlatformAt(t,name))===face&&statusTone(t.status)!=='cancelled').slice(0,3);
+ // a train ending here takes its place in the list at its arrival time, "Terminates here", as British platform screens do
+ // (owner 2026-12-17); a ring lap carries on, so it is not one
+ const here=t=>String(rrPlatformAt(t,name))===face&&statusTone(t.status)!=='cancelled';
+ const next=[...upcoming(name).filter(here),...arriving(name).filter(t=>!t.ring&&t.hereIndex===t.route.length-1&&here(t))]
+  .sort((a,b)=>a.boardRel-b.boardRel||a.id.localeCompare(b.id)).slice(0,3);
  const p=rrPlans.get(name),pl=hit.pl;
  rrPlanFocus={station:name,face};
- // walking time to the nearest entrance (75 m a minute) and the step-free way
- const ents=p.pois.filter(q=>q.fac==='Entrance'),[sx,sy]=pl.label;
- const nearest=ents.reduce((b,q)=>{const d=Math.hypot(q.x-sx,q.y-sy);return !b||d<b.d?{q,d}:b},null);
- const walk=nearest?Math.max(1,Math.round(nearest.d/RR_UNITS_PER_KM*1000*1.3/75)):null;
+ // the platform's step-free way, right under its level (owner 2026-12-17: no walking time; step-free, a divider, the next trains)
  const lift=pl.level!==0&&p.links.some(k=>k.kind==='lift'&&k.levels.includes(pl.level));
- const facts=(walk?rrPlanFactBadge(rrPlanExitBadge(nearest.q),rrPlanFr(`${walk} min walk`,`${walk} min à pied`)):'')
-  +(pl.level===0?rrPlanFactBadge(rrPlanAccessBadge(),rrPlanFr('Step-free','Sans marche')):lift?rrPlanFactBadge(rrPlanAccessBadge(),rrPlanFr('Step-free by lift','Sans marche par ascenseur')):'');
- const rows=next.map(t=>`<button type="button" class="plan-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null)}</span><span class="plan-dep-train">${rrBadge(t)}<span class="plan-dep-dest">${t.ring?rrDestText(t):rrStnText(t.dest)}</span></span></button>`).join('');
- const el=rrPlanShowCard(`<div class="plan-card-head"><span class="plan-face-chip">${face}</span><strong>${rrPlanT('Platform')} ${face}</strong>${rrPlanLevelLine(pl.level,p)}</div>${facts?`<ul class="plan-facts">${facts}</ul>`:''}<h4 class="plan-card-h">${rrPlanT('Next departures')}</h4>${rows?`<div class="plan-deps">${rows}</div>`:''}${rows?'':`<p class="plan-card-none">${rrPlanT('No more departures today.')}</p>`}`,hit.xy);
- el.querySelectorAll('.plan-dep').forEach(b=>b.addEventListener('click',()=>{const t=upcoming(name).find(x=>x.id===b.dataset.train);if(t){setCurrentStation(name);chooseTrain(t)}}));
+ const step=pl.level===0?rrPlanFr('Step-free','Sans marche'):lift?rrPlanFr('Step-free by lift','Sans marche par ascenseur'):'';
+ const rows=next.map(t=>`<button type="button" class="plan-dep" data-train="${t.id}"><span class="route-dep-time">${stopTimeMarkup(t,t.hereIndex,null,!!t.isArrival)}</span><span class="plan-dep-train">${rrBadge(t)}<span class="plan-dep-dest"><span>${t.isArrival?rrPlanFr('Terminates here','Terminus'):t.ring?rrDestText(t):rrStnText(t.dest)}</span></span></span></button>`).join('');
+ const el=rrPlanShowCard(`<div class="plan-card-head"><span class="plan-face-chip">${face}</span><strong>${rrPlanT('Platform')} ${face}</strong>${rrPlanLevelLine(pl.level,p)}${step?`<span class="plan-card-step">${rrPlanAccessBadge()}<span>${step}</span></span>`:''}</div><h4 class="plan-card-h">${rrPlanT('Next trains')}</h4>${rows?`<div class="plan-deps">${rows}</div>`:''}${rows?'':`<p class="plan-card-none">${rrPlanT('No more departures today.')}</p>`}`,hit.xy);
+ el.querySelectorAll('.plan-dep').forEach(b=>b.addEventListener('click',()=>{const t=upcoming(name).find(x=>x.id===b.dataset.train)||arriving(name).find(x=>x.id===b.dataset.train);if(t){setCurrentStation(name);chooseTrain(t)}}));
  rrDrawPlans();
 }
 function rrPlanPoiCard(name,poi){

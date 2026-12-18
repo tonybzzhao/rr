@@ -1924,7 +1924,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
  border-radius:var(--rr-radius-card);background:var(--surface);color:var(--ink);box-shadow:var(--rr-card-shadow);font-size:var(--fs-body);font-weight:var(--fw-regular)}
 .plan-card>*{margin:0}
 .plan-card-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;align-items:center}
-.plan-card-head>:is(.plan-face-chip,.plan-poi-chip,.plan-exit-chip){--badge-h:28px;--badge-fs:var(--fs-primary);--badge-fs-sub:var(--fs-small);grid-column:1;grid-row:1/3}
+.plan-card-head>:is(.plan-face-chip,.plan-poi-chip,.plan-exit-chip){--badge-h:28px;--badge-fs:var(--fs-primary);--badge-fs-sub:var(--fs-small);grid-column:1;grid-row:1/3;align-self:center}   /* centred on the title and level lines; a third line (step-free) hangs below (owner 2026-12-17) */
 .plan-card-head strong{grid-column:2;grid-row:1;align-self:end;font-size:var(--fs-primary);font-weight:var(--fw-bold);line-height:20px;color:var(--ink-strong)}
 .plan-card-level{grid-column:2;grid-row:2;align-self:start;display:flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:var(--fs-small);line-height:16px}
 .plan-card-level>.plan-lv-chip,.fac-levels>.plan-lv-chip{--badge-h:16px;--badge-fs:var(--fs-caption);padding:0 4px}   /* one level badge: a caption's height wherever it labels a row or card (owner 2026-12-17) */
@@ -1946,7 +1946,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dep{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;width:100%;min-height:0;padding:4px 0;border:0;background:none;color:inherit;font:inherit;font-size:var(--fs-small);text-align:left;cursor:pointer}
 .plan-dep>.service{justify-self:start}
 .plan-dep:hover .plan-dep-dest{text-decoration:underline}
-.plan-dep-dest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-dep-dest{white-space:normal}   /* a long name takes a second line, words first (owner 2026-12-17) */
 /* accessibility plate in the facility list: the badge at the list's 24 px pictogram size (beats the list's svg sizing) */
 /* the accessibility plate standard (owner 2026-12-17): the badge family's corner (6/22), artwork 36/40 of the
    plate, and in dark theme a native white ring 1.5625/40 inside the edge; light theme no ring (the svg ring is gone) */
@@ -2031,7 +2031,15 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 
 /* next departures (owner 2026-12-17 "where is delayed time smaller treatment like before? even spacing"): a late train shows its
    due time small and struck through over the expected time in its box, as the departure board does; every row the same pitch */
-.plan-dep{min-height:40px;padding:0!important}
+.plan-dep{min-height:40px;padding:4px 0!important;align-items:start}   /* next trains (owner 2026-12-17): one 40 px pitch, so the
+   train badges sit evenly apart; time, badge and the name, one line or two, on one centreline; a name too long for two lines
+   ends in an ellipsis */
+.plan-dep-train{align-items:flex-start}
+.plan-dep .service{margin-top:5px}
+.plan-dep .route-dep-time{margin-top:8px}
+.plan-dep .route-dep-time:has(.time-delayed){margin-top:7px}
+.plan-dep .plan-dep-dest{display:flex;align-items:center;min-height:32px;white-space:normal}
+.plan-dep-dest>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .plan-dep .time-delayed{position:relative;display:inline-flex}   /* the expected time on the train badge's centreline, the due time over it */
 .plan-dep .time-delayed .scheduled-time{position:absolute;left:0;bottom:calc(100% + 1px)}   /* flush with the box, as the timetable (owner 2026-12-17) */
 .plan-dep .time-delayed .scheduled-time,.plan-dep .time-delayed .scheduled-time .time-primary{font-size:var(--fs-legal)!important;line-height:11px!important;color:var(--text-faint);text-decoration:line-through;text-decoration-thickness:1px}
@@ -2043,3 +2051,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .fac-loc-line{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:0}
 .fac-loc-line>b,.fac-detail .fac-vendor .fac-loc-name .fac-loc-line>b{display:inline}
 .fac-loc-name>small{display:block}
+
+/* the platform card's step-free line sits right under its level line, in the title's column (owner 2026-12-17) */
+.plan-card-step{grid-column:2;grid-row:3;display:flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:var(--fs-small);line-height:16px}
+.plan-card-step>.plan-poi-chip{--badge-h:16px;flex:none}
