@@ -154,6 +154,39 @@
    if(got[0]){const cls=app.className;got[0].click();if(!(rrPlanFocus?.station===name&&rrPlanFocus.door===+got[0].dataset.door))bad('way-out square does not open its way out',name);
     rrPlanExit?.();rrSetPhoneView(cls.split(' ').includes('phone-map'),false);app.className=cls}}   // back to the panel the audit was on (a phone opens the map)
   out.counts['way-out squares checked']=nw}
+// rings on whole device pixels (owner 2026-12-18 "why ring width is uneven? IC as well"): every inset ring in the style sheets is
+// a --ring-* token, --dp is this screen's device pixel, and every drawn ring (outlined badges, the selected row) is a whole
+// number of device pixels wide
+{let nr=0;const dpr=devicePixelRatio;
+  for(const sh of document.styleSheets){let rules;try{rules=sh.cssRules}catch(e){continue}
+   const walk=L=>{for(const r of L){if(r.cssRules)walk(r.cssRules);const v=r.style?.getPropertyValue('box-shadow');
+    if(v&&/\binset\s+0(px)?\s+0(px)?\s+0(px)?\s+(?!0)/.test(v)){nr++;if(!/^inset 0 0 0 var\(--ring-[a-z]+\)/.test(v.trim()))bad('inset ring not on a --ring-* token',(r.selectorText||'').slice(0,80)+': '+v)}}};walk(rules)}
+  if(Math.abs(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dp'))*dpr-1)>.001)bad('--dp is not one device pixel',getComputedStyle(document.documentElement).getPropertyValue('--dp')+' at '+dpr);
+  const st0=currentStation;setViewMode('departures');for(const s of LABELS.slice(0,12)){setCurrentStation(s);for(const b of document.querySelectorAll('#board .rr-ic-outline')){const w=parseFloat(/([\d.]+)px inset$/.exec(getComputedStyle(b).boxShadow)?.[1]);nr++;   // "rgb(…) 0px 0px 0px 1.5px inset"
+   if(!(w>0)||Math.abs(w*dpr-Math.round(w*dpr))>.02)bad('ring not on whole device pixels',s+' '+b.textContent+': '+getComputedStyle(b).boxShadow+' at '+dpr)}}
+  if(st0)setCurrentStation(st0);out.counts['rings on device pixels checked']=nr}
+// a sign plate keeps its own pictogram colour wherever it is drawn (owner 2026-12-18, a bus plate drawn with a black pictogram in
+// the bus station's panel: "prevent this kind of issue"): no list, panel or card rule recolours a plate's pictogram. Every plate
+// in Station information, and in every facility panel it opens, shows its pictogram in the plate's own ink (the RR mark and
+// statutory signs draw their own colours)
+{let np=0;const chk=w=>{for(const pl of detail.querySelectorAll('.plan-poi-chip,.fac-plate')){const sv=pl.querySelector(':scope>svg');if(!sv||pl.matches('.is-rr,.is-own')||!pl.getClientRects().length)continue;np++;
+   const a=getComputedStyle(pl).color,b=getComputedStyle(sv).color;if(a!==b)bad('sign plate pictogram recoloured',w+': '+pl.className+' '+b+' on a plate of '+a)}};
+  for(const name of [...rrPlans.keys()]){setCurrentStation(name);fillStationInfo(name);chk(name);
+   for(const r of detail.querySelectorAll('.station-facilities .fac-locatable,.station-facilities .has-hours')){const cls=app.className;r.click();
+    if(app.classList.contains('phone-map')||rrPlanMode){rrPlanExit?.();rrSetPhoneView(cls.split(' ').includes('phone-map'),false);app.className=cls;continue}
+    chk(name+' panel');if(r.nextElementSibling?.matches('.fac-detail'))r.click()}}
+  out.counts['sign plate pictograms checked']=np}
+// on a phone every facility row opens its panel first (owner 2026-12-18 "use A"): no row jumps to the map; every panel of a row
+// the map knows has the way on to it - "Show on station map" or its list of places
+{let nf=0;if(matchMedia('(max-width:750px)').matches)for(const name of [...rrPlans.keys()]){setCurrentStation(name);fillStationInfo(name);
+   for(const r of detail.querySelectorAll('.station-facilities .fac-locatable')){const cls=app.className;r.click();nf++;
+    const pn=r.nextElementSibling?.matches('.fac-detail')?r.nextElementSibling:null;
+    if(app.classList.contains('phone-map')||rrPlanMode){bad('facility row jumps to the map on a phone',name+': '+r.textContent.trim().slice(0,40));rrPlanExit?.();rrSetPhoneView(false,false);app.className=cls;continue}
+    if(!pn)bad('facility row opens no panel on a phone',name+': '+r.textContent.trim().slice(0,40));
+    else if(!pn.querySelector('.fac-map-link,.fac-loc'))bad('facility panel without its way to the map',name+': '+r.textContent.trim().slice(0,40));
+    if(r.getAttribute('aria-expanded')!=='true')bad('facility row panel not marked expanded',name+': '+r.textContent.trim().slice(0,40));
+    if(pn)r.click()}}
+  out.counts['facility panels on a phone checked']=nf}
 // every facility sits in exactly one named group (owner 2026-12-17 regrouping, after db.info)
 {let nf=0;for(const x of STATIONS.slice(0,40)){fillStationInfo(x.name);const fac=detail.querySelector('.station-facilities');if(!fac){bad('station without a Facilities card',x.name);continue}
   const subs=[...fac.querySelectorAll('.rr-card-sub')].map(h=>h.textContent);if(subs.some(t=>/^(Standard|Additional|Help and services)$/.test(t)))bad('old facility group name',x.name+': '+subs.join(' / '));

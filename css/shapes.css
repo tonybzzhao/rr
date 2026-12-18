@@ -96,7 +96,7 @@ body,.app{background:var(--rr-canvas)}
  .trainrow:hover,.journey-row:hover{--rr-card-fill:var(--rr-card-hover)}
 }
 .trainrow.selected,.journey-row.selected{
- --rr-card-fill:var(--rr-card-selection);box-shadow:inset 0 0 0 2px var(--ui)!important
+ --rr-card-fill:var(--rr-card-selection);box-shadow:inset 0 0 0 var(--ring-select) var(--ui)!important
 }
 .trainrow::before,.journey-row::before{display:none!important}
 .rr-day-divider{border:0!important;background:transparent!important;padding:6px var(--rr-card-pad) 8px!important}
@@ -613,7 +613,7 @@ body,.app{background:var(--rr-canvas)}
 .fac-dot.open{background:var(--status-on-time)}
 .fac-detail{grid-column:1 / -1;border-radius:var(--rr-radius-control);background:var(--rr-canvas);padding:12px 14px;margin-top:-4px}
 .fac-detail-head{display:flex;align-items:center;gap:10px}
-.fac-detail-icon svg{width:28px;height:28px;display:block;fill:currentColor;color:var(--ink)}
+.fac-detail-icon>svg{width:28px;height:28px;display:block;fill:currentColor;color:var(--ink)}   /* a bare pictogram only: a sign plate keeps its own pictogram colour (owner 2026-12-18) */
 .fac-detail-icon .fac-rr{color:var(--rr)}
 .fac-detail-head strong{display:block;font-size:14px;font-weight:700;color:var(--ink-strong)}
 .fac-status{display:block;font-size:12px;font-weight:500;color:var(--muted-slate)}
@@ -913,6 +913,12 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    Same weight (bold), same corner, same outline weight relative to the letters (.125em) in every tier;
    squares (single-letter Local lines) are as wide as they are tall. These rules come last and win over older per-view sizes. */
 :root{--badge-s-fs:12px;--badge-s-h:22px;--badge-s-px:6px;--badge-l-fs:20px;--badge-l-h:40px;--badge-l-px:11px;--badge-outline:.125em}
+/* Rings land on whole device pixels (owner 2026-12-18 "why ring width is uneven?"): an inset ring of 1.5 px is 4.5 device pixels on
+   a phone, and Safari rounds its inner edge one way at the top and the other at the bottom (4 and 5). --dp is one device pixel
+   (rr-info.js sets it from devicePixelRatio); every inset ring is one of these tokens (site audit) */
+:root{--dp:.5px;--ring-badge:var(--badge-outline);--ring-ui:1.5px;--ring-select:2px;--ring-plate:calc(var(--plate-edge)*var(--badge-h)*1.5625/40)}
+@supports (width:round(nearest,1px,1px)){:root{--ring-badge:round(nearest,var(--badge-outline),var(--dp));--ring-ui:round(nearest,1.5px,var(--dp));
+ --ring-select:round(nearest,2px,var(--dp));--ring-plate:round(nearest,calc(var(--plate-edge)*var(--badge-h)*1.5625/40),var(--dp))}}
 @media(max-width:750px){:root{--badge-l-fs:18px;--badge-l-h:36px;--badge-l-px:10px}}
 .service.service,.train-number.train-number{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;
  font-weight:700!important;line-height:1!important;letter-spacing:0!important;white-space:nowrap!important;min-height:0!important;max-width:none!important}
@@ -921,7 +927,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .service.service-square{width:var(--badge-s-h)!important;padding:0!important;aspect-ratio:1/1}
 .train-number.service-square,.route-hero .route-badges .service.service-square{width:var(--badge-l-h)!important;padding:0!important;aspect-ratio:1/1}
 .service.rr-ic-outline,.train-number.rr-ic-outline,
-:root[data-theme="dark"] .service.rr-ic-outline,:root[data-theme="dark"] .train-number.rr-ic-outline{box-shadow:inset 0 0 0 var(--badge-outline) var(--service-color,var(--main))!important}
+:root[data-theme="dark"] .service.rr-ic-outline,:root[data-theme="dark"] .train-number.rr-ic-outline{box-shadow:inset 0 0 0 var(--ring-badge) var(--service-color,var(--main))!important}
 
 /* ===== Type tiers (site-wide; user 2026-11-20: tiers of font size and weight, no one-off sizes) =====
    display 28  big numbers (journey summary times, formation car)      hero 21  the subject of a details page
@@ -1136,7 +1142,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .board-controls .station-tabs .board-tab{height:34px!important;min-height:34px!important;border-radius:7px!important;border:0!important}
 .board-controls .service-filter{gap:6px!important;height:auto!important}
 .board-controls .service-chip{height:30px!important;border-radius:15px!important;font-size:var(--fs-small)!important}
-.board-controls .service-chip[data-filter="all"].active{background:transparent!important;color:var(--ink-strong)!important;box-shadow:inset 0 0 0 1.5px var(--ink-strong)!important}
+.board-controls .service-chip[data-filter="all"].active{background:transparent!important;color:var(--ink-strong)!important;box-shadow:inset 0 0 0 var(--ring-ui) var(--ink-strong)!important}
 /* station header: the name and the reset button share one row, centred on each other (user 2026-11-20: the button sat high) */
 #stationPanel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
 #stationPanel>*{grid-column:1/-1}
@@ -1210,7 +1216,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .jt-card-head{position:relative}
 .jt-status{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%}   /* the badge goes under the status only when the two do not fit on one line */
 .rr-alert-badge{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:22px;padding:0;border:0;border-radius:var(--rr-radius-badge);background:var(--rr-alert-bg);color:var(--rr-alert-color);cursor:pointer}
-.rr-alert-badge:hover{box-shadow:inset 0 0 0 1.5px var(--rr-alert-color)}
+.rr-alert-badge:hover{box-shadow:inset 0 0 0 var(--ring-ui) var(--rr-alert-color)}
 .rr-alert-badge .rr-alert-icon{flex:0 0 16px;width:16px;height:16px;margin:0}
 
 /* text for screen readers only (the journey's change row: the station is named on the rows around it, user 2026-11-22) */
@@ -1501,7 +1507,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* Match the inset rule to the alert badge. The text occupies its own row. */
 .jt-status .rr-alert-tip .rr-alert-badge{position:relative;font-size:var(--badge-s-fs);height:var(--badge-s-h);width:var(--badge-s-h)}
 .jt-status .rr-alert-tip .rr-alert-badge::before{content:"";position:absolute;inset:-4px}
-.jt-status .rr-alert-tip .rr-alert-badge:is(:hover,[aria-expanded=true]){box-shadow:inset 0 0 0 var(--badge-outline) currentColor}
+.jt-status .rr-alert-tip .rr-alert-badge:is(:hover,[aria-expanded=true]){box-shadow:inset 0 0 0 var(--ring-badge) currentColor}
 .jt-status .rr-alert-tip .rr-alert-badge:focus-visible{outline:2px solid var(--ui);outline-offset:2px}
 .jt-card .jt-notice{margin:8px 0 0;padding-inline-start:8px;border-inline-start:2px solid var(--rr-alert-color);font-weight:var(--fw-regular);font-size:var(--fs-small);line-height:1.4;color:var(--muted-slate);overflow-wrap:anywhere}
 .jt-card .jt-notice[hidden]{display:none}
@@ -1957,7 +1963,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    plate, and in dark theme a native white ring 1.5625/40 inside the edge; light theme no ring (the svg ring is gone) */
 .plan-poi-chip.is-access{border-radius:calc(var(--badge-h)*6/22);   /* the badge family's one corner (owner 2026-12-17) */
  
- box-shadow:inset 0 0 0 calc(var(--plate-edge)*var(--badge-h)*1.5625/40) var(--wayfind-on)}   /* inset shadow keeps the exact width; an outline rounds down to whole device pixels */   /* native ring inside the edge: 1.5625/40 of the plate, dark theme only (owner 2026-12-17) */
+ box-shadow:inset 0 0 0 var(--ring-plate) var(--wayfind-on)}   /* an inset ring, on whole device pixels (--ring-plate) */   /* native ring inside the edge: 1.5625/40 of the plate, dark theme only (owner 2026-12-17) */
 .plan-poi-chip.is-access svg{width:calc(var(--badge-h)*36/40);height:calc(var(--badge-h)*36/40)}
 .fac-access,.fac-plate{--badge-h:var(--row-icon);flex:none}
 /* a plate owns its glyph (owner 2026-12-17 "are you sure you are using me 001F5A 1E1E1E"): white on every

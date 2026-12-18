@@ -712,8 +712,9 @@ function rrPlanDirectory(name){
   onward=fac.querySelector('.station-onward')}
  onward?.querySelectorAll('.station-conn').forEach(r=>{const c=p.connections?.find(q=>q.mode===(r.dataset.planConn||r.dataset.mode));if(!c)return;
   {const nm=r.querySelector('.station-svc-name');nm?.insertAdjacentHTML('beforeend',rrPlanLevelBadges([c.level]));if(nm&&nm.children.length===2)nm.classList.add('svc-one-line')}   // only a level to say: on the name's line (owner 2026-12-17)
-  r.classList.add('fac-locatable');r.setAttribute('role','button');r.tabIndex=0;
-  const go=()=>rrPlanToggle({station:name,conn:c.mode},()=>rrOpenStationPlan(name,{conn:c.mode}));r.addEventListener('click',go);r.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
+  r.classList.add('fac-locatable');r.setAttribute('role','button');r.tabIndex=0;if(rrPlanPhone())r.setAttribute('aria-expanded','false');
+  const go=()=>rrPlanPhone()?rrPlanFacPanel(r,rrPlanOnePanel(r,r.querySelector('.station-svc-name>span')?.textContent||c.mode,null,c.level,`data-conn-map="${c.mode}"`))
+   :rrPlanToggle({station:name,conn:c.mode},()=>rrOpenStationPlan(name,{conn:c.mode}));r.addEventListener('click',go);r.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
  // then the map's way in and the platforms, above the groups
  const faces=[...new Set(p.platforms.flatMap(x=>x.faces))].sort((a,b)=>(parseInt(a)||99)-(parseInt(b)||99)||a.localeCompare(b));
  fac.classList.add('plan-dir');
@@ -796,18 +797,16 @@ function rrStationBoard(name){
   {const V=rrPlanLocs(name,hit.fac).filter(q=>q.hours);   // a facility of businesses without station hours (Restaurant): its row opens the businesses' card
    if(V.length&&tile.tagName==='DIV'){tile.classList.add('fac-locatable','has-locs');tile.setAttribute('role','button');tile.tabIndex=0;tile.setAttribute('aria-expanded','false');
     if(!tile.querySelector('.fac-dot'))tile.insertAdjacentHTML('beforeend',`<i class="fac-dot${V.some(v=>rrOpenStatus(v.hours).open)?' open':''}" aria-hidden="true"></i>`);
-    const go=()=>{const grid=tile.parentElement,was=tile.getAttribute('aria-expanded')==='true';
-     grid.querySelectorAll('.fac-detail').forEach(x=>x.remove());grid.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));
-     if(was)return;tile.insertAdjacentHTML('afterend',rrFacilityDetail(hit.fac,V[0].hours));tile.setAttribute('aria-expanded','true')};
+    const go=()=>rrPlanFacPanel(tile,rrFacilityDetail(hit.fac,V[0].hours));
     tile.addEventListener('click',go);tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});return}}
   const locs=tile.tagName==='DIV'?rrPlanLocList(name,hit.fac,null):'';
   if(locs){tile.classList.add('fac-locatable','has-locs');tile.setAttribute('role','button');tile.tabIndex=0;tile.setAttribute('aria-expanded','false');
-   const go=()=>{const grid=tile.parentElement,was=tile.getAttribute('aria-expanded')==='true';
-    grid.querySelectorAll('.fac-detail').forEach(x=>x.remove());grid.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));
-    if(was)return;tile.insertAdjacentHTML('afterend',`<div class="fac-detail fac-locs-panel">${locs}</div>`);tile.setAttribute('aria-expanded','true')};
+   const go=()=>rrPlanFacPanel(tile,`<div class="fac-detail fac-locs-panel">${locs}</div>`);
    tile.addEventListener('click',go);tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})}
   else if(tile.tagName==='DIV'){tile.classList.add('fac-locatable');tile.setAttribute('role','button');tile.tabIndex=0;
-   const go=()=>{const m={'Cycle parking':'cycle','Car park':'car'}[hit.fac];rrPlanToggle(m?{station:name,conn:m}:{station:name,fac:hit.fac},()=>rrOpenStationPlan(name,{fac:hit.fac}))};tile.addEventListener('click',go);tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})}});
+   if(rrPlanPhone())tile.setAttribute('aria-expanded','false');
+   const go=()=>{if(rrPlanPhone())return rrPlanFacPanel(tile,rrPlanOnePanel(tile,tile.title,tile.querySelector('.fac-name')?.dataset.rrFr,lvs[0],`data-fac-map="${hit.fac}"`));
+    const m={'Cycle parking':'cycle','Car park':'car'}[hit.fac];rrPlanToggle(m?{station:name,conn:m}:{station:name,fac:hit.fac},()=>rrOpenStationPlan(name,{fac:hit.fac}))};tile.addEventListener('click',go);tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})}});
 }}
 // Where a facility is found in several places (owner 2026-12-17, as db.info): its row opens a list of every place - level,
 // where it is in words (the builder's `where`, from the plan's named areas, platforms and way outs) and, on the right, whether
@@ -828,6 +827,17 @@ function rrPlanVendorList(name,fac){
  const L=rrPlanLocs(name,fac),fr=rrActiveLocale==='fr';
  return `<ul class="fac-locs fac-vendors">${L.map((q,i)=>({q,i})).filter(({q})=>q.hours).map(({q,i})=>{const st=rrOpenStatus(q.hours);
   return `<li><button type="button" class="fac-loc fac-vendor" data-fac-loc="${fac}" data-at="${i}">${rrPlanVendorBadge(q,fac)}<span class="fac-loc-name"><span class="fac-loc-line"><b>${q.vendor}</b>${rrPlanLevelBadge(q.level)}</span><small class="fac-vendor-sub"><span data-rr-fr="${q.kind?q.kind[1]:q.where?.[1]||''}">${q.kind?q.kind[0]:q.where?.[0]||''}</span> · <span data-rr-fr="${rrPlanShortStatus(q.hours)[1]}">${rrPlanShortStatus(q.hours)[0]}</span></small></span><i class="fac-dot${st.open?' open':''}" aria-hidden="true"></i></button></li>`}).join('')}</ul>`}
+// Every facility row opens its panel first on a phone (owner 2026-12-18 "use A", after "why some facilities when clicked jumped
+// to maps some shows show on station map button?"): the map is one tap further, on the panel's "Show on station map" or a place
+// in its list. On a wider screen the map sits beside the list, so a one-place row still shows it there at once.
+const rrPlanPhone=()=>matchMedia('(max-width:750px)').matches;
+function rrPlanFacPanel(tile,html){   // open a row's panel under it, folding any other in its group; a second tap folds it
+ const grid=tile.parentElement,was=tile.getAttribute('aria-expanded')==='true';
+ grid.querySelectorAll('.fac-detail').forEach(x=>x.remove());grid.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));
+ if(was)return;tile.insertAdjacentHTML('afterend',html);tile.setAttribute('aria-expanded','true')}
+function rrPlanOnePanel(tile,en,fr,level,map){   // a one-place row's panel: its sign, its name, its level line (as the map card's), the map link
+ const icon=tile.querySelector('.fac-icon')?.innerHTML??tile.querySelector('.station-conn-icon')?.outerHTML??'';
+ return `<div class="fac-detail fac-one-panel"><div class="fac-detail-head"><span class="fac-detail-icon">${icon}</span><div><strong${fr?` data-rr-fr="${fr}"`:''}>${en}</strong>${level!=null?rrPlanLevelLine(level,rrPlans.get(rrFacStation||currentStation)):''}</div></div><button type="button" class="fac-map-link" ${map}>Show on station map</button></div>`}
 function rrPlanLocList(name,fac,hours){
  const p=rrPlans.get(name),L=p?rrPlanLocs(name,fac):[];if(L.length<2||!L.every(q=>q.where))return '';
  const top=q=>q.level??Math.max(...q.levels);
@@ -855,6 +865,7 @@ function rrPlanLocList(name,fac,hours){
 }}
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('[data-fac-map]');if(b){e.preventDefault();rrOpenStationPlan(rrFacStation,{fac:b.dataset.facMap});return}
+ {const c=e.target.closest?.('[data-conn-map]');if(c){e.preventDefault();rrOpenStationPlan(rrFacStation||currentStation,{conn:c.dataset.connMap});return}}
 // a facility with opening hours: one tap opens its hours AND shows it on the map beside them (owner 2026-12-17: "both map
 // action + show hours card"); on a phone the map would cover the hours, so there the panel keeps its map link
  if(e.target.closest?.('.station-facilities'))setTimeout(rrPlanSyncList,0);   // open or fold: the map follows
