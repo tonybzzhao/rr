@@ -9,6 +9,7 @@ const RR_PLAN_SHOW_PX_PER_KM=180;      // the plan fades in from here (the netwo
 const RR_PLAN_DETAIL_PX_PER_KM=1500;   // platform section letters from here
 const RR_PLAN_POI_PX_PER_KM=2000;      // secondary facility symbols from here; platforms, way outs, connections and primary facilities show at every zoom (owner 2026-12-18 "why no icon when fully zoomed out?"), as DB Info shows platforms and exits first
 // shown on the map at facility zoom; the rest appear when located from Station information (DB Info: key services first)
+const RR_PLAN_OPEN_SPACE=new Set(['building','concourse','underpass','footbridge','mezzanine']);   // walkable open space: merged where connected
 const RR_PLAN_FOCUS_GROW=1.27;   // the marker in focus grows rather than taking an outline: one solid plate, as a sign (owner 2026-12-17)
 const RR_PLAN_CORE=new Set(['Information','RR Services','Ticket machines','Toilet','Accessible Toilet','Changing Places','Café','Restaurant','Left luggage','First Class lounge','City check-in','Police','First aid']);
 const rrPlans=new Map(Object.entries(typeof RR_STATION_PLANS==='undefined'?{}:RR_STATION_PLANS));
@@ -216,7 +217,12 @@ function rrDrawPlans(ks=1){
    if(lv<0&&sr?.rail?.tunnel)add(pg,'path',{d:sr.rail.tunnel,class:'plan-surr-tunnel is-below'});
    for(const b of (p.boxes||[]).filter(here)){add(pg,'path',{d:b.d,class:'plan-ug-wall','stroke-width':b.w+.012});add(pg,'path',{d:b.d,class:'plan-ug-box','stroke-width':b.w})}}
   {const biz=new Map(p.pois.filter(q=>q.unit!=null).map(q=>[q.unit,q]));   // a shop or food unit is its business's marker (owner 2026-12-17)
-   p.areas.forEach((a,ai)=>{if(!here(a))return;const q=biz.get(ai),fq=q&&rrPlanFocus?.station===name&&rrPlanFocus.fac===q.fac&&(rrPlanFocus.at==null||rrPlanLocs(name,q.fac).indexOf(q)===rrPlanFocus.at);
+   // connected open space is one space (owner 2026-12-18 "if connected open space, merge these shapes instead of purely juxtaposing
+   // them"): every hall, concourse, passage, footbridge and mezzanine of the floor is drawn outlines first, then fills on top, so
+   // where two meet or overlap the seam is covered and only the outer edge of the whole space shows
+   const open=(a,ai)=>here(a)&&!biz.has(ai)&&RR_PLAN_OPEN_SPACE.has(a.kind);
+   for(const pass of ['edge','fill'])p.areas.forEach((a,ai)=>{if(open(a,ai))add(pg,'path',{d:a.d,class:pass==='edge'?'plan-open-edge':`plan-area plan-${a.kind} plan-open-fill`})});
+   p.areas.forEach((a,ai)=>{if(!here(a)||open(a,ai))return;const q=biz.get(ai),fq=q&&rrPlanFocus?.station===name&&rrPlanFocus.fac===q.fac&&(rrPlanFocus.at==null||rrPlanLocs(name,q.fac).indexOf(q)===rrPlanFocus.at);
     const el=add(pg,'path',{d:a.d,class:`plan-area plan-${a.kind}${q?' plan-biz':''}${fq?' is-focus':''}`});
     if(q){el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label',q.vendor);
      const open=e=>{e.stopPropagation();rrPlanToggle(rrPlanPoiSel(name,q),()=>rrPlanPoiCard(name,q))};el.addEventListener('click',open);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(e)}})}})}
@@ -255,14 +261,42 @@ function rrDrawPlans(ks=1){
    for(const m of [.6,.9,1.2,1.6,2])for(let i=0;i<12;i++){const a=i*Math.PI/6,x=q.x+Math.cos(a)*r0*m,y=q.y+Math.sin(a)*r0*m;if(fits(x,y,w,h))return {x,y}}
    if(q.x>w&&q.y>h&&q.x<W-w&&q.y<H-h)rrPlanDropped.push(name+'|'+lv+'|'+wk(q));return null};   // on screen yet unplaced: counted (audit)
   const plats=p.platforms.filter(x=>x.level===lv);   // one order whatever is selected
-  for(const pl of plats){
+  // platform numbers in one row (owner 2026-12-18 "platform number here and there. make non-location-specific markers organized"):
+  // a number marks a whole platform, not a place on it, so every sign of the level sits where its platform crosses one common line
+  // across the tracks (a row when the tracks run up the view, a column when they run across). The line keeps its place on the map
+  // (the middle of the planned spots) and moves only in whole steps: when a sign would leave the view, lie under a map control, or
+  // cover a marker that is a real place (a lift, a way out, a section letter), which then keeps its true place
+  const row=(()=>{if(plats.length<2||plats.some(pl=>!pl.axis?.length))return null;
+   const ax=plats.map(pl=>pl.axis.map(c=>S_(...c)));let dx=0,dy=0;for(const q of ax){dx+=Math.abs(q.at(-1).x-q[0].x);dy+=Math.abs(q.at(-1).y-q[0].y)}
+   const K=dy>=dx?'y':'x',U=K==='y'?'x':'y',ext=K==='y'?H:W,bh=26*bs,box=pl=>[(pl.faces.length*24+4)*bs,bh];
+   const cross=(q,v)=>{for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i];if(a[K]!==b[K]&&(a[K]-v)*(b[K]-v)<=0){const t=(v-a[K])/(b[K]-a[K]);return {[U]:a[U]+t*(b[U]-a[U]),[K]:v}}}return null};
+   const over=(a,b)=>Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.y-b.y)<(a.h+b.h)/2;
+   const free=r=>!(r.x-r.w/2<4||r.y-r.h/2<4||r.x+r.w/2>W-4||r.y+r.h/2>H-4||taken.some(t=>over(r,t)));
+   const real=[...p.pois.filter(q=>q.level===lv&&q.unit==null).map(q=>S_(q.x,q.y)),...plats.flatMap(pl=>pl.sections.map(q=>S_(q.x,q.y)))];
+   // home: the middle of the stretch every platform runs along, fixed on the map
+   const lo=Math.max(...ax.map(q=>Math.min(...q.map(c=>c[K])))),hi=Math.min(...ax.map(q=>Math.max(...q.map(c=>c[K])))),
+    v0=lo<=hi?(lo+hi)/2:plats.map(pl=>S_(...pl.label)[K]).sort((a,b)=>a-b)[plats.length>>1],step=bh+4*bs;
+   const ns=[];for(let n=Math.ceil((bh-v0)/step);n<=Math.floor((ext-bh-v0)/step);n++)ns.push(n);ns.sort((a,b)=>Math.abs(a)-Math.abs(b)||a-b);
+   // one row; where neighbours have no room side by side, k rows (up to eight) one sign apart, platforms taking the rows in turn across the tracks
+   const order=ax.map((q,i)=>i).sort((a,b)=>{const ca=cross(ax[a],v0),cb=cross(ax[b],v0);return (ca?.[U]??0)-(cb?.[U]??0)});
+   for(const k of [1,2,3,4,5,6,7,8]){let best=null;
+    for(const n of ns){const at=new Array(plats.length).fill(null),put=[];let ok=true;
+     for(const [r,i] of order.entries()){const c=cross(ax[i],v0+(n+r%k)*step);if(!c)continue;const [w,h]=box(plats[i]),b={x:c.x,y:c.y,w,h};
+      if(!free(b)||put.some(t=>over(b,t))){ok=false;break}put.push(b);at[i]=c}
+     if(!ok)continue;
+     const miss=at.filter(c=>!c).length,hits=put.reduce((m,b)=>m+real.filter(r=>Math.abs(r.x-b.x)<b.w/2+11*bs&&Math.abs(r.y-b.y)<b.h/2+11*bs).length,0),sc=miss*1e3+hits*3+Math.abs(n);
+     if(!best||sc<best.sc)best={sc,at};if(!miss&&!hits)break}
+    if(best&&best.sc<1e3)return best.at}
+   return null})();
+  rrPlanSignRow=row&&{station:name,level:lv,faces:plats.map((pl,i)=>row[i]&&pl.faces[0]).filter(Boolean)};   // audit: the platforms whose number is on the row
+  for(const [pi,pl] of plats.entries()){
    // one sign per platform, faces side by side as on an island platform's sign (DB/SBB style); signs never overlap: each
    // takes its planned spot or, if that is taken, the nearest free section along its own platform
    {const w=24,n=pl.faces.length,x0=-n*w/2,bw=(n*w+4)*bs,bh=26*bs;
     const c0=S_(...pl.label),alt=pl.sections.map(q=>S_(q.x,q.y)).sort((a,b)=>Math.hypot(a.x-c0.x,a.y-c0.y)-Math.hypot(b.x-c0.x,b.y-c0.y));
     const near=[c0,...alt],beside=near.flatMap(q=>[[0,-bh],[0,bh],[-bw,0],[bw,0]].map(([dx,dy])=>({x:q.x+dx,y:q.y+dy})));   // along the platform, else just beside it
     // no free spot: keep the planned spot unless it lies under a map control (a platform at the edge of the view: pan to it)
-    const s=[...near,...beside].find(q=>fits(q.x,q.y,bw,bh))||(ctlN.some(r=>Math.abs(c0.x-r.x)<(bw+r.w)/2&&Math.abs(c0.y-r.y)<(bh+r.h)/2)?null:(taken.push({x:c0.x,y:c0.y,w:bw,h:bh}),c0));
+    const s=(row?.[pi]&&(taken.push({x:row[pi].x,y:row[pi].y,w:bw,h:bh}),row[pi]))||[...near,...beside].find(q=>fits(q.x,q.y,bw,bh))||(ctlN.some(r=>Math.abs(c0.x-r.x)<(bw+r.w)/2&&Math.abs(c0.y-r.y)<(bh+r.h)/2)?null:(taken.push({x:c0.x,y:c0.y,w:bw,h:bh}),c0));
     if(!s)continue;
     const sign=add(lab,'g',{class:'plan-sign'+cls(pl.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${bs})`});
     for(const [i,f] of pl.faces.entries()){const focus=rrPlanFocus?.station===name&&rrPlanFocus.face===f;
@@ -341,6 +375,13 @@ function rrDrawPlans(ks=1){
  lab.querySelectorAll(':scope>.is-focus').forEach(e=>{lab.append(e);   // the selected marker on top of its neighbours,
   // grown as a whole (plate, pictogram and number): a CSS transform on the children missed the nested <svg> pictogram
   e.setAttribute('transform',e.getAttribute('transform')+` scale(${RR_PLAN_FOCUS_GROW})`)});
+ // a platform number grows as the other markers do (owner 2026-12-18 "why platform marker clicked no enlargement like lift or toilet"):
+ // it lives in its platform's sign, so the sign goes on top and the number, last in its sign, grows outward (owner 2026-12-18 "grow
+ // leftward/rightward not centre"): the sign's first number to the left, its last to the right, the edge it shares with its
+ // neighbour kept in place; a sign's only number grows about its centre
+ lab.querySelectorAll(':scope>.plan-sign>.plan-face.is-focus').forEach(f=>{const g=f.parentNode,fs=[...g.children],i=fs.indexOf(f),n=fs.length,
+  dx=n<2?0:i===0?-11*(RR_PLAN_FOCUS_GROW-1):i===n-1?11*(RR_PLAN_FOCUS_GROW-1):0,x=+f.getAttribute('transform').match(/translate\(([-\d.]+)/)[1];
+  lab.append(g);g.append(f);f.setAttribute('transform',`translate(${+(x+dx).toFixed(2)} 0) scale(${RR_PLAN_FOCUS_GROW})`)});
  if(rrPlanStrain&&ks>.7)return rrDrawPlans(ks>.9?.85:.7);
  if(kKey&&ks<(rrPlanKs.get(kKey)||1))rrPlanKs.set(kKey,ks);
  if(rrPlanCard)rrPlanPlaceCard();
@@ -386,6 +427,7 @@ const rrPlanFactBadge=(badge,html)=>`<li class="has-badge">${badge}<span>${html}
 // a card fact: a primary badge in the card's badge column, the text in the text column; a street on a way-out list is
 // text only, as on the sign itself (design system, review/DESIGN_SYSTEM.md)
 const rrPlanFact=(picto,html)=>picto==='way-out'?`<li><span>${html}</span></li>`:`<li class="has-badge"><span class="plan-poi-chip" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#rr-picto-${picto}"/></svg></span><span>${html}</span></li>`;
+let rrPlanSignRow=null;   // the drawn view's platform-number row (audit)
 function rrPlanLevelChip(l){return l===0?'<span data-rr-fr="0">G</span>':l>0?String(l):'−'+(-l)}   // English text + its French: the page's translator switches it both ways (2026-12-18)   // built in the active language (the map's cards and level buttons are rebuilt on every language switch; 2026-12-18 the French card showed G)
 // THE level badge (owner 2026-12-17 "Yes, unify levels"): every place a level is named - map card, place list, facility and
 // onward rows - shows this one badge, as the map's level buttons; G in English, 0 in French; read out as words
@@ -720,7 +762,7 @@ function rrPlanDirectory(name){
  fac.classList.add('plan-dir');
  // one way into the station map (owner 2026-12-17: "don't see the need to show this window"): a button like the hero's actions
  fac.querySelector('.rr-card-title').insertAdjacentHTML('afterend',`<button type="button" class="station-action plan-dir-open"><svg class="rr-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-map"></use></svg><span data-rr-fr="Plan de la gare">Station map</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>
-  <h4 class="rr-card-sub plan-dir-platforms" data-rr-fr="Quais">Platforms</h4><div class="plan-dir-faces" role="group" aria-label="Platforms">${faces.map(f=>`<button type="button" class="plan-dir-face" data-face="${f}" aria-label="Platform ${f}">${f}</button>`).join('')}</div>`);
+  <h4 class="rr-card-sub plan-dir-platforms" data-rr-fr="Quais">Platforms</h4>${rrPlanFacesByLevel(p,faces)}`);
  fac.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>rrPlanToggle({station:name,face:b.dataset.face},()=>rrOpenStationPlan(name,{face:b.dataset.face}))));   // a second tap closes it
  // the way outs under the platforms (owner 2026-12-18 "add way outs under platforms, use same square number badges just change
  // to yellow square black text"; "platforms, squares, divider, way outs, squares"): one square per numbered way out, in number
@@ -735,6 +777,14 @@ function rrPlanDirectory(name){
  rrFacFilter(fac);
  fac.querySelector('.plan-dir-open').addEventListener('click',()=>rrOpenStationPlan(name));
 }
+// the platform squares grouped by level (owner 2026-12-18 "should we group platforms by level?", "use uniform level representation
+// badge for platform group"): with more than one level, each group starts with its square level chip at the squares' size, centred
+// on the group's first row, the squares of every group starting in one column; groups in platform-number order
+function rrPlanFacesByLevel(p,faces){const sq=f=>`<button type="button" class="plan-dir-face" data-face="${f}" aria-label="Platform ${f}">${f}</button>`;
+ const lv=new Map();for(const x of p.platforms)for(const f of x.faces)if(!lv.has(f))lv.set(f,x.level);
+ const groups=new Map();for(const f of faces){const l=lv.get(f)??p.home_level??0;(groups.get(l)||groups.set(l,[]).get(l)).push(f)}
+ if(groups.size<2)return `<div class="plan-dir-faces" role="group" aria-label="Platforms">${faces.map(sq).join('')}</div>`;
+ return `<div class="plan-dir-faces plan-dir-levels" role="group" aria-label="Platforms">${[...groups].map(([l,fs])=>`${rrPlanLevelBadge(l)}<div class="plan-dir-level-faces">${fs.map(sq).join('')}</div>`).join('')}</div>`}
 function rrStationBoard(name){
  const fac=detail.querySelector('.station-facilities');if(!fac)return;
  detail.querySelectorAll('.station-picto-grid').forEach(g=>g.classList.add('fac-located'));fac.classList.add('plan-dir','plan-dir-nomap');
