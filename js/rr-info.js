@@ -5841,6 +5841,8 @@ function rrApplyHash(){
  for(const [old,label] of rrReviewNames.cities)formerStationNames.set(old+' (any station)',label+' (any station)');
  formerStationNames.set('Windale (any station)','Vindelle (any station)');
  formerStationNames.set('Windale','Vindelle-Central');
+ // stations a release retires (R40: 24 Mapleriver Local stops): an old link opens the station whose calls they now get
+ if(typeof RR_RETIRED_STATIONS!=='undefined')for(const [old,now] of Object.entries(RR_RETIRED_STATIONS))formerStationNames.set(old,now);
  const cityAliases=new Map([["Port-des-Étiers", "Sancerre"]]);
  if(kind==='local')parameters[0]=cityAliases.get(parameters[0])??parameters[0];
  if(kind==='route'&&parameters[0]==='Local')parameters[1]=cityAliases.get(parameters[1])??parameters[1];
