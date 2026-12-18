@@ -179,8 +179,9 @@ function rrDrawPlans(ks=1){
   // only the level in view is drawn (owner 2026-12-17: "do not show stuff from other levels"); above or below street level
   // the plan sits on a blank sheet, as airport and station floor maps do; the street surroundings belong to street level
   const here=x=>x.level===lv;
-  // street level is the base map on every level (db.info): off street level it lies under a dark veil, for orientation
-  // only, and none of the station's own features from other levels are drawn
+  // street level is the base map on every level (db.info): below ground it lies under a dark veil, for orientation only;
+  // above ground (a viaduct or upper deck) it stays as bright as at street level, since the passenger looks out over it
+  // (owner 2026-12-18 "no darken surroundings when above ground"); none of the station's features from other levels are drawn
   const sr=rrPlanSurroundings(p);   // asks for the surroundings the first time; they redraw the plan when they arrive
   if(!keep){const pg=add(g,'g',{class:'plan','data-station':name});   // geometry only when it changed (see above)
   // a generated base map (builder: basemaps/<station>.png) stands in for the OSM fabric: one image over the window, north up
@@ -207,7 +208,7 @@ function rrDrawPlans(ks=1){
   // historic-core shade hid them as a bare band with a slanted edge (owner 2026-12-17)
   if(lv===0&&!p.surroundings_url)for(const c of p.context)add(pg,'path',{d:c.d,class:'plan-ctx plan-ctx-'+c.kind});
   if(lv!==0){for(const t of p.tracks.filter(t=>t.level===0))add(pg,'path',{d:t.d,class:'plan-track plan-base-track'});
-   const [x0,y0,x1,y1]=sr?.patch||p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-veil'});
+   if(lv<0){const [x0,y0,x1,y1]=sr?.patch||p.window;add(pg,'path',{d:`M${x0} ${y0}H${x1}V${y1}H${x0}Z`,class:'plan-veil'})}
    // below ground (owner 2026-12-17 "underground rail cutting surface road"; drawn as OSM and indoor maps do): the tunnel
    // is a faint dashed line that masks nothing - the streets read through it - and the station is a walled box around its
    // platforms; tracks stop at the box ends (build2 clip_below)
