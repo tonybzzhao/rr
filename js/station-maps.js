@@ -424,7 +424,7 @@ function rrPlanGlyphs(){
  for(const k of RR_ACCESS_KINDS)rrPictoGlyph(k);   // accessibility symbols: the one centred twin (rr-info.js)
  for(const sym of document.querySelectorAll('symbol[id^="rr-picto-"]')){
   if(RR_PLAN_OWN_PLATE.has(sym.id.slice(9)))continue;
-  if(sym.id.endsWith('-glyph')||document.getElementById(sym.id+'-glyph'))continue;   // made already (rrPictoGlyph)
+  if(sym.id.endsWith('-glyph')||sym.id.endsWith('-frame')||document.getElementById(sym.id+'-glyph'))continue;   // made already (rrPictoGlyph), or a formation twin
   const plate=[...sym.querySelectorAll('path')].find(e=>/^M4,0 L36,0/.test(e.getAttribute('d')||''));if(!plate)continue;
   const g=sym.cloneNode(true);g.id=sym.id+'-glyph';
   g.querySelectorAll('path').forEach(e=>{if(/^M4,0 L36,0/.test(e.getAttribute('d')||''))e.remove()});
@@ -446,6 +446,7 @@ function rrOpticalPictos(){
  const ns='http://www.w3.org/2000/svg',tmp=document.createElementNS(ns,'svg');tmp.setAttribute('width','400');tmp.setAttribute('height','400');
  tmp.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(tmp);
  for(const sym of document.querySelectorAll('symbol[id^="rr-picto-"]')){
+  if(sym.id.endsWith('-frame'))continue;   // the train formation's frame-true twins (rr-info.js rrFrameIcon)
   const k=sym.id.slice(9).replace(/-glyph$/,'');if(RR_PLAN_OWN_PLATE.has(k)||k==='way-out')continue;
   if([...sym.querySelectorAll('path')].some(e=>/^M4,0 L36,0/.test(e.getAttribute('d')||'')))continue;   // a plated original
   const vb=(sym.getAttribute('viewBox')||'0 0 32 32').split(/[ ,]+/).map(Number);tmp.setAttribute('viewBox',vb.join(' '));
@@ -460,6 +461,7 @@ function rrOpticalPictos(){
     x0=Math.min(x0,X);y0=Math.min(y0,Y);x1=Math.max(x1,X);y1=Math.max(y1,Y)}}
   tmp.removeChild(g);if(x1<=x0||y1<=y0)continue;
   const w=x1-x0,h=y1-y0,side=Math.max(Math.max(w,h)/.8,Math.sqrt(w*h)/.66)/(RR_OPTICAL_SCALE[k]||1),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  sym.dataset.frame=sym.getAttribute('viewBox')||'0 0 32 32';   // the drawn frame, for the formation's twins
   sym.setAttribute('viewBox',`${(cx-side/2).toFixed(3)} ${(cy-side/2).toFixed(3)} ${side.toFixed(3)} ${side.toFixed(3)}`);sym.dataset.optical='1'}
  tmp.remove();
 }

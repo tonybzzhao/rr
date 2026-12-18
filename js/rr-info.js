@@ -2032,6 +2032,15 @@ rrAssignDailyAlerts();
 function rrIcon(name,cls='rr-picto'){
  return `<svg class="${cls}" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><use href="#rr-picto-${name}"></use></svg>`;
 }
+// The train formation draws its coaches and their pictograms in the frame they were drawn in (32 x 32, ink at x 2-30): a twin
+// of each symbol in that frame, which the station maps' optical reframing (station-maps.js rrOpticalPictos) never touches -
+// reframed, a coach's roof and floor shrank inside its slot and the gaps between coaches opened (owner 2026-12-18)
+function rrFrameIcon(name,cls){
+ const id='rr-picto-'+name,twin=id+'-frame';
+ if(!document.getElementById(twin)){const s=document.getElementById(id);
+  if(s){const c=s.cloneNode(true);c.id=twin;c.removeAttribute('data-optical');c.setAttribute('viewBox',s.dataset.frame||s.getAttribute('viewBox')||'0 0 32 32');s.after(c)}}
+ return rrIcon(name+'-frame',cls);
+}
 function rrRole(t,car){
  if(car.role==='First sleeper')return 'First Sleeper';if(car.role==='First')return 'First Class';
  return ({Standard:'Standard',Café:'Café',Dining:'Dining',
@@ -2135,7 +2144,7 @@ function rrFacilities(car){
  const names=[...new Set(car.features.filter(x=>!omit.has(x)))];
  // First-class seated coaches show the provided first.svg icon among their facilities.
  if(car.role==='First')names.unshift('first');
- return names.map(name=>`<span class="rr-fac-item">${rrIcon(name)}<span>${RR_FACILITY_LABEL[name]||name}</span></span>`).join('');
+ return names.map(name=>`<span class="rr-fac-item">${rrFrameIcon(name,'rr-picto')}<span>${RR_FACILITY_LABEL[name]||name}</span></span>`).join('');
 }
 function rrDirection(t){
  // The local travel direction follows adjacent calls on the schematic.
@@ -2154,12 +2163,12 @@ function rrDirection(t){
 function rrCoachDetail(t,form,index){
  if(typeof index==='string'){
   const loco=form.power==='LOCO';
-  return `<div class="rr-selected-information"><div class="rr-selected-main">${rrIcon('power-car','rr-selected-type')}<span class="rr-selected-role">${'Power car'}</span></div></div>`;
+  return `<div class="rr-selected-information"><div class="rr-selected-main">${rrFrameIcon('power-car','rr-selected-type')}<span class="rr-selected-role">${'Power car'}</span></div></div>`;
  }
  const car=form.cars[index],role=rrRole(t,car),fac=rrFacilities(car);
  const highlighted=car.role==='First'||car.role==='First sleeper';
  return `<div class="rr-selected-information">
-  <div class="rr-selected-main">${rrIcon(rrSelectedVehicleIcon(t,form,car,index),'rr-selected-type')}<strong>${index+1}</strong><span class="rr-selected-role${highlighted?' rr-first-label':''}">${role}</span></div>
+  <div class="rr-selected-main">${rrFrameIcon(rrSelectedVehicleIcon(t,form,car,index),'rr-selected-type')}<strong>${index+1}</strong><span class="rr-selected-role${highlighted?' rr-first-label':''}">${role}</span></div>
   <div class="rr-section-info">${rrSectionStopText(t,form,index)}</div>
   </div>${fac?`<div class="rr-facility-list">${fac}</div>`:''}`;
 }
@@ -2181,13 +2190,13 @@ function rrCoachFormation(t){
   const outline=edgeStart?(isFirst?'end-first-car-left':'end-car-left'):edgeEnd?(isFirst?'end-first-car-right':'end-car-right'):isFirst?'first-car':'car';
   const icon=rrInCarIcon(car,t,form,i);
   return `<button class="rr-car${isFirst?' rr-class-first':''}${outline.endsWith('-left')?' rr-end-left':''}${outline.endsWith('-right')?' rr-end-right':''}" type="button" data-rr-coach="${i}" aria-label="${i+1}, ${rrRole(t,car)}" aria-pressed="false">
-   ${rrIcon(outline,'rr-car-outline')}
+   ${rrFrameIcon(outline,'rr-car-outline')}
    ${rrCoachSelectionOutline(outline)}
-   <span class="rr-car-content">${icon?rrIcon(icon,'rr-car-function'):`<span class="rr-car-number">${i+1}</span>`}</span>
+   <span class="rr-car-content">${icon?rrFrameIcon(icon,'rr-car-function'):`<span class="rr-car-number">${i+1}</span>`}</span>
   </button>`;
  }).join('');
- const head=leftHead?`<button class="rr-car rr-unpowered rr-end-left" type="button" data-rr-coach="front" aria-label="${'Power car'}" aria-pressed="false">${rrIcon('end-car-left','rr-car-outline')}${rrCoachSelectionOutline('end-car-left')}</button>`:'';
- const tail=rightHead?`<button class="rr-car rr-unpowered rr-end-right" type="button" data-rr-coach="rear" aria-label="Power car" aria-pressed="false">${rrIcon('end-car-right','rr-car-outline')}${rrCoachSelectionOutline('end-car-right')}</button>`:'';
+ const head=leftHead?`<button class="rr-car rr-unpowered rr-end-left" type="button" data-rr-coach="front" aria-label="${'Power car'}" aria-pressed="false">${rrFrameIcon('end-car-left','rr-car-outline')}${rrCoachSelectionOutline('end-car-left')}</button>`:'';
+ const tail=rightHead?`<button class="rr-car rr-unpowered rr-end-right" type="button" data-rr-coach="rear" aria-label="Power car" aria-pressed="false">${rrFrameIcon('end-car-right','rr-car-outline')}${rrCoachSelectionOutline('end-car-right')}</button>`:'';
  const metrics=rrCoachMetrics(form,t);
  const allCoachWidth=metrics.platformWidth?Math.round(metrics.platformWidth):metrics.totalWidth;
  const widths=metrics.sections.map(({letter,width})=>
@@ -2201,7 +2210,7 @@ function rrCoachFormation(t){
   <div class="rr-formation-scroll" tabindex="0" aria-label="Train formation">
    <div class="rr-formation-content">
     <div class="rr-section-guide"><span class="rr-section-leading" style="--rr-section-offset:${metrics.offset}px"></span><div class="rr-sections" style="flex:0 0 ${allCoachWidth}px;width:${allCoachWidth}px">${widths}</div></div>
-    <div class="rr-car-line rr-direction-${dir}"><span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span>${lead}${head}${cars}${tail}<span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span></div>
+    <div class="rr-car-line rr-direction-${dir}"><span class="rr-arrow-unit">${rrFrameIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span>${lead}${head}${cars}${tail}<span class="rr-arrow-unit">${rrFrameIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span></div>
    </div>
   </div>
   <div class="rr-selected-summary" aria-live="polite"></div>
