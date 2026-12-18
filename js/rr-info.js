@@ -2,6 +2,10 @@
 const {STATIONS, GRAPH, LABELS, LABEL_HINTS}=window.rrNetworkData;
 delete window.rrNetworkData;
 const rrReviewNames={station:v=>v,city:v=>v,names:new Map(),cities:new Map()};
+// one device pixel in CSS px, for rings on whole device pixels (--dp, css/shapes.css; owner 2026-12-18): set now, and again when
+// the density changes (page zoom, a window moved to another screen)
+(function rrDevicePixel(){const set=()=>{document.documentElement.style.setProperty('--dp',1/devicePixelRatio+'px');
+ matchMedia(`(resolution:${devicePixelRatio}dppx)`).addEventListener('change',set,{once:true})};set()})();
 
 
 /* Regio and Local trains arrive as timetable patterns (stops, minutes from the start, start times); expand them into
