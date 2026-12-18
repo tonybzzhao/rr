@@ -1191,7 +1191,22 @@
    if(phone)rrSetPhoneView(true,false);resize();const [ax,ay]=rrPlans.get(st).anchor,at=z=>{zoom=z;const sc=fit*zoom;panX=W/2-ax*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-ay*sc-((H-graphHeight*sc)/2-minY*sc);updateWorld()};
    rrPlanMode=false;at(rrNetMaxZoom());rrSetMapScale(1.5,W/2,H/2);rrPlaceWorld();if(phone&&rrPlanMode)bad('phone: zooming in opens the station map',st);rrPlanMode=false;rrPlanHere=null;
    rrPlanMode=true;rrPlanFrameStation(st);const fz=rrPlanFitZoom(st);for(let i=0;i<6;i++){rrSetMapScale(.5,W/2,H/2);rrPlaceWorld()}if(!rrPlanMode||Math.abs(zoom/fz-1)>.01)bad('zooming out leaves the station map',st);
-   zoom=fz*3;rrPlaceWorld();$('zoomFit').click();if(!rrPlanMode||Math.abs(zoom/fz-1)>.01)bad('Fit does not frame the station map',st);rrPlanExit();
+   zoom=fz*3;rrPlaceWorld();$('zoomFit').click();if(!rrPlanMode||Math.abs(zoom/fz-1)>.01)bad('Fit does not frame the station map',st);
+   // the marker in focus grows as a whole - plate, pictogram and number - in its own SVG transform (owner 2026-12-18: Safari
+   // ignored the old CSS transform on the nested pictogram <svg>, so only the plate grew)
+   {const lv=rrPlanLevelOf(st),d=rrPlans.get(st).pois.findIndex(q=>q.fac==='Entrance'&&q.level===lv);if(d>=0){rrPlanFocus={station:st,door:d};rrDrawPlans();
+     const f=document.querySelector('#planLabels>.is-focus');if(!f||!f.getAttribute('transform').endsWith(`scale(${RR_PLAN_FOCUS_GROW})`))bad('station-map marker in focus does not grow as a whole',st);rrPlanFocus=null;rrDrawPlans()}}
+   for(const sh of document.styleSheets){let rs=[];try{rs=[...sh.cssRules]}catch(e){}for(const r of rs)if(r.selectorText?.includes('#planLabels')&&r.style?.transform)bad('CSS transform on station-map markers (Safari ignores it on a nested pictogram)',r.selectorText)}
+   // the street surroundings arriving after the first framing narrow the frame: the view is placed again inside it
+   rrPlanExit();
+   for(const n of [...rrPlans.keys()].filter(n=>S.has(n))){const p=rrPlans.get(n);rrPlanSurroundings(p);if(p._surr)await p._surr;const sj=p.surroundings;if(!sj)continue;
+    rrPlanMode=true;rrPlanHere=n;p.surroundings=null;rrPlanFrameStation(n);rrPlanSurroundingsArrived(p,sj);
+    if(zoom<rrPlanFitZoom(n)*.999)bad('station map stays wider than its frame after the surroundings arrive',n);rrPlanExit()}
+   // opening a station map from far away (phones place it a frame later): a redraw in between keeps the station map
+   {zoom=1;panX=panY=0;updateWorld();const raf=window.requestAnimationFrame,q=[];window.requestAnimationFrame=f=>q.push(f);
+    try{rrOpenStationPlan(st)}finally{window.requestAnimationFrame=raf}rrPlaceWorld();
+    if(!rrPlanMode||rrPlanHere!==st)bad('opening a station map drops back to the route map before it is placed',st);q.forEach(f=>f());
+    if(!rrPlanMode||zoom<rrPlanFitZoom(st)*.999)bad('station map not framed on its station after opening',st);rrPlanExit()}
    const sp=selectedPath;if(!sp.length&&!rrLocalSystemPoints().length){zoom=9;updateWorld();$('zoomFit').click();if(zoom!==1)bad('Fit on the plain network is not the whole country',zoom)}
    selectedPath=getTrainPath(TRAINS.find(t=>t.route.length>3))||[];if(selectedPath.length){focusRoute();const zr=zoom,xr=panX;zoom=1;panX=panY=0;updateWorld();$('zoomFit').click();if(Math.abs(zoom-zr)>1e-6||Math.abs(panX-xr)>1e-6)bad('Fit does not frame the shown route',zoom.toFixed(2)+' vs '+zr.toFixed(2))}
    selectedPath=sp;if(phone)rrSetPhoneView(pm,false);zoom=z0;panX=x0;panY=y0;updateWorld();out.counts['map modes checked']=1}}

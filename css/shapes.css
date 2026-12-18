@@ -1822,7 +1822,8 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    destinations line up whatever the badge width. The close button has no tile of its own (one background, the card's) and
    sits centred on the title row. */
 /* the marker in focus grows rather than taking an outline: one solid plate, as a sign (owner 2026-12-17) */
-#planLabels .is-focus:not(.plan-face)>*{transform:scale(1.27)}   /* a platform's badges sit side by side in one sign: the platform itself is highlighted instead */
+/* (the growth itself is in station-maps.js, RR_PLAN_FOCUS_GROW: the whole marker scales, pictogram and number included;
+   a platform's badges sit side by side in one sign, so the platform itself is highlighted instead) */
 #planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect,#planLabels .plan-link.is-focus rect{stroke:none}
 /* Map and facilities (owner 2026-12-17 "uniform item UI design"): every item row in the card is the site's list row, the one
    Services and Onward travel use - a 24 px pictogram at the card's edge, the name 10 px after it, bold body text, a caption
