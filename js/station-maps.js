@@ -182,7 +182,7 @@ function rrDrawPlans(){
   if(ppk>=RR_PLAN_POI_PX_PER_KM)for(const poi of p.pois.filter(q=>q.level===lv)){
    const s=S_(poi.x,poi.y);
    if(poi.fac==='Entrance'){if(!fits(s.x,s.y,26,26))continue;const once=!labelled.has(poi.name);labelled.add(poi.name);const e=add(lab,'g',{class:'plan-entrance'+cls(poi.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-    add(e,'rect',{x:-11,y:-11,width:22,height:22,rx:6});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-way-out"/></svg>');const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):rrPlanFr('Entrance','Entrée');if(once&&poi.level===lv&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+16+textW(t,11)/2,s.y,textW(t,11)+4,14))add(e,'text',{x:16,y:0,'dominant-baseline':'central',class:'plan-entrance-label'}).textContent=t;continue}
+    add(e,'rect',{x:-11,y:-11,width:22,height:22,rx:6});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-entrance"/></svg>');const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):rrPlanFr('Entrance','Entrée');if(once&&poi.level===lv&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+13+(textW(t,11)+8)/2,s.y,textW(t,11)+8,22)){e.querySelector('rect').setAttribute('width',22+textW(t,11)+8);add(e,'text',{x:13,y:0,'dominant-baseline':'central',class:'plan-entrance-label'}).textContent=t}continue}
    if(poi.fac==='Metro entrance'){if(poi.level!==lv||!fits(s.x,s.y,26,26))continue;const e=add(lab,'g',{class:'plan-conn',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
     add(e,'rect',{x:-11,y:-11,width:22,height:22,rx:6});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-underground"/></svg>');
     const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):'';if(t&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+16+textW(t,11)/2,s.y,textW(t,11)+4,14))add(lab,'text',{x:s.x+16,y:s.y,class:'plan-entrance-label is-metro','dominant-baseline':'central'}).textContent=t;continue}
@@ -190,7 +190,8 @@ function rrDrawPlans(){
    if(!rrPlanHasFacility(name,poi.fac)||!rrPlanIcon(poi.fac)||!hit&&!RR_PLAN_CORE.has(poi.fac))continue;
    if(!fits(s.x,s.y,26,26)&&!hit)continue;
    const b=add(lab,'g',{class:'plan-poi'+cls(poi.level)+(hit?' is-focus':''),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`,tabindex:poi.level===lv?'0':'-1',role:'button','aria-label':rrPlanT(pictoLabel(poi.fac))});
-   add(b,'rect',{x:-11,y:-11,width:22,height:22,rx:6});b.insertAdjacentHTML('beforeend',rrPlanIcon(poi.fac,16));
+   if(rrPlanOwnPlate(poi.fac)){b.classList.add('is-own');add(b,'rect',{x:-11,y:-11,width:22,height:22,rx:6});b.insertAdjacentHTML('beforeend',rrPlanIcon(poi.fac,22))}
+   else{if(rrPlanAccess(poi.fac))b.classList.add('is-access');if(poi.fac==='RR Services')b.classList.add('is-rr');add(b,'rect',{x:-11,y:-11,width:22,height:22,rx:6});b.insertAdjacentHTML('beforeend',rrPlanIcon(poi.fac,16))}
    b.addEventListener('click',e=>{e.stopPropagation();rrPlanPoiCard(name,poi)});
   }
   // no floor or hall names on the map (db.info, Heathrow, Schiphol): the level picker and the side card name the floor
@@ -245,8 +246,31 @@ function rrPlanSurroundings(p){
  if(p.surroundings||!p.surroundings_url)return p.surroundings||null;
  p._surr??=fetch(p.surroundings_url).then(r=>r.ok?r.json():null).then(j=>{if(j){p.surroundings=j;rrDrawPlans()}}).catch(()=>{});
  return null}
+// A sign pictogram that carries its own coloured plate (first aid and AED green, assistance blue) would paint over the
+// map badge. On the map a marker takes the wayfinding badge colour (owner 2026-12-17: wayfinding white on blue, way out
+// yellow on black), so a plated symbol gets a "-glyph" twin once: plate removed, white artwork in currentColor. EXCEPT
+// the AED and the accessibility assistance point, which keep their own fixed sign colours (owner 2026-12-17 "AED and
+// accessibility use hard code color"): they are drawn whole, as the badge itself
+const RR_PLAN_OWN_PLATE=new Set(['aed','help-point']);
+function rrPlanOwnPlate(fac){const k=ICONS[fac]||ICONS[facilityLabel?.(fac)];return RR_PLAN_OWN_PLATE.has(k)}
+// accessibility markers take the fixed accessibility-sign blue of that plate, so they read as one family
+const RR_PLAN_ACCESS=new Set(['wheelchair','accessible-toilet','mobility','help-point','changing-places']);
+function rrPlanAccess(fac){return RR_PLAN_ACCESS.has(ICONS[fac]||ICONS[facilityLabel?.(fac)])}
+function rrPlanGlyphs(){
+ if(rrPlanGlyphs.done)return;rrPlanGlyphs.done=true;
+ for(const sym of document.querySelectorAll('symbol[id^="rr-picto-"]')){
+  if(RR_PLAN_OWN_PLATE.has(sym.id.slice(9)))continue;
+  const plate=[...sym.querySelectorAll('path')].find(e=>/^M4,0 L36,0/.test(e.getAttribute('d')||''));if(!plate)continue;
+  const g=sym.cloneNode(true);g.id=sym.id+'-glyph';
+  g.querySelectorAll('path').forEach(e=>{if(/^M4,0 L36,0/.test(e.getAttribute('d')||''))e.remove()});
+  g.querySelectorAll('[fill]').forEach(e=>{if(/^#F{4}F[EF]$/i.test(e.getAttribute('fill')))e.setAttribute('fill','currentColor')});
+  sym.after(g);
+ }
+}
 function rrPlanIcon(fac,size){
- const html=rrFacilityIcon(fac);if(!html||!/<use /.test(html))return '';
+ rrPlanGlyphs();
+ let html=rrFacilityIcon(fac);if(!html||!/<use /.test(html))return '';
+ html=html.replace(/href="#(rr-picto-[a-z0-9-]+)"/,(m,id)=>document.getElementById(id+'-glyph')?`href="#${id}-glyph"`:m);
  return html.replace('<svg ',`<svg x="${-size/2}" y="${-size/2}" width="${size}" height="${size}" `);
 }
 function rrPlanIconInner(fac){
@@ -333,7 +357,7 @@ function rrPlanPoiCard(name,poi){
  const hours=STATION_HOURS[rrStationTier(name)]?.[poi.fac]||(poi.fac==='City check-in'?STATION_HOURS[rrStationTier(name)]?.['RR Services']:null);
  const st=hours?rrOpenStatus(hours):null;
  rrPlanFocus={station:name,fac:poi.fac};
- rrPlanShowCard(`<div class="plan-card-head"><span class="plan-poi-chip">${rrFacilityIcon(poi.fac)}</span><strong>${rrPlanT(pictoLabel(poi.fac))}</strong>${rrPlanLevelLine(poi.level,rrPlans.get(name))}</div>${st?`<p class="plan-card-status"><span class="fac-status${st.open?' open':''}">${st.text}</span></p>`:''}`,[poi.x,poi.y]);
+ rrPlanShowCard(`<div class="plan-card-head"><span class="plan-poi-chip${rrPlanOwnPlate(poi.fac)?' is-own':rrPlanAccess(poi.fac)?' is-access':poi.fac==='RR Services'?' is-rr':''}">${rrPlanIcon(poi.fac,0).replace(/ x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*"/,'')}</span><strong>${rrPlanT(pictoLabel(poi.fac))}</strong>${rrPlanLevelLine(poi.level,rrPlans.get(name))}</div>${st?`<p class="plan-card-status"><span class="fac-status${st.open?' open':''}">${st.text}</span></p>`:''}`,[poi.x,poi.y]);
  rrDrawPlans();
 }
 // fly the main map to a plan (optionally a platform or facility) at a readable scale

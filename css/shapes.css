@@ -1656,9 +1656,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-section{fill:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
 .plan-section.is-lit{fill:var(--main)}
 .plan-poi,.plan-conn{cursor:pointer}
-.plan-conn.is-focus rect{fill:var(--main)}
 .plan-poi:focus-visible,.plan-conn:focus-visible{outline:none}
-.plan-entrance-label{fill:var(--rr);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
 .plan-stairs{fill:none;stroke:var(--ui-on);stroke-width:1.6px}
 #map.plan-on .plan-hidden{display:none}
 #map.plan-on .rail{opacity:.35}
@@ -1679,8 +1677,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-card-head strong{font-size:var(--fs-body);font-weight:var(--fw-bold);color:var(--ink-strong)}
 .plan-card-sub{grid-column:2;color:var(--muted);font-size:var(--fs-small)}
 .plan-face-chip{grid-row:span 2;display:grid;place-items:center;min-width:var(--badge-s-h);height:var(--badge-s-h);padding:0 var(--badge-s-px);border-radius:var(--rr-radius-badge);background:var(--ui);color:var(--ui-on);font-size:var(--badge-s-fs);font-weight:var(--fw-bold)}
-.plan-poi-chip{grid-row:span 2;width:29px;height:29px;color:var(--ink)}
-.plan-poi-chip svg{width:29px;height:29px}
 .plan-card-close{position:absolute;right:8px;top:8px;width:28px;height:28px;border:0;border-radius:var(--rr-radius-badge);background:transparent;color:var(--muted);cursor:pointer}
 .plan-card-close:hover{background:var(--control-hover)}
 .plan-card-close svg{width:16px;height:16px}
@@ -1813,17 +1809,34 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* street and square names round the station: quiet text on the map's own halo, below every station label */
 #planLabels .plan-place{fill:var(--ink-soft);font-size:var(--fs-caption);font-weight:var(--fw-regular);pointer-events:none}
 #planLabels .plan-place.is-square{fill:var(--ink-strong);font-weight:var(--fw-bold)}
-/* ONE marker system on the station map (owner 2026-12-17 "optimize and unify map element formatting"): every marker is
-   the site's small badge - 22 px, badge radius, no outline or tray underneath (the platform card's chip is the same badge);
-   pictograms 16 px in --ui-on. Colour says what it is for: dark = trains and transport (platforms, connections,
-   underground), green = way out, grey = in-station services and level changes (facilities, lifts, stairs), blue = the one
-   selected. Labels beside markers: caption size, bold, right of the marker; a way-out label takes the way-out green */
-#planLabels .plan-face rect,#planLabels .plan-poi rect,#planLabels .plan-conn rect,#planLabels .plan-entrance rect,#planLabels .plan-link rect{rx:var(--rr-radius-badge);ry:var(--rr-radius-badge);stroke:none}
-#planLabels .plan-face rect,#planLabels .plan-conn rect{fill:var(--ui)}
-#planLabels .plan-entrance rect{fill:var(--rr)}
-#planLabels .plan-poi rect,#planLabels .plan-link rect{fill:var(--muted)}
-#planLabels .plan-poi svg,#planLabels .plan-conn svg,#planLabels .plan-entrance svg,#planLabels .plan-link svg,#planLabels .plan-poi .fac-rr{color:var(--ui-on)}
-#planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect{fill:var(--main)}
+/* ONE marker system on the station map (owner 2026-12-17 "optimize and unify map element formatting"; colours owner
+   2026-12-17 "official wayfinding color in station is blue/white (DB like) base, way out black/yellow"): every marker is
+   the site's small badge - 22 px, badge radius, no outline or tray. Wayfinding (platforms, facilities, lifts, stairs,
+   connections) = white on blue; way out = yellow on black, its name inside the sign (owner: "black base and yellow
+   text/icon"; Network Rail signage yellow); doors use the entrance pictogram (owner: "currently it's exit icon"); RR Services on the RR symbol colour; AED and accessibility keep fixed sign colours (owner: "AED and accessibility use hard code color"): the AED
+   sign drawn whole as the badge, accessibility markers on the accessibility-sign blue #0066B2. The selected marker keeps its colour
+   and gets an ink ring. Labels beside markers: caption size, bold, ink, right of the marker */
+:root{--wayfind:#1D3A87;--wayfind-on:#FFFFFF;--wayout:#1A1A1A;--wayout-on:#FFD200 /* PROVISIONAL until the Network Rail signage yellow is confirmed */;--sign-access:#0066B2}
+[data-theme="dark"]{--wayfind:#2E55B8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--wayfind:#2E55B8}}
+#planLabels .plan-face rect,#planLabels .plan-poi rect,#planLabels .plan-conn rect,#planLabels .plan-entrance rect,#planLabels .plan-link rect{rx:var(--rr-radius-badge);ry:var(--rr-radius-badge);stroke:none;fill:var(--wayfind)}
+#planLabels .plan-face text{fill:var(--wayfind-on)}
+#planLabels .plan-poi svg,#planLabels .plan-conn svg,#planLabels .plan-link svg,#planLabels .plan-poi .fac-rr{color:var(--wayfind-on)}
+#planLabels .plan-entrance rect{fill:var(--wayout)}
+#planLabels .plan-entrance svg{color:var(--wayout-on)}
+#planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect{stroke:var(--ink-strong);stroke-width:2.5px}
 #planLabels .plan-poi:focus-visible rect,#planLabels .plan-conn:focus-visible rect,#planLabels .plan-face:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
-#planLabels .plan-conn-label,#planLabels .plan-entrance-label{font-size:var(--fs-caption);font-weight:var(--fw-bold)}
-#planLabels .plan-conn-label,#planLabels .plan-entrance-label.is-metro{fill:var(--ink-strong)}
+#planLabels .plan-conn-label,#planLabels .plan-entrance-label{fill:var(--ink-strong);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
+#planLabels .plan-entrance .plan-entrance-label{fill:var(--wayout-on);stroke:none}
+#planLabels .plan-poi.is-own rect{fill:none}
+#planLabels .plan-poi.is-access rect{fill:var(--sign-access)}
+#planLabels .plan-poi.is-rr rect{fill:var(--rr)}
+#planLabels .plan-poi.is-own svg{clip-path:inset(0 round var(--rr-radius-badge))}
+.plan-face-chip{background:var(--wayfind);color:var(--wayfind-on)}
+/* the side card's marker chip is the same badge as its marker on the map (one marker system) */
+.plan-poi-chip{grid-row:span 2;display:grid;place-items:center;width:var(--badge-s-h);height:var(--badge-s-h);border-radius:var(--rr-radius-badge);background:var(--wayfind);color:var(--wayfind-on);overflow:hidden}
+.plan-poi-chip svg{width:16px;height:16px}
+.plan-poi-chip.is-access{background:var(--sign-access)}
+.plan-poi-chip.is-rr{background:var(--rr)}
+.plan-poi-chip.is-own{background:none}.plan-poi-chip.is-own svg{width:100%;height:100%}
+.plan-poi-chip .fac-rr{color:var(--wayfind-on)}
