@@ -310,7 +310,7 @@ function rrRingContinues(t){if(!t.ring)return '';const w=t.ring==='cw'?'outer':'
 // a through working (owner 2026-12-18, option A, as DB Navigator / SBB): after the last stop, the train it continues as,
 // with its departure there; the row opens that train's page
 function rrThroughContinues(t,day){const n=!t.bus&&rrThrough(t)?.next;if(!n||t.route.at(-1)[0]!==n.train.route[0][0])return '';const b=n.train,label=rrTrainLabel(b),dest=rrDestText(b,false);
- return `<div class="stop stop-through"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${stopTimeMarkup(b,0,day,false)}</div><button class="stop-name stop-station stop-through-link" type="button" data-through="${b.id}" title="View train information"><span class="stop-through-train">${rrBadge(b)}<span>${dest}</span></span></button><div class="stop-marker stop-marker-cont" aria-hidden="true"></div><span class="stop-through-note">Continues as ${label} · stay on board</span></div>`}
+ return `<div class="stop stop-through"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${stopTimeMarkup(b,0,day,false)}</div><button class="stop-name stop-station stop-through-link" type="button" data-through="${b.id}" title="View train information"><span class="stop-through-train">${rrBadge(b)}<span>${dest}</span></span></button><div class="stop-marker stop-marker-cont" aria-hidden="true"></div><span class="stop-through-note">Continues as ${label} · stay on board</span></div>`}
 // the same "via" as links to each station (train page), the separator kept with the name before it so no line starts or ends with "·"
 function rrRingDestLinks(t,isArrival){const v=rrVia(t,isArrival);if(!v.length)return rrRingName(t.ring);
  return 'via '+v.map((n,i)=>`<span class="ring-via-stop">${rrStnLink(n)}${i<v.length-1?'&nbsp;·':''}</span>`).join(' ')}
@@ -5432,7 +5432,7 @@ function rrFrenchText(source){
   .replace(/^Open now · closes (\S+)$/,'Ouvert · ferme à $1').replace(/^Closed · opens tomorrow (\S+)$/,'Fermé · ouvre demain à $1').replace(/^Closed · opens (\d\d:\d\d)$/,'Fermé · ouvre à $1')
   .replace(/^Closed · opens (Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\S+)$/,(_,d,t)=>'Fermé · ouvre '+RR_DAYS_FR[RR_DAYS.findIndex(x=>x.startsWith(d))]+' à '+t)
   .replace(/^(\d+) earlier stops$/,'$1 arrêts précédents')
-  .replace(/^Continues as (.+) · stay on board$/,'Continue comme $1 · restez à bord')
+  .replace(/^Continues as (.+) · stay\u00a0on\u00a0board$/,'Continue comme $1 · restez\u00a0à\u00a0bord')
   .replace(/^Next departures from (.+)$/,'Prochains départs de $1').replace(/^Towards (.+)$/,'Direction $1')
   .replace(/^First and last trains from (.+)$/,'Premiers et derniers trains au départ de $1')
   .replace(/^Coach (\d+)$/,'Voiture $1')

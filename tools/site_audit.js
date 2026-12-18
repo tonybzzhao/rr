@@ -1335,6 +1335,26 @@
    if(last?.classList.contains('stop-continues')&&W){const ic=last.querySelector('svg').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(last.querySelector('.stop-cont-text'));const l1=r.getClientRects()[0];if(ic.height&&l1&&Math.abs((ic.top+ic.height/2)-(l1.top+l1.height/2))>1)bad('loop icon not level with its text',Math.round((ic.top+ic.height/2)-(l1.top+l1.height/2))+' px')}
    if(rrFrenchText('Continues round the inner circle')!=='Continue sur la boucle intérieure')bad('loop continuation not in French','')}
   setCurrentStation(st0||LABELS[0]);out.counts['ring loops checked']=nk}
+ // continues as (owner 2026-12-18, option A as DB Navigator / SBB): every through working in RR_THROUGH reaches its two trains; on a
+ // through train's page the list ends with a row for the train it continues as - its badge, destination and departure there, on the
+ // dot's line, the note below - and the row opens that train; a train that does not continue has no such row
+ if(typeof RR_THROUGH!=='undefined'){const st0=currentStation;let nc=0;const linked=TRAINS.filter(t=>rrThrough(t)?.next).length;
+  if(linked!==RR_THROUGH.length)bad('through workings not reaching their trains',(RR_THROUGH.length-linked)+' of '+RR_THROUGH.length);
+  const picks=[...new Map(TRAINS.filter(t=>rrThrough(t)?.next).map(t=>[t.type,t])).values()];
+  const plain=TRAINS.find(t=>!t.ring&&!rrThrough(t)?.next);
+  for(const t of picks){const n=rrThrough(t).next.train;setCurrentStation(t.route[0][0]);openAuditedTrain(t);nc++;
+   const row=detail.querySelector('.stop-list>.stop:last-child.stop-through'),lab=rrTrainLabel(n);
+   if(!row){bad('through train list does not end with the train it continues as',t.id);continue}
+   const cx=e=>{const b=e?.getBoundingClientRect();return b?b.top+b.height/2:NaN},c=[row.querySelector('.stop-icon'),row.querySelector('.stop-time'),row.querySelector('.service')].map(cx);
+   if(row.querySelector('.service')?.textContent.trim()!==lab)bad('continues-as badge not the next train',t.id+' -> '+row.querySelector('.service')?.textContent);
+   if(!row.querySelector('.stop-time').textContent.includes(n.route[0][1]))bad('continues-as time not the next train\'s departure',t.id+' '+row.querySelector('.stop-time').textContent.trim());
+   if(W&&Math.max(...c)-Math.min(...c)>1)bad('continues-as dot, time and badge not on one line',t.id+' '+c.map(Math.round).join('/'));
+   const note=row.querySelector('.stop-through-note')?.textContent.replace(/\u00a0/g,' ');if(note!=='Continues as '+lab+' · stay on board')bad('continues-as note wrong',t.id+': '+note);
+   const btn=row.querySelector('.stop-through-link'),bs=getComputedStyle(btn);if(bs.borderStyle!=='none'||bs.backgroundColor!=='rgba(0, 0, 0, 0)')bad('continues-as row drawn as a framed button',t.id);
+   btn.click();if(selectedTrain?.id!==n.id)bad('continues-as row does not open the next train',t.id+' -> '+selectedTrain?.id)}
+  if(plain){setCurrentStation(plain.route[0][0]);openAuditedTrain(plain);if(detail.querySelector('.stop-through'))bad('continues-as row on a train that ends',plain.id)}
+  if(rrFrenchText('Continues as MAX 250 · stay\u00a0on\u00a0board')!=='Continue comme MAX 250 · restez\u00a0à\u00a0bord')bad('continues-as note not in French','');
+  setCurrentStation(st0||LABELS[0]);out.counts['through workings checked']=nc}
  // one line, one type size (2026-11-22: "via" larger than the station names after it): in every heading-like line - train page
  // destination, station name, route / system hero, board destination - every piece of text has the same font size and weight
  {const st0=currentStation;let nt=0;const runs=el=>{const out=[],tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=tw.nextNode()){if(!n.nodeValue.trim())continue;const p=n.parentElement;if(p.closest('.rr-fast-tag,.rr-ring-tag,.status-tag,svg'))continue;const cs=getComputedStyle(p);out.push(cs.fontSize+'/'+cs.fontWeight)}return out};
