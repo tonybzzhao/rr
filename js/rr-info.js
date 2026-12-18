@@ -310,7 +310,7 @@ function rrRingContinues(t){if(!t.ring)return '';const w=t.ring==='cw'?'outer':'
 // a through working (owner 2026-12-18, option A, as DB Navigator / SBB): after the last stop, the train it continues as,
 // with its departure there; the row opens that train's page
 function rrThroughContinues(t,day){const n=!t.bus&&rrThrough(t)?.next;if(!n||t.route.at(-1)[0]!==n.train.route[0][0])return '';const b=n.train,label=rrTrainLabel(b),dest=rrDestText(b,false);
- return `<div class="stop stop-through"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${stopTimeMarkup(b,0,day,false)}</div><button class="stop-name stop-through-link" type="button" data-through="${b.id}" title="View train information"><span class="stop-through-train">${rrBadge(b)}<span>${dest}</span></span><span class="stop-through-note">Continues as ${label} · stay on board</span></button></div>`}
+ return `<div class="stop stop-through"><div class="stop-marker"><span class="stop-icon"></span></div><div class="stop-time">${stopTimeMarkup(b,0,day,false)}</div><button class="stop-name stop-station stop-through-link" type="button" data-through="${b.id}" title="View train information"><span class="stop-through-train">${rrBadge(b)}<span>${dest}</span></span></button><div class="stop-marker stop-marker-cont" aria-hidden="true"></div><span class="stop-through-note">Continues as ${label} · stay on board</span></div>`}
 // the same "via" as links to each station (train page), the separator kept with the name before it so no line starts or ends with "·"
 function rrRingDestLinks(t,isArrival){const v=rrVia(t,isArrival);if(!v.length)return rrRingName(t.ring);
  return 'via '+v.map((n,i)=>`<span class="ring-via-stop">${rrStnLink(n)}${i<v.length-1?'&nbsp;·':''}</span>`).join(' ')}
@@ -2287,7 +2287,7 @@ function fillDetails(t){rrDetailsHeading('Train details','rr-ui-more');$('focusR
  detail.querySelector('.train-route-link')?.addEventListener('click',()=>fillRouteInfo(t.type,t.network,t.line,currentStation));
  detail.querySelector('.stop-fold-btn')?.addEventListener('click',e=>{const b=e.currentTarget,open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);b.firstElementChild.textContent=open?'Hide earlier stops':b.dataset.count+' earlier stops';open?rrFoldOpen.add(t.id):rrFoldOpen.delete(t.id);b.closest('.stop-list').classList.toggle('show-passed',open)});
  detail.querySelector('.stop-through-link')?.addEventListener('click',()=>{const b=rrThrough(t).next.train;setCurrentStation(b.route[0][0]);chooseTrain({...b,hereIndex:0})});
- detail.querySelectorAll(".stop-station").forEach(btn=>btn.addEventListener("click",()=>{const station=t.route[Number(btn.dataset.stopIndex)][0];const returnTrain={train:t,station:currentStation,boardMode:viewMode,journeyReturn:rrTrainReturn};setCurrentStation(station);fillStationInfo(station,returnTrain)}));
+ detail.querySelectorAll(".stop-station[data-stop-index]").forEach(btn=>btn.addEventListener("click",()=>{const station=t.route[Number(btn.dataset.stopIndex)][0];const returnTrain={train:t,station:currentStation,boardMode:viewMode,journeyReturn:rrTrainReturn};setCurrentStation(station);fillStationInfo(station,returnTrain)}));
 }
 let rrTrainReturn=null;   // the journey a train page was opened from (its train number in a journey result), for Back to journey
 function chooseTrain(t,openDrawer=true,ret=null){
