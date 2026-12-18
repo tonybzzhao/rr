@@ -161,17 +161,16 @@ function rrDrawPlans(){
   for(const pl of plats){
    // one sign per platform, faces side by side as on an island platform's sign (DB/SBB style); signs never overlap: each
    // takes its planned spot or, if that is taken, the nearest free section along its own platform
-   {const w=24,n=pl.faces.length,x0=-n*w/2,bw=n*w+10,bh=32;
+   {const w=24,n=pl.faces.length,x0=-n*w/2,bw=n*w+4,bh=26;
     const c0=S_(...pl.label),alt=pl.sections.map(q=>S_(q.x,q.y)).sort((a,b)=>Math.hypot(a.x-c0.x,a.y-c0.y)-Math.hypot(b.x-c0.x,b.y-c0.y));
     const near=[c0,...alt],beside=near.flatMap(q=>[[0,-bh],[0,bh],[-bw,0],[bw,0]].map(([dx,dy])=>({x:q.x+dx,y:q.y+dy})));   // along the platform, else just beside it
     // no free spot: keep the planned spot unless it lies under a map control (a platform at the edge of the view: pan to it)
     const s=[...near,...beside].find(q=>fits(q.x,q.y,bw,bh))||(ctlN.some(r=>Math.abs(c0.x-r.x)<(bw+r.w)/2&&Math.abs(c0.y-r.y)<(bh+r.h)/2)?null:(taken.push({x:c0.x,y:c0.y,w:bw,h:bh}),c0));
     if(!s)continue;
     const sign=add(lab,'g',{class:'plan-sign'+cls(pl.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-    add(sign,'rect',{x:x0-3,y:-14,width:n*w+6,height:28,rx:6,class:'plan-sign-bg'});
     for(const [i,f] of pl.faces.entries()){const focus=rrPlanFocus?.station===name&&rrPlanFocus.face===f;
      const b=add(sign,'g',{class:'plan-face'+(focus?' is-focus':''),transform:`translate(${x0+i*w+w/2} 0)`,tabindex:pl.level===lv?'0':'-1',role:'button','aria-label':`${rrPlanT('Platform')} ${f}`});
-     add(b,'rect',{x:-w/2+1,y:-11,width:w-2,height:22,rx:4});add(b,'text',{'text-anchor':'middle','dominant-baseline':'central'}).textContent=f;
+     add(b,'rect',{x:-w/2+1,y:-11,width:w-2,height:22,rx:6});add(b,'text',{'text-anchor':'middle','dominant-baseline':'central'}).textContent=f;
      const open=e=>{e.stopPropagation();rrPlanFaceCard(name,f)};
      b.addEventListener('click',open);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(e)}});
     }}
@@ -182,26 +181,26 @@ function rrDrawPlans(){
   const labelled=new Set();
   if(ppk>=RR_PLAN_POI_PX_PER_KM)for(const poi of p.pois.filter(q=>q.level===lv)){
    const s=S_(poi.x,poi.y);
-   if(poi.fac==='Entrance'){if(!fits(s.x,s.y,20,20))continue;const once=!labelled.has(poi.name);labelled.add(poi.name);const e=add(lab,'g',{class:'plan-entrance'+cls(poi.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-    add(e,'rect',{x:-8,y:-8,width:16,height:16,rx:3});e.insertAdjacentHTML('beforeend','<svg x="-7" y="-7" width="14" height="14" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-way-out"/></svg>');const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):rrPlanFr('Entrance','Entrée');if(once&&poi.level===lv&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x,s.y-15,textW(t,11)+4,14))add(e,'text',{y:-15,'text-anchor':'middle','dominant-baseline':'central',class:'plan-entrance-label'}).textContent=t;continue}
-   if(poi.fac==='Metro entrance'){if(poi.level!==lv||!fits(s.x,s.y,20,20))continue;const e=add(lab,'g',{class:'plan-conn',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-    add(e,'rect',{x:-9,y:-9,width:18,height:18,rx:4});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-underground"/></svg>');
-    const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):'';if(t&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+13+textW(t,11)/2,s.y,textW(t,11)+4,14))add(lab,'text',{x:s.x+13,y:s.y,class:'plan-entrance-label is-metro','dominant-baseline':'central'}).textContent=t;continue}
+   if(poi.fac==='Entrance'){if(!fits(s.x,s.y,26,26))continue;const once=!labelled.has(poi.name);labelled.add(poi.name);const e=add(lab,'g',{class:'plan-entrance'+cls(poi.level),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
+    add(e,'rect',{x:-11,y:-11,width:22,height:22,rx:6});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-way-out"/></svg>');const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):rrPlanFr('Entrance','Entrée');if(once&&poi.level===lv&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+16+textW(t,11)/2,s.y,textW(t,11)+4,14))add(e,'text',{x:16,y:0,'dominant-baseline':'central',class:'plan-entrance-label'}).textContent=t;continue}
+   if(poi.fac==='Metro entrance'){if(poi.level!==lv||!fits(s.x,s.y,26,26))continue;const e=add(lab,'g',{class:'plan-conn',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
+    add(e,'rect',{x:-11,y:-11,width:22,height:22,rx:6});e.insertAdjacentHTML('beforeend','<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-underground"/></svg>');
+    const t=poi.name?rrPlanFr(poi.name,poi.name_fr||poi.name):'';if(t&&ppk>=RR_PLAN_POI_PX_PER_KM*1.1&&fits(s.x+16+textW(t,11)/2,s.y,textW(t,11)+4,14))add(lab,'text',{x:s.x+16,y:s.y,class:'plan-entrance-label is-metro','dominant-baseline':'central'}).textContent=t;continue}
    const hit=rrPlanFocus?.station===name&&rrPlanFocus.fac===poi.fac;
    if(!rrPlanHasFacility(name,poi.fac)||!rrPlanIcon(poi.fac)||!hit&&!RR_PLAN_CORE.has(poi.fac))continue;
-   if(!fits(s.x,s.y,hit?32:26,hit?32:26)&&!hit)continue;
+   if(!fits(s.x,s.y,26,26)&&!hit)continue;
    const b=add(lab,'g',{class:'plan-poi'+cls(poi.level)+(hit?' is-focus':''),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`,tabindex:poi.level===lv?'0':'-1',role:'button','aria-label':rrPlanT(pictoLabel(poi.fac))});
-   add(b,'circle',{r:hit?15:12});b.insertAdjacentHTML('beforeend',rrPlanIcon(poi.fac,hit?20:16));
+   add(b,'rect',{x:-11,y:-11,width:22,height:22,rx:6});b.insertAdjacentHTML('beforeend',rrPlanIcon(poi.fac,16));
    b.addEventListener('click',e=>{e.stopPropagation();rrPlanPoiCard(name,poi)});
   }
   // no floor or hall names on the map (db.info, Heathrow, Schiphol): the level picker and the side card name the floor
   if(detail)for(const c of p.connections||[]){
    if(c.level!==lv)continue;
    const s=S_(c.x,c.y),hit=rrPlanFocus?.station===name&&rrPlanFocus.conn===c.mode;
-   if(!fits(s.x,s.y,28,28)&&!hit)continue;
+   if(!fits(s.x,s.y,26,26)&&!hit)continue;
    const b=add(lab,'g',{class:'plan-conn'+(hit?' is-focus':''),transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`,tabindex:'0',role:'button','aria-label':rrPlanConnName(c)});
-   add(b,'rect',{x:-12,y:-12,width:24,height:24,rx:6});b.insertAdjacentHTML('beforeend',`<svg x="-10" y="-10" width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${RR_PLAN_CONN_PICTO[c.mode]||'interchange'}"/></svg>`);
-   const t=rrPlanConnName(c);if(ppk>=RR_PLAN_POI_PX_PER_KM&&fits(s.x+16+textW(t,12)/2,s.y,textW(t,12)+4,16))add(lab,'text',{x:s.x+16,y:s.y,class:'plan-conn-label','dominant-baseline':'central'}).textContent=t;
+   add(b,'rect',{x:-11,y:-11,width:22,height:22,rx:6});b.insertAdjacentHTML('beforeend',`<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${RR_PLAN_CONN_PICTO[c.mode]||'interchange'}"/></svg>`);
+   const t=rrPlanConnName(c);if(ppk>=RR_PLAN_POI_PX_PER_KM&&fits(s.x+16+textW(t,11)/2,s.y,textW(t,11)+4,14))add(lab,'text',{x:s.x+16,y:s.y,class:'plan-conn-label','dominant-baseline':'central'}).textContent=t;
    const open=e=>{e.stopPropagation();rrPlanConnCard(name,c)};b.addEventListener('click',open);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(e)}});
   }
   const seen=[];
@@ -210,10 +209,10 @@ function rrDrawPlans(){
   const onFloor=(x,y)=>boxes.some(b=>x>=b[0]-.01&&x<=b[2]+.01&&y>=b[1]-.01&&y<=b[3]+.01);
   for(const k of p.links){if(ppk<RR_PLAN_POI_PX_PER_KM)break;if(!k.levels.includes(lv)||!onFloor(k.x,k.y)||k.kind!=='lift'&&ppk<RR_PLAN_PX_PER_KM*.9)continue;   // lifts first (step-free); stairs and escalators at the deepest zoom
    const s=S_(k.x,k.y);
-   if(seen.some(q=>Math.hypot(q.x-s.x,q.y-s.y)<20)||!fits(s.x,s.y,20,20))continue;seen.push(s);
+   if(seen.some(q=>Math.hypot(q.x-s.x,q.y-s.y)<26)||!fits(s.x,s.y,26,26))continue;seen.push(s);
    const b=add(lab,'g',{class:'plan-link',transform:`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`});
-   add(b,'rect',{x:-8,y:-8,width:16,height:16,rx:3});
-   b.insertAdjacentHTML('beforeend',k.kind==='stairs'?'<svg x="-7" y="-7" width="14" height="14" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-stairs"/></svg>':rrPlanIcon(k.kind==='lift'?'Lift':'Escalator',14))}
+   add(b,'rect',{x:-11,y:-11,width:22,height:22,rx:6});
+   b.insertAdjacentHTML('beforeend',k.kind==='stairs'?'<svg x="-8" y="-8" width="16" height="16" viewBox="0 0 40 40" aria-hidden="true"><use href="#rr-picto-stairs"/></svg>':rrPlanIcon(k.kind==='lift'?'Lift':'Escalator',16))}
   // street and square names (owner 2026-12-17), last so they only take free space: the square, the street along the
   // station front, the avenue into town and the rear street - as DB, King's Cross and Tokyo station maps label them
   if(lv===0)for(const q of p.places||[]){const s=S_(q.x,q.y),w=textW(q.name,11)+6,h=14,ang=q.kind==='street'?q.a:0,r=ang*Math.PI/180;   // street names follow the street; a square's name sits level, as a place name

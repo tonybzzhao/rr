@@ -1650,27 +1650,15 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 #planLabels text{font-family:'RR Glyphs',Frutiger,'Helvetica Neue',Arial,sans-serif;paint-order:stroke fill;stroke:var(--map-land);stroke-width:3.5px;stroke-linejoin:round}
 .plan-area-label{fill:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
 .plan-area-label.is-major{fill:var(--ink-strong);font-size:var(--fs-body);font-weight:var(--fw-bold)}
-.plan-sign-bg{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
 .plan-face{cursor:pointer}
-.plan-face rect{fill:var(--ui)}
 #planLabels .plan-face text{fill:var(--ui-on);stroke:none;font-size:var(--badge-s-fs);font-weight:var(--fw-bold)}
-.plan-face.is-focus rect{fill:var(--main)}
-.plan-face:focus-visible{outline:none}.plan-face:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
+.plan-face:focus-visible{outline:none}
 .plan-section{fill:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
 .plan-section.is-lit{fill:var(--main)}
 .plan-poi,.plan-conn{cursor:pointer}
-.plan-poi circle{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
-.plan-poi svg{color:var(--ink)}
-.plan-poi .fac-rr{color:var(--rr-brand,var(--ink))}
-.plan-poi.is-focus circle{fill:var(--ui);stroke:none}.plan-poi.is-focus svg{color:var(--ui-on)}
-.plan-conn rect{fill:var(--ui)}.plan-conn svg{color:var(--ui-on)}
 .plan-conn.is-focus rect{fill:var(--main)}
-.plan-conn-label{fill:var(--ink-strong);font-size:var(--fs-small);font-weight:var(--fw-bold)}
 .plan-poi:focus-visible,.plan-conn:focus-visible{outline:none}
-.plan-poi:focus-visible circle,.plan-conn:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
-.plan-entrance rect{fill:var(--rr)}.plan-entrance svg{color:var(--ui-on)}
 .plan-entrance-label{fill:var(--rr);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
-.plan-link rect{fill:var(--muted)}.plan-link svg{color:var(--ui-on)}
 .plan-stairs{fill:none;stroke:var(--ui-on);stroke-width:1.6px}
 #map.plan-on .plan-hidden{display:none}
 #map.plan-on .rail{opacity:.35}
@@ -1720,7 +1708,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .fac-map-link:hover{text-decoration:underline}
 .fac-locatable{cursor:pointer}
 .plan-card-line{margin:0 0 6px;color:var(--ink);font-size:var(--fs-small)}
-.plan-entrance-label.is-metro{fill:var(--ink-strong)}
 .plan-stop-band{fill:none;stroke:var(--main);stroke-width:5px;stroke-linecap:butt}
 .plan-below{fill:var(--rr-tray);fill-opacity:.7;stroke:none}
 @media (max-width:750px){.plan-note .plan-note-src{display:none}}
@@ -1826,3 +1813,17 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* street and square names round the station: quiet text on the map's own halo, below every station label */
 #planLabels .plan-place{fill:var(--ink-soft);font-size:var(--fs-caption);font-weight:var(--fw-regular);pointer-events:none}
 #planLabels .plan-place.is-square{fill:var(--ink-strong);font-weight:var(--fw-bold)}
+/* ONE marker system on the station map (owner 2026-12-17 "optimize and unify map element formatting"): every marker is
+   the site's small badge - 22 px, badge radius, no outline or tray underneath (the platform card's chip is the same badge);
+   pictograms 16 px in --ui-on. Colour says what it is for: dark = trains and transport (platforms, connections,
+   underground), green = way out, grey = in-station services and level changes (facilities, lifts, stairs), blue = the one
+   selected. Labels beside markers: caption size, bold, right of the marker; a way-out label takes the way-out green */
+#planLabels .plan-face rect,#planLabels .plan-poi rect,#planLabels .plan-conn rect,#planLabels .plan-entrance rect,#planLabels .plan-link rect{rx:var(--rr-radius-badge);ry:var(--rr-radius-badge);stroke:none}
+#planLabels .plan-face rect,#planLabels .plan-conn rect{fill:var(--ui)}
+#planLabels .plan-entrance rect{fill:var(--rr)}
+#planLabels .plan-poi rect,#planLabels .plan-link rect{fill:var(--muted)}
+#planLabels .plan-poi svg,#planLabels .plan-conn svg,#planLabels .plan-entrance svg,#planLabels .plan-link svg,#planLabels .plan-poi .fac-rr{color:var(--ui-on)}
+#planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect{fill:var(--main)}
+#planLabels .plan-poi:focus-visible rect,#planLabels .plan-conn:focus-visible rect,#planLabels .plan-face:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
+#planLabels .plan-conn-label,#planLabels .plan-entrance-label{font-size:var(--fs-caption);font-weight:var(--fw-bold)}
+#planLabels .plan-conn-label,#planLabels .plan-entrance-label.is-metro{fill:var(--ink-strong)}
