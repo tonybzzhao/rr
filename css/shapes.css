@@ -1908,3 +1908,5 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
    frame; 8 ms without it) - enough to stall or crash the page. A region border means nothing inside a station: hidden there. */
 #map.plan-on #railRegionBorders{display:none}
 .station-picto-grid.fac-located .fac-detail{margin-top:8px!important}   /* uniform rows (2026-12-17) are flush boxes: 8 px keeps the 2026-11-22 gap between a row and its hours card */
+/* platform numbers on the map: body tier in the 22 px badge (owner 2026-12-17 "marker content a bit small") */
+#planLabels .plan-face text{font-size:var(--fs-body)}
