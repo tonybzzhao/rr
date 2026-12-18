@@ -19,7 +19,7 @@ const rrPlanFr=(en,fr)=>rrActiveLocale==='fr'?fr:en;
 const rrPlanT=s=>rrActiveLocale==='fr'?rrFrenchText(s):s;
 const RR_PLAN_FR={'Levels':'Niveaux','Ground floor':'Rez-de-chaussée','Level 1':'Niveau 1','Level 2':'Niveau 2','Level −1':'Niveau −1','Level −2':'Niveau −2',
  'Tracks and platforms from GIS · building layout planned':'Voies et quais d’après le SIG · bâtiment projeté','Show on station map':'Voir sur le plan de la gare',
- 'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Close the station map':'Fermer le plan de la gare','Next departures':'Prochains départs','Next trains':'Prochains trains','Open the station map':'Ouvrir le plan de la gare','Station map':'Plan de la gare','Platforms':'Voies','Surroundings © OpenStreetMap contributors':'Environs © les contributeurs d’OpenStreetMap','Street level':'Rez-de-chaussée','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
+ 'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Close the station map':'Fermer le plan de la gare','Next departures':'Prochains départs','Next trains':'Prochains trains','Open the station map':'Ouvrir le plan de la gare','Station map':'Plan de la gare','Platforms':'Voies','Way outs':'Sorties','Surroundings © OpenStreetMap contributors':'Environs © les contributeurs d’OpenStreetMap','Street level':'Rez-de-chaussée','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
 {const base=rrFrenchText;rrFrenchText=function(src){const k=src?.trim();if(!k)return base(src);
  if(Object.hasOwn(RR_PLAN_FR,k))return src.replace(k,RR_PLAN_FR[k]);
  let m=/^Level (−?\d+) · (.+)$/.exec(k);if(m&&Object.hasOwn(RR_PLAN_FR,m[2]))return src.replace(k,`Niveau ${m[1]} · ${RR_PLAN_FR[m[2]]}`);
@@ -28,6 +28,7 @@ const RR_PLAN_FR={'Levels':'Niveaux','Ground floor':'Rez-de-chaussée','Level 1'
  m=/^(\d+) shops and food outlets$/.exec(k);if(m)return src.replace(k,`${m[1]} boutiques et points de restauration`);
  m=/^(\d+) levels · (.+)$/.exec(k);if(m)return src.replace(k,`${m[1]} niveaux · ${m[2]}`);
  m=/^Platform (\w+)$/.exec(k);if(m&&base(src)===src)return src.replace(k,`Voie ${m[1]}`);
+ m=/^Way out (\d+)$/.exec(k);if(m)return src.replace(k,`Sortie ${m[1]}`);   // the way-out squares' labels (English in the page, as the platform squares')
  return base(src)}}   // rrFrenchExact is frozen
 function rrPlanLevelNameEn(l,p){   // "Street level", "Level −1 · Concourse" (signed number first, as on the signs; the name as its subtitle)
  const named=p?.level_names?.[l]?.[0];
@@ -530,7 +531,7 @@ function rrPlanControls(cur){
 // cards on the map (DB Info style): a platform's next trains, a facility's hours
 function rrPlanCloseCard(){rrPlanCard?.el.remove();rrPlanCard=null;rrPlanSyncFaces()}
 // a map station's platform buttons show which platform's card is open (owner 2026-12-18 "second click for platform list")
-function rrPlanSyncFaces(){detail.querySelectorAll('.plan-dir:not(.plan-dir-nomap) .plan-dir-face').forEach(b=>b.setAttribute('aria-pressed',String(!!rrPlanCard&&rrPlanFocus?.station===currentStation&&rrPlanFocus?.face===b.dataset.face)))}
+function rrPlanSyncFaces(){detail.querySelectorAll('.plan-dir:not(.plan-dir-nomap) .plan-dir-face').forEach(b=>b.setAttribute('aria-pressed',String(!!rrPlanCard&&rrPlanFocus?.station===currentStation&&(b.dataset.door!=null?rrPlanFocus?.door===+b.dataset.door:rrPlanFocus?.face===b.dataset.face))))}   // platform squares and way-out squares
 let rrPlanListSel=null;   // {station, fac}: the facility row open in the list
 function rrPlanDismissCard(){
  if(!rrPlanCard&&!rrPlanFocus)return;rrPlanCloseCard();
@@ -621,7 +622,7 @@ function rrPlanPoiCard(name,poi){
  rrDrawPlans();
 }
 // fly the main map to a plan (optionally a platform or facility) at a readable scale
-function rrOpenStationPlan(name,{face=null,fac=null,at:loc=null,sections=null,conn=null,level:want=null,all=false}={}){
+function rrOpenStationPlan(name,{face=null,fac=null,at:loc=null,sections=null,conn=null,door=null,level:want=null,all=false}={}){
  const p=rrPlans.get(name);if(!p)return false;
  {const m={'Cycle parking':'cycle','Car park':'car'}[fac];if(m&&p.connections?.some(c=>c.mode===m)){conn=m;fac=null}}   // parking is a facility in the list, a connection on the map
  if(all&&fac&&rrPlanLocs(name,fac).length>1){const L=rrPlanLocs(name,fac),cur=rrPlanLevel.get(name);
@@ -635,17 +636,18 @@ function rrOpenStationPlan(name,{face=null,fac=null,at:loc=null,sections=null,co
  const facPoi=fac&&(rrPlanLocs(name,fac)[loc??0]);   // one place of it, or its first (a lift or escalator is one too)
  if(facPoi){at=[facPoi.x,facPoi.y];level=facPoi.level??(facPoi.levels.includes(rrPlanLevel.get(name))?rrPlanLevel.get(name):Math.max(...facPoi.levels));ppk=3200}
  const cn=conn&&p.connections?.find(c=>c.mode===conn);if(cn){at=[cn.x,cn.y];level=cn.level;ppk=2800}
+ const dp=door!=null&&p.pois[door]?.fac==='Entrance'&&p.pois[door];if(dp){at=[dp.x,dp.y];level=dp.level;ppk=3200}   // a way out (index into pois), as its marker opens it
  if(want!=null)level=want;
  // the station is remembered at once: on phones the view is placed a frame later, and a redraw in between (the switch to
  // the map view) found plan mode on over the old view with no station and dropped it, so the first zoom-in fell back to the
  // route map (owner 2026-12-18)
- rrPlanMode=true;rrPlanHere=name;rrPlanLevel.set(name,level);rrPlanFocus=face?{station:name,face,sections}:fac?{station:name,fac,at:loc}:null;
+ rrPlanMode=true;rrPlanHere=name;rrPlanLevel.set(name,level);rrPlanFocus=face?{station:name,face,sections}:fac?{station:name,fac,at:loc}:dp?{station:name,door}:null;
  const place=()=>{
   if(!ppk){const b=rrPlanFitZoom(name);p._bbox&&(at=[(p._bbox[0]+p._bbox[2])/2,(p._bbox[1]+p._bbox[3])/2]);zoom=b}
   else zoom=Math.max(rrPlanFitZoom(name),Math.min(ppk,RR_PLAN_PX_PER_KM)/(RR_UNITS_PER_KM*fit));const sc=fit*zoom;
   panX=W/2-at[0]*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-at[1]*sc-((H-graphHeight*sc)/2-minY*sc);
   rrPlanCloseCard();updateWorld();
-  if(face)rrPlanFaceCard(name,face);else if(cn)rrPlanConnCard(name,cn);else if(facPoi)rrPlanPoiCard(name,facPoi)
+  if(face)rrPlanFaceCard(name,face);else if(cn)rrPlanConnCard(name,cn);else if(dp)rrPlanExitCard(name,dp);else if(facPoi)rrPlanPoiCard(name,facPoi)
  };
  // phones: close the details sheet and show the map, as the site's "show on map" does
  if(matchMedia('(max-width:750px)').matches){app.classList.remove('detail-open');rrSetPhoneView(true,false);requestAnimationFrame(()=>{resize();place()})}
@@ -719,6 +721,12 @@ function rrPlanDirectory(name){
  fac.querySelector('.rr-card-title').insertAdjacentHTML('afterend',`<button type="button" class="station-action plan-dir-open"><svg class="rr-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-map"></use></svg><span data-rr-fr="Plan de la gare">Station map</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>
   <h4 class="rr-card-sub plan-dir-platforms" data-rr-fr="Quais">Platforms</h4><div class="plan-dir-faces" role="group" aria-label="Platforms">${faces.map(f=>`<button type="button" class="plan-dir-face" data-face="${f}" aria-label="Platform ${f}">${f}</button>`).join('')}</div>`);
  fac.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>rrPlanToggle({station:name,face:b.dataset.face},()=>rrOpenStationPlan(name,{face:b.dataset.face}))));   // a second tap closes it
+ // the way outs under the platforms (owner 2026-12-18 "add way outs under platforms, use same square number badges just change
+ // to yellow square black text"; "platforms, squares, divider, way outs, squares"): one square per numbered way out, in number
+ // order; a tap opens the map at it with its card, as its marker does, and a second tap closes it
+ {const ex=p.pois.map((q,i)=>[q,i]).filter(([q])=>q.fac==='Entrance'&&q.exit!=null).sort((a,b)=>a[0].exit-b[0].exit);
+  if(ex.length){fac.querySelector('.plan-dir-faces').insertAdjacentHTML('afterend',`<h4 class="rr-card-sub plan-dir-wayouts" data-rr-fr="Sorties">Way outs</h4><div class="plan-dir-faces plan-dir-exits" role="group" aria-label="Way outs">${ex.map(([q,i])=>`<button type="button" class="plan-dir-face plan-dir-exit" data-door="${i}" aria-label="Way out ${q.exit}">${q.exit}</button>`).join('')}</div>`);
+   fac.querySelectorAll('.plan-dir-exit').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.door;rrPlanToggle({station:name,door:i},()=>rrOpenStationPlan(name,{door:i}))}))}}
  rrPlanSyncFaces();
  // the card's title says what it holds (owner 2026-12-17: "if map available: Map and facilities")
  const ttl=fac.querySelector('.rr-card-title');ttl.textContent='Map and facilities';ttl.dataset.rrFr='Plan et équipements';
