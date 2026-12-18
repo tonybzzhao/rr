@@ -320,7 +320,6 @@ button{transition:background-color .12s ease,border-color .12s ease}
 .map-train-toggle{display:none;position:absolute;top:12px;right:12px;z-index:20;align-items:center;min-height:36px;background:var(--surface);border:1px solid var(--stroke-strong);border-radius:3px;color:var(--ui);font-size:12px;font-weight:700;padding:0 11px;box-shadow:0 1px 5px var(--shadow)}
 .map-train-toggle:hover{background:var(--control-hover)}
 
-
 /* v17 responsive typography polish */
 .rowstatus .status-tag{white-space:normal;overflow-wrap:normal}
 .details-head h2{white-space:nowrap;flex-shrink:0}
@@ -386,7 +385,6 @@ button{transition:background-color .12s ease,border-color .12s ease}
  .boardhead,.trainrow{grid-template-columns:var(--rr-board-time) 73px minmax(0,1fr) 50px;column-gap:7px;padding-left:12px;padding-right:12px}
  .train-hero .service-dest{font-size:21px}
 }
-
 
 /* Narrow tablet departure board: two readable rows, no intersecting columns. */
 @media(min-width:751px) and (max-width:990px){
@@ -464,7 +462,6 @@ button{transition:background-color .12s ease,border-color .12s ease}
 @media (max-width:1260px){.journey-row{padding:12px 11px}.journey-clock{font-size:16px}}
 @media (max-width:990px) and (min-width:751px){.journey-clock{font-size:16px}.journey-row-meta{gap:6px}.journey-times{gap:5px}}
 
-
 /* v20: subdued next-day markers, subordinate to primary times. */
 .day-offset{display:inline-block;margin-left:3px;color:var(--text-faint);font-size:.64em;font-weight:500;letter-spacing:0;vertical-align:baseline;line-height:1;white-space:nowrap}
 .row-time .day-offset{font-size:9px;margin-left:2px;vertical-align:top;position:relative;top:1px}
@@ -473,37 +470,14 @@ button{transition:background-color .12s ease,border-color .12s ease}
 .journey-clock .day-offset{font-size:11px;vertical-align:top;position:relative;top:2px}
 .journey-summary-time strong .day-offset{font-size:13px;vertical-align:top;position:relative;top:3px}
 
-
-/* v23: delayed trains show both scheduled and revised times. */
-.time-delayed{display:inline-flex;align-items:flex-end;gap:8px;max-width:100%}
-.time-delayed .scheduled-time{display:inline-block;font:inherit;color:inherit;line-height:inherit;white-space:nowrap}
-.time-delayed .retime-box{display:inline-flex;align-items:flex-end;padding:.18em .26em .15em;background:var(--control-hover);border:1px solid var(--stroke);border-radius:2px;color:var(--ui-deep);font-weight:700;line-height:1;white-space:nowrap}
-.time-delayed .retime-box .day-offset{color:var(--text-faint)}
-.row-time .time-delayed,.stop-time .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
-.row-time .time-delayed .retime-box{font-size:11px;padding:2px 4px;line-height:1.05}
-.stop-time .time-delayed .retime-box{font-size:10px;padding:2px 4px;line-height:1.05}
-.depart-time .time-delayed{justify-content:flex-end}
-.depart-time .time-delayed .retime-box{font-size:.68em;padding:.26em .34em .22em}
-.journey-clock .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.journey-clock .time-delayed .retime-box{font-size:12px;padding:2px 4px}
-.journey-summary-time strong .time-delayed{display:flex;flex-direction:column;align-items:inherit;gap:4px}
-.journey-summary-time strong .time-delayed .retime-box{font-size:13px;padding:3px 5px}
-.journey-summary-time .journey-arrival .time-delayed{align-items:flex-end}
-
-
 /* v25: existing RR timeline styling with understated time revisions. */
 .stop-list.has-disruptions .stop{grid-template-columns:22px 67px minmax(0,1fr);column-gap:10px}
 .stop-list.has-disruptions .stop-time{background:transparent;color:inherit;padding:12px 0;font-size:13px;font-weight:500;line-height:1.35;min-height:0;align-self:center;display:block}
-.stop-list.has-disruptions .stop-time .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:auto}
-.stop-list.has-disruptions .stop-time .scheduled-time{font-size:11px;color:var(--text-faint);font-weight:500;line-height:1.15;text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:var(--text-faint)}
-.stop-list.has-disruptions .stop-time .scheduled-time .day-offset{color:var(--text-faint)}
-.stop-list.has-disruptions .stop-time .retime-box{display:inline-flex;align-items:baseline;justify-content:flex-start;min-width:0;min-height:0;padding:2px 4px 2px;background:var(--control-hover);border:0;border-radius:2px;color:var(--main-deep);font-weight:700;font-size:12px;line-height:1.2}
-.stop-list.has-disruptions .stop-time .retime-box .day-offset{color:var(--text-faint)}
+
 .stop-list.has-disruptions .stop-time>.time-primary{font-size:13px;color:inherit}
 .stop-list.has-disruptions .stop-time>.day-offset{color:var(--text-faint)}
 .stop-list.has-disruptions .stop-name{padding-top:12px;padding-bottom:12px}
 @media(max-width:990px){.stop-list.has-disruptions .stop{grid-template-columns:22px 67px minmax(0,1fr);column-gap:10px}}
-
 
 /* v27 — map controls left-aligned; legible supporting text. */
 .map-header{justify-content:flex-start;column-gap:19px;row-gap:9px}
@@ -560,8 +534,7 @@ body{font-size:14px}
 .stop-marker{min-height:52px}
 .stop-time{font-size:14px;line-height:1.35}
 .stop-name.stop-station{font-size:14px;line-height:1.35;padding-top:13px;padding-bottom:13px}
-.stop-list.has-disruptions .stop-time .retime-box{font-size:13px}
-.stop-list.has-disruptions .stop-time .scheduled-time{font-size:12px}
+
 .depart-label,.destination-label{font-size:12px}
 .details-head h2{font-size:16px}
 .eyebrow,.map-tools label,.station-fac-link{font-size:13px}
@@ -615,68 +588,48 @@ body{font-size:14px}
  .app.detail-open .map-tools>#clear{grid-column:3;justify-self:start}
 }
 
-
 /* v31 — overnight delayed times: each time and its day marker form one unit.
    The revised time is primary; the struck-through scheduled time sits above it. */
 .time-value{display:inline-flex;align-items:flex-start;gap:0;white-space:nowrap;max-width:none;flex-wrap:nowrap;font-variant-numeric:tabular-nums;line-height:inherit}
 .time-value .time-primary{display:inline-block;flex:none;white-space:nowrap;line-height:inherit}
 .time-value .day-offset{display:inline-block;flex:none;position:static;top:auto;vertical-align:top;margin:2px 0 0 3px;line-height:1;font-size:.53em;font-weight:500;letter-spacing:0;color:var(--text-faint);white-space:nowrap}
-.time-delayed{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-width:0;max-width:100%;vertical-align:top}
-.time-delayed .scheduled-time{display:inline-flex;align-items:flex-start;flex:none;white-space:nowrap;font-size:.66em;color:var(--text-faint);font-weight:500;line-height:1.1;text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:var(--text-faint)}
-.time-delayed .retime-box{display:inline-flex;align-items:flex-start;justify-content:flex-start;flex:none;max-width:none;min-width:0;white-space:nowrap;flex-wrap:nowrap;padding:3px 5px;border:0;border-radius:2px;background:var(--control-hover);color:var(--ink-strong);font-size:inherit;font-weight:700;line-height:1.1}
-.time-delayed .retime-box .day-offset{color:var(--text-faint)}
+
 /* The train badge must never break, and revised times must not compete for its row. */
 .train-hero-top{align-items:flex-start;min-width:0;gap:10px}
 .train-hero .service-title{flex:0 1 auto;min-width:0}
 .train-hero .train-number{white-space:nowrap;word-break:normal;max-width:none;line-height:1.12}
 .train-hero .train-departure{flex:0 0 auto;min-width:0;max-width:56%;text-align:right}
 .train-hero .depart-time{line-height:1.12}
-.train-hero .depart-time .time-delayed{display:flex;flex-direction:column;align-items:flex-end;gap:5px;margin-left:auto;min-width:0}
-.train-hero .depart-time .scheduled-time{font-size:14px;line-height:1.12}
-.train-hero .depart-time .retime-box{font-size:28px;line-height:1.12;padding:4px 6px}
+
 .train-hero .depart-time .time-value .day-offset{font-size:11px;line-height:1;margin:2px 0 0 3px}
-.train-hero .depart-time .scheduled-time .day-offset{font-size:9px;margin-top:1px}
+
 /* Journey summaries use the same two-line hierarchy within each column. */
 .journey-summary-time strong{min-width:0}
-.journey-summary-time strong .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:100%}
-.journey-summary-time .journey-arrival strong .time-delayed{align-items:flex-end}
-.journey-summary-time strong .scheduled-time{font-size:13px;line-height:1.15}
-.journey-summary-time strong .time-delayed .retime-box{font-size:21px;line-height:1.1;padding:4px 5px}
+
 .journey-summary-time strong .time-value .day-offset{position:static;top:auto;font-size:10px;margin-top:1px;margin-left:2px}
-.journey-summary-time strong .scheduled-time .day-offset{font-size:8px;margin-top:1px}
+
 /* Journey search: no broken +1, and the revised time is clearly legible. */
-.journey-clock .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.journey-clock .scheduled-time{font-size:12px;line-height:1.15}
-.journey-clock .time-delayed .retime-box{font-size:16px;line-height:1.13;padding:3px 4px}
+
 .journey-clock .time-value .day-offset{position:static;top:auto;font-size:9px;margin:1px 0 0 2px}
 /* Narrow departure-board time column; use small consistent day-offsets. */
-.row-time .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
-.row-time .scheduled-time{font-size:11px;line-height:1.15}
-.row-time .time-delayed .retime-box{font-size:12px;line-height:1.15;padding:2px 1px}
+
 .row-time .time-value .day-offset{font-size:8px;margin:1px 0 0 2px}
-.row-time .scheduled-time .day-offset{font-size:7px}
+
 /* The calling-at timeline retains its original white background and railway dots. */
 .stop-time .time-value .day-offset{font-size:9px;margin:1px 0 0 2px}
-.stop-list.has-disruptions .stop-time .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.stop-list.has-disruptions .stop-time .scheduled-time{font-size:12px;line-height:1.1}
-.stop-list.has-disruptions .stop-time .retime-box{font-size:13px;line-height:1.15;padding:2px 4px;white-space:nowrap}
-.stop-list.has-disruptions .stop-time .retime-box .day-offset{font-size:8px;margin-top:1px}
+
 @media(min-width:751px) and (max-width:1260px){
  .train-hero .train-number{font-size:18px;padding:8px 10px}
- .train-hero .depart-time .retime-box{font-size:24px;padding:4px 5px}
- .train-hero .depart-time .scheduled-time{font-size:13px}
- .journey-summary-time strong .time-delayed .retime-box{font-size:18px;padding:3px 4px}
+
 }
 @media(max-width:750px){
  .train-hero .train-number{font-size:21px;padding:8px 10px}
- .train-hero .depart-time .retime-box{font-size:24px}
+
 }
 @media(max-width:370px){
  .train-hero .train-number{font-size:18px;padding:7px 8px}
- .train-hero .depart-time .retime-box{font-size:21px;padding:3px 4px}
- .journey-summary-time strong .time-delayed .retime-box{font-size:18px}
-}
 
+}
 
 /* v32: Phone departure board remains visible before map. */
 @media (max-width:750px){
@@ -697,7 +650,6 @@ body{font-size:14px}
 @media (max-width:370px){
  .boardhead,.trainrow{grid-template-columns:var(--rr-board-time) 64px minmax(0,1fr) 46px;column-gap:6px;padding-left:9px;padding-right:9px}
 }
-
 
 /* v34: independent brand area, separate expand control, horizontal copyright. */
 .side-foot{margin-top:auto}
@@ -751,7 +703,6 @@ body{font-size:14px}
  .copyright-compact,.app.folded .copyright-compact{display:none}
 }
 
-
 /* v36: preserve RR emblem coordinates across expanded/collapsed states. */
 .side-header{padding-left:20px}
 .boardhead,.trainrow{padding-left:20px}
@@ -774,7 +725,6 @@ body{font-size:14px}
  .boardhead,.trainrow{padding-left:14px}
 }
 
-
 /* v37: symmetrical timetable gutters and centered collapsed-sidebar toggle. */
 .boardhead,.trainrow{padding-left:20px;padding-right:20px}
 @media(min-width:751px){
@@ -791,12 +741,10 @@ body{font-size:14px}
  .boardhead,.trainrow{padding-left:14px;padding-right:14px}
 }
 
-
 /* Three equal tabs for Departures, Arrivals and Journeys. */
 @media(min-width:751px) and (max-width:990px){
  .board-tab{font-size:12px}
 }
-
 
 /* v39 - aligned journey gutters, explicit journey filters and per-train amenities. */
 .journey-row{padding-left:20px;padding-right:20px}
@@ -927,9 +875,6 @@ body{font-size:14px}
  #map{touch-action:pan-y}
 }
 
-
-
-
 /* Coach formations v17: latest uploaded artboards, equal platform segments, zero-gap arrows,
    well-padded pictograms and precise section guides. */
 .rr-formation{
@@ -1036,7 +981,6 @@ body{font-size:14px}
  .rr-formation{--rr-car-width:40px;--rr-end-width:40px;--rr-car-height:40px;--rr-outline-size:40px;--rr-arrow-width:20px}
 }
 
-
 /* RR interface pictograms — Station pictogram library + four purpose-built actions. */
 .rr-action-icon{display:block;width:18px;height:18px;flex:0 0 18px;color:inherit;fill:currentColor;overflow:visible}
 #trace,#clear,#focusRoute,#showTrainDetails{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
@@ -1067,7 +1011,6 @@ body{font-size:14px}
   .map-tools>button{gap:5px;padding-left:9px;padding-right:9px}
   .map-tools .rr-action-icon{width:16px;height:16px;flex-basis:16px}
 }
-
 
 /* RR UI pictograms · only content-driven detail panes, consistent service identity. */
 .details-heading{display:flex;align-items:center;gap:9px;min-width:0;flex:0 1 auto}
@@ -1100,7 +1043,6 @@ body{font-size:14px}
  .details-heading .rr-action-icon{height:20px;width:20px;flex-basis:20px}
 }
 
-
 /* v18: medium-weight timetable headings and Train details facts. */
 .boardhead,.boardhead span{font-weight:500}
 .info-grid .keylabel,.info-grid .infoval,
@@ -1113,43 +1055,9 @@ body{font-size:14px}
 .boardhead,.boardhead *,
 .trainrow,.trainrow *{font-weight:500!important}
 
-
-/* v20: revised times match regular times; preserve the original scheduled
-   time's existing smaller font size and strikethrough unchanged. */
-.time-delayed .retime-box{
-  box-sizing:border-box;
-  border-radius:4px;
-  padding:3px 5px;
-  width:max-content;
-  max-width:none;
-}
 /* Allow room for full-size revised time and balanced pill padding. */
 .boardhead,.trainrow{grid-template-columns:var(--rr-board-time) 73px minmax(0,1fr) 26px}
-.row-time .time-delayed .retime-box{
-  font-size:1em;
-  line-height:1.2;
-  padding:3px 5px;
-}
-.stop-list.has-disruptions .stop-time .retime-box{
-  font-size:1em;
-  line-height:1.2;
-  padding:3px 5px;
-}
-.train-hero .depart-time .time-delayed .retime-box{
-  font-size:1em;
-  line-height:1.12;
-  padding:5px 7px;
-}
-.journey-clock .time-delayed .retime-box{
-  font-size:1em;
-  line-height:1.13;
-  padding:3px 5px;
-}
-.journey-summary-time strong .time-delayed .retime-box{
-  font-size:1em;
-  line-height:1.1;
-  padding:4px 6px;
-}
+
 @media(min-width:751px) and (max-width:990px){
   .boardhead,.trainrow{grid-template-columns:var(--rr-board-time) minmax(0,1fr) 52px}
 }
@@ -1157,13 +1065,8 @@ body{font-size:14px}
   .boardhead,.trainrow{grid-template-columns:var(--rr-board-time) 73px minmax(0,1fr) 50px}
 }
 
-
-/* v21: timetable only - align the time digits inside the revised badge
-   with the original struck-through time, preserving balanced badge padding. */
-.trainrow .row-time .time-delayed .scheduled-time{margin-left:7px}
 /* Slightly increase train identifier size; retain Medium (500) weight. */
 .trainrow>.service{font-size:12px}
-
 
 /* v22 — timetable geometry & responsive visual QA.
    One shared grid for the heading and rows, identical gaps and column edges.
@@ -1270,7 +1173,6 @@ body{font-size:14px}
   .details-head h2{font-size:16px}
 }
 
-
 /* v24: timetable value hierarchy only. Time, destination/origin and platform
    use one common size. Train identifier and status are precisely 75%. */
 .trainrow{--rr-row-value-size:15px}
@@ -1280,10 +1182,6 @@ body{font-size:14px}
 .trainrow>.service,
 .trainrow .rowstatus,
 .trainrow .rowstatus .status-tag{font-size:11px}
-/* Preserve the original time as smaller than the revised time. */
-.trainrow .row-time .time-delayed .retime-box{font-size:1em}
-
-
 /* v40: robust responsive From/To actions with a functional station swap control.
    The action row is a proper layout group so Find trains and Reset cannot
    be squeezed to opposite edges of the phone header. */
@@ -1352,7 +1250,6 @@ body{font-size:14px}
  .map-tools .map-actions .rr-action-icon{flex:0 0 17px;width:17px;height:17px}
 }
 
-
 /* v42: journey pickers now share the clean station-selector menu treatment. */
 .mobile-planner-slot{display:none}
 .search-picker.open{z-index:45}
@@ -1414,7 +1311,6 @@ body{font-size:14px}
  .mobile-planner-slot{padding:11px 14px 12px}
 }
 
-
 /* v49: phone timetable, planner and map retain stable, independent heights.
    The planner has exactly the same subtle divider above and below. */
 @media(max-width:750px){
@@ -1435,7 +1331,6 @@ body{font-size:14px}
  }
 }
 
-
 /* v50: Journey details service/number/status, and journey-list train IDs,
    use the same Frutiger Next Medium (500) weight. Nothing else changes. */
 .journey-leg-heading .service,
@@ -1449,10 +1344,7 @@ body{font-size:14px}
    day-offset spacing intact; departure/arrival board columns are unchanged. */
 .details-body .depart-time,
 .details-body .journey-summary-time strong{letter-spacing:0}
-.details-body .stop-time,
-.details-body .time-value,
-.details-body .time-delayed .retime-box{letter-spacing:.015em}
-.details-body .time-delayed .scheduled-time{letter-spacing:.025em}
+.details-body .stop-time,.details-body .time-value{letter-spacing:.015em}
 
 /* v52: the train-number badge and destination share exactly the same
    font size and character spacing at each responsive breakpoint. */
@@ -1469,15 +1361,13 @@ body{font-size:14px}
 .train-hero{--rr-hero-value-size:23px}
 .details-body .train-hero .service-dest,
 .details-body .train-hero .depart-time{font-size:var(--rr-hero-value-size);letter-spacing:normal}
-.details-body .train-hero .depart-time .time-value,
-.details-body .train-hero .depart-time .retime-box{letter-spacing:normal}
+.details-body .train-hero .depart-time .time-value{letter-spacing:normal}
 @media(min-width:751px) and (max-width:1260px){
  .train-hero{--rr-hero-value-size:21px}
 }
 @media(max-width:750px){
  .train-hero{--rr-hero-value-size:22px}
 }
-
 
 /* v54: calling-point station names use the site's neutral typography palette.
    Keep service colours exclusively on the route and station markers. */
@@ -1493,7 +1383,6 @@ body{font-size:14px}
 .details-body .stop.current .stop-name.stop-station:hover{
  color:var(--ink);font-weight:700
 }
-
 
 /* RR Info appearance: one semantic dark palette, not one-off component colours.
    Official service, travelled-route and First Class colours remain untouched. */
@@ -1892,9 +1781,6 @@ body{font-size:14px}
 }
 /* End v62 responsive French typography & bilingual logos. */
 
-
-
-
 /* v64: all preference/swap pictograms render from real vector outlines.
    Never hide a visible path based on SF Pro availability. */
 .rr-site-settings .rr-icon-slot::after,
@@ -1926,7 +1812,6 @@ body{font-size:14px}
  }
  .app.detail-open>.details{z-index:120}
 }
-
 
 /* v66: Original supplied flattened SVG paths are embedded directly in the
    controls. No font, external SVG, CSS mask, pseudo-element or SVG <use>
@@ -2176,9 +2061,7 @@ body{font-size:14px}
 .jt-timeline{margin-top:18px;--jt-dot-color:var(--text-faint)}
 .jt-row{display:grid;grid-template-columns:var(--jt-time-col,58px) 24px minmax(0,1fr) auto;column-gap:10px;align-items:center;position:relative}
 .jt-time{font-size:14px;font-weight:700;color:var(--ink-strong);line-height:1.2;font-variant-numeric:tabular-nums}
-.jt-time .time-delayed{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
-.jt-time .scheduled-time{font-size:11px;font-weight:500;color:var(--text-faint);text-decoration:line-through}
-.jt-time .retime-box{background:var(--control-hover);color:var(--ui-deep);font-weight:700;padding:2px 4px;border-radius:2px;white-space:nowrap}
+
 .jt-time .day-offset{font-size:10px;color:var(--text-faint)}
 .jt-spine{position:relative;align-self:stretch;min-height:100%}
 .jt-spine::before,.jt-spine::after{content:"";position:absolute;left:50%;width:3px;margin-left:-1.5px}
@@ -2533,6 +2416,5 @@ body{font-size:14px}
 }
 .station-mainline-services .rr-service-identity > :is(.rr-service-logo,.rr-oao-logo),.station-svc .rr-service-identity > :is(.rr-service-logo,.rr-oao-logo){justify-self:center}
 .station-mainline-services .rr-oao-logo{max-inline-size:100%}
-
 
 .label[data-route-label]{stroke:none}

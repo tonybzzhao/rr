@@ -1190,6 +1190,25 @@
  {let nr=0;const st0=currentStation;setViewMode('departures');for(const n of LABELS){setCurrentStation(n);const b=document.querySelector('#board .trainrow .row-time .time-delayed .retime-box');if(!b)continue;nr++;
   const cs=getComputedStyle(b),pad=parseFloat(getComputedStyle(b.closest('.time-delayed')).getPropertyValue('--clock-pad'));if(parseFloat(cs.paddingLeft)!==pad||parseFloat(cs.paddingRight)!==pad)bad('revised-time box side padding not its --clock-pad',cs.paddingLeft+'/'+cs.paddingRight+' vs '+pad);
   const old=b.closest('.time-delayed').querySelector('.scheduled-time');if(old&&getComputedStyle(b.closest('.time-delayed')).flexDirection==='column'/* stacked layouts only; the narrow board puts them side by side (owner 2026-12-18) */){const r=document.createRange();r.selectNodeContents(b);const nl=[...r.getClientRects()].map(q=>q.left).filter(Boolean),ol=old.getBoundingClientRect().left;if(nl.length&&Math.abs(b.getBoundingClientRect().left+pad-ol)>1)bad('new time digits not under the old time',n+': '+Math.round(b.getBoundingClientRect().left+pad-ol)+' px')}break}
+  // delayed clocks (owner 2026-12-18 "delayed time should not [be] as big as regular time ... old/new time proportion should have
+  // fixed proportion globally"): the new time is smaller than a regular time placed in the same context, and old / new is one
+  // ratio everywhere - boards at every station, then the delayed trains' own pages (train time, calling-at list)
+  {const CTX='.row-time,.journey-clock,.stop-time,.depart-time,.route-dep-time,.jt-time,.jt-meta,.journey-summary-time strong',fs=e=>parseFloat(getComputedStyle(e).fontSize),ratios=[];
+   const clocks=root=>{for(const c of root.querySelectorAll('.time-delayed:not(.rr-plat-delayed)')){if(!c.getClientRects().length)continue;const ctx=c.parentElement.closest(CTX);if(!ctx)continue;
+    const nw=fs(c.querySelector('.retime-box .time-primary')),od=fs(c.querySelector('.scheduled-time .time-primary'));
+    const pr=document.createElement('span');pr.className='time-value';pr.innerHTML='<span class="time-primary">00:00</span>';ctx.appendChild(pr);const reg=fs(pr.firstChild);pr.remove();
+    if(nw>=reg-.5)bad('delayed time not smaller than the regular time',ctx.className.split(' ')[0]+' '+nw+' vs '+reg+' px');ratios.push([od/nw,ctx.className.split(' ')[0]])}};
+   const trains=[];for(const n of LABELS){setCurrentStation(n);clocks(document.querySelector('#board'));const r=document.querySelector('#board .trainrow:has(.time-delayed:not(.rr-plat-delayed))');if(r&&trains.length<3)trains.push([n,r])}
+   for(const [n] of trains){setCurrentStation(n);const r=document.querySelector('#board .trainrow:has(.time-delayed:not(.rr-plat-delayed))');if(r){r.click();clocks(detail)}}
+   if(ratios.length){const lo=Math.min(...ratios.map(x=>x[0])),hi=Math.max(...ratios.map(x=>x[0]));if(hi-lo>.004||hi>=1)bad('old / new delayed time not one fixed ratio',ratios.filter(x=>Math.abs(x[0]-lo)>.004).slice(0,3).map(x=>x[1]+' '+x[0].toFixed(3)).join(', ')+' vs '+lo.toFixed(3))}}
+  // one place styles a changed value (owner 2026-12-18 "organize CSS to prevent overrides and hard coding"): no rule that styles a
+  // delayed time or changed platform (or what is inside it) uses !important or a hard-coded font size
+  {const subj=/\.(time-delayed|retime-box|scheduled-time|rr-plat-delayed)\b/,strip=x=>x.replace(/:(has|not|is|where)\((?:[^()]|\([^()]*\))*\)/g,'');
+   const walk=rs=>{for(const r of rs){if(r.selectorText&&r.style&&subj.test(strip(r.selectorText)))for(const p of r.style){
+      if(r.style.getPropertyPriority(p))bad('changed value styled with !important',r.selectorText.slice(0,90)+' { '+p+' }');
+      if(p==='font-size'&&!/^(var\(|calc\(var|inherit$)/.test(r.style.getPropertyValue(p).trim()))bad('changed value with a hard-coded size',r.selectorText.slice(0,90)+' '+r.style.getPropertyValue(p))}
+     if(r.cssRules?.length)walk(r.cssRules)}};
+   for(const sh of document.styleSheets){let rs;try{rs=sh.cssRules}catch(e){continue}walk(rs)}}
   setCurrentStation(st0||LABELS[0]);out.counts['revised-time boxes checked']=nr}
  // the map modes (owner 2026-12-18): on phones zooming never crosses between the route map and a station map; Fit frames
  // what the map shows - a station map its station, a route its route, the plain network the whole country

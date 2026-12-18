@@ -722,12 +722,6 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .route-dep-time,.route-dep-plat{display:flex;flex-direction:column;justify-content:center;line-height:1.15}
 .route-dep-time{font-size:14px}
 .route-dep-plat{align-items:flex-end;font-size:14px;min-width:24px}
-.route-dep .time-delayed{display:inline-flex!important;flex-direction:column-reverse;align-items:inherit;gap:1px;line-height:1.15}
-.route-dep-plat .time-delayed{align-items:flex-end}
-.route-dep .time-delayed .retime-box{display:inline!important;background:none!important;border:0!important;padding:0!important;border-radius:0!important;
- font-size:14px!important;font-weight:700;color:var(--status-expected)!important;line-height:1.15!important}
-.route-dep .time-delayed .scheduled-time{font-size:11px!important;font-weight:500;color:var(--text-faint)!important;text-decoration:line-through;line-height:1.2}
-.route-dep .time-delayed .scheduled-time .day-offset,.route-dep .time-delayed .retime-box .day-offset{font-size:9px}
 
 /* Route details: each lane (RX/RS or a branch) runs only between its own first and last station. */
 .route-lane.off::before{display:none}
@@ -763,18 +757,84 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .station-picto-grid{align-items:start}
 .station-picto-grid .facility svg{width:29px!important;height:29px!important;flex:none}
 
-/* Changed time or platform (user 2026-11-20): one line, left to right - the old value struck through, then the new one.
-   Only where there is no room does the new value break onto a second line. Every view: boards, train hero, stops,
-   journeys, route departures, platform rows. */
-.time-delayed{display:inline-flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;
- column-gap:6px!important;row-gap:2px!important;vertical-align:middle}
-.time-delayed .scheduled-time{margin-left:0!important}
-.train-hero .depart-time .time-delayed,.journey-summary-time .journey-arrival .time-delayed,.depart-time .time-delayed,
-.route-dep-plat .time-delayed,.trainrow .platform .rr-plat-delayed{justify-content:flex-end!important}
-/* timetable: the time column is too narrow for both, so the new time sits under the old one; its digits line up with the
-   old time and with every other row's time (the box's own padding hangs out to the left) */
-.trainrow .row-time .time-delayed .retime-box{margin-left:-5px}
-.jt-plat .time-delayed{column-gap:4px!important}
+/* ── Changed values: a delayed time or a changed platform ──────────────────────────────────────────────────────────────
+   The one place that draws them (owner 2026-12-18 "organize CSS to prevent overrides and hard coding"). No rule elsewhere
+   sets their size, colours or box, and nothing here needs !important: the regular-time rules skip them (:not(.time-delayed *)).
+   A context only names its sizes (--clock-new, --clock-pad on the context) and, below, how the pair is laid out.
+   Every view: the old value struck through, then the new one in dark ink on a soft box - one fill everywhere, 7% of the text
+   colour into the canvas, which reads on white rows, grey cards and the selected row, a step lighter in dark mode (user
+   2026-11-20); one line, left to right, the new value breaking onto a second line only where there is no room. */
+.time-delayed{display:inline-flex;flex-flow:row wrap;align-items:center;justify-content:flex-start;gap:2px 6px;
+ min-width:0;max-width:100%;vertical-align:middle;letter-spacing:normal}
+.time-delayed .time-value{letter-spacing:normal}
+.time-delayed .scheduled-time{display:inline-flex;align-items:flex-start;flex:none;white-space:nowrap;line-height:1.1;
+ color:var(--text-faint);font-weight:500;text-decoration:line-through 1px var(--text-faint)}
+.time-delayed .retime-box{display:inline-flex;align-items:flex-start;justify-content:flex-start;flex:none;box-sizing:border-box;
+ width:max-content;min-width:0;max-width:none;white-space:nowrap;padding:3px 5px;border:0;border-radius:4px;box-shadow:none;
+ color:var(--ink-strong);background:color-mix(in srgb,var(--ink-strong) 7%,var(--rr-canvas));font-weight:700;line-height:1.1}
+.time-delayed .day-offset{color:var(--text-faint)}
+/* the new value sits optically in the middle of its box (user 2026-12-14): the line box is trimmed to the figures (cap height
+   to baseline) and the trimmed space given back equally above and below */
+@supports (text-box:trim-both cap alphabetic){
+ .retime-box .time-primary,.retime-box .retime-text{text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
+}
+:is(.depart-time,.journey-arrival,.route-dep-plat,.trainrow .platform) .time-delayed{justify-content:flex-end}
+
+/* Changed platforms keep their row's size; the old number sits a tier below in each context. */
+.rr-plat-delayed .retime-box{font-size:inherit}
+.trainrow .platform .rr-plat-delayed .scheduled-time{font-size:var(--fs-body)}
+.infoval .rr-plat-delayed .scheduled-time{font-size:var(--fs-small)}
+.route-dep-plat .rr-plat-delayed .scheduled-time,.jt-plat .rr-plat-delayed .scheduled-time{font-size:var(--fs-caption)}
+.jt-plat .rr-plat-delayed{column-gap:4px}
+.route-dep .rr-plat-delayed .retime-box{padding:2px 4px;margin-left:-4px}
+.route-dep .time-delayed .retime-box{line-height:1.15}
+
+/* Delayed clocks (owner 2026-12-18 "delayed time should not [be] as big as regular time ... old/new time proportion should
+   have fixed proportion globally"): the new time sits one type tier below the regular times around it, and the old time is
+   always the new time x --clock-ratio (12/14, the journey list's pair). The tier is set on the context and inherited;
+   the :root default is the 16 px times' (board rows, journey list, timeline stations). */
+:root{--clock-ratio:calc(12 / 14);--clock-new:var(--fs-body);--clock-pad:5px}
+.depart-time{--clock-new:var(--fs-primary);--clock-pad:6px}                                      /* the train page's 21 px time */
+:is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta){--clock-new:var(--fs-small);--clock-pad:4px}   /* 14 px times */
+.plan-dep .route-dep-time{--clock-new:var(--fs-caption)}                                    /* the station-map card's 12 px times */
+.journey-summary-time strong{--clock-new:var(--fs-hero);--clock-pad:.38em}                  /* the summary's display times */
+.time-delayed:not(.rr-plat-delayed) .scheduled-time{font-size:calc(var(--clock-new) * var(--clock-ratio));line-height:1.15}
+.time-delayed:not(.rr-plat-delayed) .retime-box{font-size:var(--clock-new);align-items:center;padding:0 var(--clock-pad);
+ min-height:1.55em}
+.time-delayed:not(.rr-plat-delayed) .time-value{align-items:center}
+.time-delayed:not(.rr-plat-delayed) .day-offset{position:static;line-height:1}
+.row-time .time-delayed:not(.rr-plat-delayed) .retime-box{border-radius:5px}
+
+/* The board's time column, the journey timeline and route departures stack the new time under the old one; the box hangs
+   in the gutter, so both rows of digits stay on the clock axis. */
+:is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed){flex-flow:column nowrap;align-items:flex-start}
+:is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:calc(-1 * var(--clock-pad))}
+.route-dep .time-delayed{line-height:1.15}
+.route-dep .time-delayed .scheduled-time{line-height:1.2}
+.journey-clock .time-delayed{flex-wrap:nowrap}
+.journey-clock .time-delayed .retime-box{font-weight:var(--fw-regular)}   /* the journey list's times are regular weight */
+/* the calling-at list keeps its tighter rows */
+.stop-list .stop-time .time-delayed .scheduled-time{line-height:1.1}
+.stop-list .stop-time .time-delayed .retime-box{line-height:1.2}
+/* the train page's departure time: the old time keeps the hero's bold */
+.train-hero .depart-time .time-delayed .scheduled-time{font-weight:var(--fw-bold);line-height:1.12}
+.train-hero .depart-time .time-delayed .retime-box{line-height:1.12}
+/* the journey summary: old over new in each column, the box as tall as the clock row */
+.journey-summary-time strong .time-delayed{display:flex;flex-flow:column nowrap;align-items:start;row-gap:4px}
+.journey-summary-time .journey-arrival strong .time-delayed{align-items:end}
+.journey-summary-time strong .scheduled-time{line-height:1.05}
+.journey-summary-time strong .time-delayed .retime-box{min-height:var(--clock-height);border-radius:5px}
+/* station-map departures: the due time over the expected time, flush with the box, as the timetable (owner 2026-12-17) */
+.plan-dep .time-delayed .scheduled-time{position:static;line-height:11px}
+.plan-dep .time-delayed .retime-box{font-weight:var(--fw-regular)}
+.plan-dep .time-delayed .retime-box .time-value{line-height:16px}
+/* narrow board (time / train / platform over the destination): old and new time on one line, on the platform number's
+   centreline (owner 2026-12-18 "delayed time and old time can stay in one line") */
+@media (min-width:751px) and (max-width:1260px){
+ .trainrow .row-time .time-delayed:not(.rr-plat-delayed){display:flex;flex-flow:row nowrap;align-items:center;height:22px}
+ .trainrow .row-time .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:0}
+}
+
 /* calling-at lists with a changed time: the time column makes room for old and new side by side (all rows alike) */
 .stop-list.has-disruptions .stop{grid-template-columns:22px 104px minmax(0,1fr)!important}
 /* a changed time with a day marker (23:01 −1 → 23:39 −1) needs 108 px to stay on one line: that list widens its time column */
@@ -867,18 +927,18 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .status-tag,.status-tag.status-tag{font-size:var(--fs-small)!important;font-weight:var(--fw-regular)!important}
 .route-dep-dest,.route-stn,.jt-leg-list .jt-station,.journey-row-summary .change,.journey-row-summary .duration,.board .journey-more,.keylabel,.stop-name,
 .station-action span,.le-side li,.system-stn-name,.board-tab,.infoval,.infoval .rr-service-identity>span,.station-svc-name,
-.jt-towards span,.rr-alert-text,.route-dep-plat,.route-dep-time .time-primary,.stop-time .time-primary{font-size:var(--fs-body)!important}
+.jt-towards span,.rr-alert-text,.route-dep-plat,.route-dep-time .time-primary:not(.time-delayed *),.stop-time .time-primary:not(.time-delayed *){font-size:var(--fs-body)!important}
 .rr-alert-text,.route-dep-dest,.route-stn:not(.is-here .route-stn),.journey-row-meta .change,.journey-summary-sub{font-weight:var(--fw-regular)}
 .rr-card-title,.details-body .rr-formation h3,.details .details-body .stops-heading{font-size:var(--fs-body)!important;font-weight:var(--fw-bold)!important}
-.row-time .time-primary,.trainrow .dest,.board .trainrow .platform,.journey-pair strong,.journey-clock .time-primary,
+.row-time .time-primary:not(.time-delayed *),.trainrow .dest,.board .trainrow .platform,.journey-pair strong,.journey-clock .time-primary:not(.time-delayed *),
 .details-head .details-heading h2,.line-ends.le-lg .le-side li{font-size:var(--fs-primary)!important}
-.route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary,.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
-.journey-summary-time strong .time-primary{font-size:var(--fs-display)!important}
+.route-hero .route-op,.system-hero .system-name,#stationHeading,#journeyHeading,.train-hero .depart-time .time-primary:not(.time-delayed *),.train-hero .service-dest .station-link,.details-body .train-hero .station-name-band{font-size:var(--fs-hero)!important;font-weight:var(--fw-bold)!important}
+.journey-summary-time strong .time-primary:not(.time-delayed *){font-size:var(--fs-display)!important}
 .journey-hero .station,.journey-summary-time .station{font-size:var(--fs-primary)!important;line-height:1.15}
 /* Summary card: the duration line sits 18 px under the station names' last baseline (owner picked 18 of 21/18/16 px, 2026-12-15). */
 .journey-summary-time{margin-bottom:10px}
 /* Journey results rows: times, station names and duration in medium; train badges stay bold. */
-.journey-clock,.journey-clock .time-primary,.journey-clock .retime-box,.journey-clock .retime-box .time-primary,.journey-row-meta .duration{font-weight:var(--fw-regular)!important}
+.journey-clock,.journey-clock .time-primary,.journey-row-meta .duration{font-weight:var(--fw-regular)!important}
 /* Train details: tighter header and fact rows. */
 .train-hero .destination-label{margin-top:var(--rr-card-pad)}
 .info-grid .fact-row{padding:8px 0}
@@ -914,74 +974,6 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .rp-key>span{display:inline-flex;align-items:center;gap:6px}
 .rp-key-mark{display:inline-block;width:8px;height:8px;border-radius:50%;box-sizing:border-box;border:2px solid var(--route,var(--ink-soft));background:var(--rr-canvas)}
 .rp-key-mark.rp-key-major{width:13px;height:13px;border-width:3px}
-/* A changed value (revised time, new platform) looks the same in every view: the new value in dark ink on the light-blue
-   box (user 2026-11-20: the calling-at list still used the old navy, route departures an orange text without the box). */
-.time-delayed .retime-box,.stop-list.has-disruptions .stop-time .retime-box,.route-dep .time-delayed .retime-box{
- color:var(--ink-strong)!important;background:color-mix(in srgb,var(--ink-strong) 7%,var(--rr-canvas))!important;border:0!important;border-radius:4px!important;box-shadow:none!important}
-/* no outline, one fill everywhere (user 2026-11-20: white on the grey cards was "too high contrast"): a soft step darker
-   than the grey cards (7% of the text colour mixed into them) reads on white rows, grey cards and the selected row without
-   shouting; in dark mode it is a step lighter than the card. */
-/* (was the old blue scheme's hover tint #EDF3FA: the same tone as the grey cards, so the box could not be seen - user
-   2026-11-20 "is this base color legacy? shape not legible". White with an outline reads on white rows, grey cards and the
-   selected row alike.) */
-.route-dep .time-delayed .retime-box{display:inline-flex!important;padding:2px 4px!important;font-size:inherit!important;margin-left:-4px}
-/* The new time / platform sits optically in the middle of its box (user 2026-12-14): the line box is trimmed to the
-   figures (cap height to baseline) and the trimmed space is given back equally above and below, so the box keeps its
-   size and the figures no longer ride high by the font's ascender-descender difference (0.9 px at 21 px). */
-@supports (text-box:trim-both cap alphabetic){
-.retime-box .time-primary,.retime-box .retime-text{text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
-}
-.route-dep .time-delayed{flex-direction:row!important}
-/* Changed platforms retain their own hierarchy. */
-.trainrow .platform .scheduled-time{font-size:var(--fs-body)!important}
-.infoval .scheduled-time,.route-dep-plat .scheduled-time{font-size:var(--fs-small)!important}
-.jt-plat .scheduled-time{font-size:var(--fs-caption)!important}
-/* Delayed clocks. Use the board's size step in each context. Set the size
-   on the figures and their wrapper so day marks use the same scale. */
-.time-delayed:not(.rr-plat-delayed){
- --clock-new:var(--fs-body);
- --clock-old:var(--fs-small);
- --clock-pad:5px;
-}
-/* the board's rows and the train page: the new time at the size of every other time, the old one a step below, the box
-   scaled with them (owner 2026-12-18 "new time is still smaller text than regular time") */
-:is(.depart-time,.trainrow .row-time) .time-delayed:not(.rr-plat-delayed){
- --clock-new:var(--fs-primary);--clock-old:var(--fs-body);--clock-pad:6px
-}
-.trainrow .row-time .time-delayed:not(.rr-plat-delayed) .retime-box{border-radius:5px!important}
-:is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta) .time-delayed:not(.rr-plat-delayed){
- --clock-new:var(--fs-small);--clock-old:var(--fs-caption);--clock-pad:4px
-}
-.journey-summary-time strong .time-delayed:not(.rr-plat-delayed){   /* the new time at every time's size, the old one a tier below
- (owner 2026-12-18 "new time is still smaller text than regular time"; 0.875 x display fell between the tiers) */
- --clock-new:var(--fs-display);--clock-old:var(--fs-hero);--clock-pad:.38em
-}
-.time-delayed:not(.rr-plat-delayed) .scheduled-time,
-.time-delayed:not(.rr-plat-delayed) .scheduled-time .time-primary{
- font-size:var(--clock-old)!important;letter-spacing:normal
-}
-.time-delayed:not(.rr-plat-delayed) .retime-box,
-.time-delayed:not(.rr-plat-delayed) .retime-box .time-primary{
- font-size:var(--clock-new)!important;letter-spacing:normal
-}
-.time-delayed:not(.rr-plat-delayed) .retime-box{
- display:inline-flex;align-items:center!important;padding:0 var(--clock-pad)!important;
- min-height:1.55em!important;line-height:1.1;box-sizing:border-box
-}
-.time-delayed:not(.rr-plat-delayed) .time-value{align-items:center}
-.time-delayed:not(.rr-plat-delayed) .day-offset{position:static;line-height:1}
-
-/* Hang the box in the gutter. Both rows of digits stay on the clock axis. */
-:is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed){
- flex-flow:column nowrap!important;align-items:flex-start!important;row-gap:2px!important
-}
-:is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed) .retime-box{
- margin-left:calc(-1 * var(--clock-pad))
-}
-.jt-call>.jt-time:has(.time-delayed){padding-block:2px}
-.jt-node>.jt-time:has(.time-delayed){display:flex;align-items:center;min-height:calc(2 * var(--jt-first-mid))}
-.route-dep-time .time-delayed .scheduled-time{line-height:1.2}
-
 /* Keep the current clocks level with the mini route even when the old
    times and day offsets would leave too little space for the dots. */
 .journey-row-open:has(.time-delayed){container-type:inline-size}
@@ -997,7 +989,6 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .journey-times:has(.journey-departure-date){row-gap:2px}
 .journey-times .journey-clock:has(.journey-departure-date){display:contents}
 .journey-times .journey-departure-date{grid-column:1;grid-row:2;line-height:1.25;white-space:nowrap}
-.journey-clock .time-delayed{flex-wrap:nowrap!important}
 @container (max-width:310px){
  .journey-times:has(.time-delayed):has(.day-offset),
  .journey-times:has(.journey-clock:first-child .time-delayed):has(.journey-clock:last-child .time-delayed){
@@ -1005,10 +996,10 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
  }
  .journey-times:has(.day-offset) .time-delayed,
  .journey-times:has(.journey-clock:first-child .time-delayed):has(.journey-clock:last-child .time-delayed) .time-delayed{
-  flex-direction:column!important;align-items:flex-start!important
+  flex-direction:column;align-items:flex-start
  }
  .journey-times:has(.day-offset) .journey-clock:last-child .time-delayed,
- .journey-times:has(.journey-clock:first-child .time-delayed) .journey-clock:last-child .time-delayed{align-items:flex-end!important}
+ .journey-times:has(.journey-clock:first-child .time-delayed) .journey-clock:last-child .time-delayed{align-items:flex-end}
  .journey-times:has(.time-delayed):has(.day-offset) .journey-clock>.time-value{min-height:calc(var(--fs-body) * 1.55);align-items:center}
  .journey-times:has(.time-delayed):has(.day-offset) .journey-line,
  .journey-times:has(.journey-clock:first-child .time-delayed):has(.journey-clock:last-child .time-delayed) .journey-line{
@@ -1571,13 +1562,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .journey-summary-time:has(.time-delayed) .arrow{grid-column:2;grid-row:1;align-self:end;height:var(--clock-height);margin:0}
 .journey-summary-time:has(.time-delayed) strong{display:flex;align-items:end;font-size:var(--fs-display);text-box:normal}
 .journey-summary-time:has(.time-delayed) .journey-arrival strong{justify-content:end}
-.journey-summary-time strong .time-delayed{display:flex!important;flex-flow:column nowrap!important;align-items:start!important;row-gap:4px!important}
-.journey-summary-time .journey-arrival strong .time-delayed{align-items:end!important}
-.journey-summary-time strong .scheduled-time{line-height:1.05}
-.journey-summary-time strong .time-delayed .retime-box,.journey-summary-time:has(.time-delayed) strong>.time-value{
- display:inline-flex;align-items:center;min-height:var(--clock-height);line-height:1.1;
-}
-.journey-summary-time strong .time-delayed .retime-box{min-height:var(--clock-height)!important;border-radius:5px!important}
+.journey-summary-time:has(.time-delayed) strong>.time-value{display:inline-flex;align-items:center;min-height:var(--clock-height);line-height:1.1}
 .journey-summary-time:has(.time-delayed) strong>.time-value .time-primary{text-box:trim-both cap alphabetic}
 .journey-summary-time:has(.time-delayed,.journey-departure-date) .station{grid-row:4}
 /* On a narrow split screen reserve room for the day offset on either end. */
@@ -1590,10 +1575,10 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 @container (min-width:236px){
  .journey-summary-time:has(.time-delayed):not(:has(.day-offset)):not(:has(>div:first-child .time-delayed):has(.journey-arrival .time-delayed)){
   --fs-display:clamp(21px,8.9cqi,28px);
+  --clock-new:calc(var(--fs-display) * .75);   /* hero : display (21 : 28), so the new time stays a tier below as the card narrows */
   margin-top:calc(2.5px - var(--fs-display) * .34);
   & strong .time-delayed{
-   --clock-old:clamp(13px,5.2cqi,16px);
-   flex-flow:row nowrap!important;align-items:center!important;gap:clamp(4px,1.8cqi,7px)!important
+   flex-flow:row nowrap;align-items:center;gap:clamp(4px,1.8cqi,7px)
   }
   & strong .scheduled-time{display:inline-flex;align-items:center}
  }
@@ -2008,7 +1993,9 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dep-train>.service{flex:none}
 /* next departures in a map card take the departure board's proportions (owner 2026-12-17): time and destination
    --fs-primary at medium weight on the badge's 22 px line, beside the same 22 px train badge */
-.plan-dep .route-dep-time,.plan-dep .route-dep-time .time-primary,.plan-dep .plan-dep-dest{font-size:var(--fs-small)!important;font-weight:var(--fw-regular)!important;line-height:16px!important}   /* the card's one text size: as its facts (owner 2026-12-17) */
+.plan-dep .route-dep-time,.plan-dep .route-dep-time .time-primary:not(.scheduled-time *),.plan-dep .plan-dep-dest{font-weight:var(--fw-regular)!important;line-height:16px!important}
+.plan-dep .time-delayed .scheduled-time .time-primary{font-weight:var(--fw-regular)}
+.plan-dep .route-dep-time,.plan-dep .route-dep-time .time-primary:not(.time-delayed *),.plan-dep .plan-dep-dest{font-size:var(--fs-small)!important}   /* the card's one text size: as its facts (owner 2026-12-17) */
 
 /* a row whose only caption is its level: the badge sits on the name's line, a fixed gap after it (owner 2026-12-17 item 2) */
 .station-picto-grid .facility.fac-one-line>span:not(.fac-icon){display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:0}   /* wrapped: name 18 + badge 16 = the two-line row's height */
@@ -2051,12 +2038,6 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dep .route-dep-time{margin-top:8px}
 .plan-dep .plan-dep-dest{display:flex;align-items:center;min-height:32px;white-space:normal}
 .plan-dep-dest>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.plan-dep .time-delayed{display:inline-flex;flex-direction:column;align-items:flex-start;row-gap:3px}   /* a wide row is one block (owner 2026-12-18): the due time over the expected time, 11 + 3 + 18 = 32 px, its middle on the badge's centreline */
-
-.plan-dep .time-delayed .scheduled-time{position:static}   /* flush with the box, as the timetable (owner 2026-12-17) */
-.plan-dep .time-delayed .scheduled-time,.plan-dep .time-delayed .scheduled-time .time-primary{font-size:var(--fs-legal)!important;line-height:11px!important;color:var(--text-faint);text-decoration:line-through;text-decoration-thickness:1px}
-.plan-dep .time-delayed .retime-box{margin-left:0;padding:1px 4px;border:0;border-radius:2px;background:var(--control-hover);font-weight:var(--fw-regular)}
-.plan-dep .time-delayed .retime-box .time-primary{line-height:16px!important}
 
 /* a place or vendor row: its text, then its level badges on the same line, as the facility rows (owner 2026-12-17 "unify: text
    then level badge"); the dot keeps the right column */
@@ -2147,7 +2128,4 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 @media (min-width:751px) and (max-width:1260px){
   .trainrow{--rr-board-time:max-content}
   .trainrow>.row-time{padding-right:7.5px}
-  .trainrow .row-time .time-delayed:not(.rr-plat-delayed){display:flex!important;flex-flow:row nowrap!important;align-items:center!important;
-    column-gap:6px!important;height:22px}
-  .trainrow .row-time .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:0!important}
 }
