@@ -17,6 +17,9 @@ function rrRingWay(mp){const pts=GRAPH.paths?.[mp]?rrMapPath(mp).map(i=>GRAPH.pt
  for(let i=1;i<pts.length;i++)s_+=(pts[i-1][0]-c[0])*(pts[i][1]-c[1])-(pts[i-1][1]-c[1])*(pts[i][0]-c[0]);return s_>0?'cw':'ccw'}
 const rrPublishedTrainCount = TRAINS.length;
 const rrScheduledTrainIds = new Set(TRAINS.map(train => train.id));
+// every number the timetable assigns is reserved before any is generated, so a generated number never takes one that a later
+// pattern owns (R40: one entry per pattern changed the order, and P0092's 15:12 took P0092-B's "RS 5·CA-115")
+if (typeof RR_PATTERNS !== 'undefined') for (const p of RR_PATTERNS) for (const id of Object.values(p.trainIds || {})) rrScheduledTrainIds.add(id);
 const rrPublicRegioLines = new Map();
 const rrWorkingRegioLines = new Map();
 const rrRegioLineKey = (network, line) => `${network}|${line}`;

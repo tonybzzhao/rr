@@ -154,6 +154,10 @@
    if(got[0]){const cls=app.className;got[0].click();if(!(rrPlanFocus?.station===name&&rrPlanFocus.door===+got[0].dataset.door))bad('way-out square does not open its way out',name);
     rrPlanExit?.();rrSetPhoneView(cls.split(' ').includes('phone-map'),false);app.className=cls}}   // back to the panel the audit was on (a phone opens the map)
   out.counts['way-out squares checked']=nw}
+// every train has its own number (R40 integration 2026-12-18: two trains shared "RS 5·CA-115" when a generated number took
+// one that a later pattern assigns): no two trains on the site carry the same id
+{const seen=new Map();for(const t of TRAINS)seen.set(t.id,(seen.get(t.id)||0)+1);const d=[...seen].filter(([,n])=>n>1);
+  for(const [id,n] of d.slice(0,20))bad('train number used twice',id+' x'+n);out.counts['train numbers unique checked']=TRAINS.length}
 // rings on whole device pixels (owner 2026-12-18 "why ring width is uneven? IC as well"): every inset ring in the style sheets is
 // a --ring-* token, --dp is this screen's device pixel, and every drawn ring (outlined badges, the selected row) is a whole
 // number of device pixels wide
