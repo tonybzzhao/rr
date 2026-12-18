@@ -43,6 +43,18 @@ function rrScheduledTrainId(pattern, label, minute) {
  return id;
 }
 
+// Through workings (R40, Timetable's Through_workings): a train set that arrives and leaves again as another service, the
+// passengers staying on board. RR_THROUGH names both sides by pattern, direction and start minute, or by a fixed train's id;
+// rrThrough(train) gives {next, prev} - each {train, station, dwell} - or nothing
+let rrThroughMaps=null;
+function rrThrough(t){
+ if(!rrThroughMaps){rrThroughMaps={next:new Map(),prev:new Map()};
+  if(typeof RR_THROUGH!=='undefined'){const byId=new Map(),byRun=new Map();
+   for(const x of TRAINS){byId.set(x.id,x);if(x.startMin!=null)byRun.set(x.patternId+'|'+x.dir+'|'+x.startMin,x)}
+   const find=e=>e.train?byId.get(e.train):byRun.get(e.patternId+'|'+e.dir+'|'+e.start);
+   for(const r of RR_THROUGH){const a=find(r.in),b=find(r.out);if(!a||!b)continue;
+    rrThroughMaps.next.set(a,{train:b,station:r.station,dwell:r.dwell});rrThroughMaps.prev.set(b,{train:a,station:r.station,dwell:r.dwell})}}}
+ const next=rrThroughMaps.next.get(t),prev=rrThroughMaps.prev.get(t);return next||prev?{next,prev}:null}
 if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const isNumberedRegio=p.pat==='RS'||p.pat==='RX';
  if(isNumberedRegio){
@@ -54,12 +66,13 @@ if(typeof RR_PATTERNS!=='undefined')for(const p of RR_PATTERNS){
  const ring=isRing?rrRingWay(p.mp):null;
  if(ring&&p.net===rrReviewNames.city('Havenbolme'))p.line=ring==='cw'?'S11':'S12';
  const label=ring&&p.type==='Local'&&p.net!==rrReviewNames.city('Havenbolme')?'O':p.type==='Local'?p.line.replace(/\d+/g,''):p.pat==='AX'?'AX':p.pat+' '+p.line,defaultPlatform=String(p.dir);
- const platforms=Object.assign(Object.fromEntries(p.stops.map(n=>[n,defaultPlatform])),p.platforms);
- const plat=platforms[p.stops[0]]||defaultPlatform;
- for(const s0 of p.starts){const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
+ const platforms0=Object.assign(Object.fromEntries(p.stops.map(n=>[n,defaultPlatform])),p.platforms);
+ // R40 (2026-12-18): faces are allocated per working - an entry's platforms are its usual faces, platAt[start] the stops where
+ // that start differs (one entry per pattern and direction, not one per platform signature)
+ for(const s0 of p.starts){const at=p.platAt?.[s0],platforms=at?{...platforms0,...at}:platforms0,plat=platforms[p.stops[0]]||defaultPlatform;const hh=Math.floor(s0/60)%24,tm=m=>{const d=Math.floor(m/1440),x=m%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+(d?' +'+d:'')},route=p.stops.map((n,i)=>[n,tm(s0+p.off[i])]);
   const id=rrScheduledTrainId(p,label,s0);
   const arrivals=p.arrOff&&Object.fromEntries(p.stops.flatMap((name,i)=>p.arrOff[i]!==p.off[i]?[[name,tm(s0+p.arrOff[i])]]:[]));
-  TRAINS.push({id,formerIds:p.formerIds?.[s0],workingKey:isNumberedRegio?'r-'+id:undefined,arrivals,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platforms,callPoints:p.callPoints,ring})}}
+  TRAINS.push({id,patternId:p.patternId,startMin:s0,formerIds:p.formerIds?.[s0],workingKey:isNumberedRegio?'r-'+id:undefined,arrivals,label,dir:p.dir,hh,mp:p.mp,type:p.type,pattern:p.type==='Regio'?p.pat:undefined,fast:p.pat==='F'||undefined,form:p.form,line:p.line,network:p.net,origin:route[0][0],dest:route[route.length-1][0],route,plat,status:'On time',stock:p.stock,fac:p.fac,platforms,reviewedPlatforms:p.platAt?.[s0]?{...p.platforms,...p.platAt[s0]}:p.platforms,callPoints:p.callPoints,ring})}}
 /* Daily operations. The timetable is identical every day; what changes is
    the day's running: delays, cancellations and platform alterations. They are
    drawn from a seed made of Radeland's date, so every visitor sees the
