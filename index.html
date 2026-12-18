@@ -61,7 +61,7 @@
 <script>
 window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').content).catch(() => null);
 </script>
-<link rel="stylesheet" href="css/app.css?v=bbff251a"><link rel="stylesheet" href="css/shapes.css?v=58052392bded">
+<link rel="stylesheet" href="css/app.css?v=bbff251a"><link rel="stylesheet" href="css/shapes.css?v=4bfc2edcbe63">
 <link rel="preload" as="script" href="js/trains.js?v=2a2b79fc63" id="rrTimetableAsset">
 <link rel="preload" as="script" href="js/rr-info.js?v=211891b728e2" id="rrApplicationAsset">
 <meta name="rr-preview" content="full-site, unpublished concept">
@@ -537,8 +537,8 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
     await loadWithRetry(document.getElementById('rrApplicationAsset').href);
     if (document.getElementById('app').dataset.rrReady !== 'true') throw new Error('RR Info did not initialize');
     // Station maps pilot: GIS station plans drawn inside the national map
-    await loadWithRetry('js/station-plans.js?v=0f30089a6bad');
-    await loadWithRetry('js/station-maps.js?v=8000aa730ef0');
+    await loadWithRetry('js/station-plans.js?v=df743aed4613');
+    await loadWithRetry('js/station-maps.js?v=c9b58fc0f81d');
     status.hidden = true;
   } catch (error) {
     console.error(error);

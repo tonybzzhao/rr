@@ -1799,9 +1799,10 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 /* Network Rail Wayfinding Design Guidance NR/GN/CIV/300/01 5.4 colour palette: Way Out = yellow RAL 1018 (RGB 244/228/0)
    on black RAL 9005; PRM (accessibility) pictograms on blue PMS 3025 (RGB 0/81/114); 6.16: first aid and other life-safety
    signs keep their statutory colours, never used elsewhere */
-:root{--wayfind:#1D3A87;--wayfind-on:#FFFFFF;--wayout:#000000;--wayout-on:#F4E400;--sign-access:#005172}
-[data-theme="dark"]{--wayfind:#2E55B8}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--wayfind:#2E55B8}}
+/* official signage colours (owner 2026-12-17, with the example sign): primary blue for where people travel (platforms,
+   connections, tickets and RR Services), secondary grey for amenities, accessibility blue, way out yellow on black.
+   Fixed in both themes, as the signs themselves are. */
+:root{--wayfind:#001F5A;--wayfind-on:#FFFFFF;--sign-secondary:#1E1E1E;--wayout:#000000;--wayout-on:#FFDA00;--sign-access:#0066B2}
 #planLabels .plan-face rect,#planLabels .plan-poi rect,#planLabels .plan-conn rect,#planLabels .plan-entrance rect,#planLabels .plan-link rect{rx:var(--rr-radius-badge);ry:var(--rr-radius-badge);stroke:none;fill:var(--wayfind)}
 #planLabels .plan-face text{fill:var(--wayfind-on)}
 #planLabels .plan-poi svg,#planLabels .plan-conn svg,#planLabels .plan-link svg,#planLabels .plan-poi .fac-rr{color:var(--wayfind-on)}
@@ -1810,17 +1811,32 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 #planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect{stroke:var(--ink-strong);stroke-width:2.5px}
 #planLabels .plan-poi:focus-visible rect,#planLabels .plan-conn:focus-visible rect,#planLabels .plan-face:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
 #planLabels .plan-conn-label,#planLabels .plan-entrance-label{fill:var(--ink-strong);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
-#planLabels .plan-entrance .plan-entrance-label{fill:var(--wayout-on);stroke:none}
+#planLabels .plan-entrance{cursor:pointer}
+#planLabels .plan-entrance .plan-exit-no{fill:var(--wayout-on);rx:2px;ry:2px}
+#planLabels .plan-exit-num{stroke:none;fill:var(--wayout);font-size:var(--fs-caption);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums}
+#planLabels .plan-entrance:focus-visible{outline:none}#planLabels .plan-entrance:focus-visible>rect:first-of-type{stroke:var(--focus-ring);stroke-width:3px}
+#planLabels .plan-poi.is-sec rect{fill:var(--sign-secondary)}
+.plan-poi-chip.is-sec{background:var(--sign-secondary)}
+/* the white line on the accessibility plate's edge is for legibility on dark grounds (owner 2026-12-17): dark theme only */
+#planLabels .plan-poi .plan-access-ring{fill:none;stroke:none;stroke-width:1.25px;rx:5.4px;ry:5.4px}
+[data-theme="dark"] #planLabels .plan-poi .plan-access-ring{stroke:var(--wayfind-on)}
+[data-theme="dark"] #planLabels .plan-access-glyph{transform:scale(.9)}
+[data-theme="dark"] .plan-poi-chip.is-access svg{width:13px;height:13px}
+[data-theme="dark"] .plan-poi-chip.is-access{box-shadow:inset 0 0 0 1.25px var(--wayfind-on)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #planLabels .plan-poi .plan-access-ring{stroke:var(--wayfind-on)} :root:not([data-theme="light"]) #planLabels .plan-access-glyph{transform:scale(.9)} :root:not([data-theme="light"]) .plan-poi-chip.is-access svg{width:13px;height:13px}
+ :root:not([data-theme="light"]) .plan-poi-chip.is-access{box-shadow:inset 0 0 0 1.25px var(--wayfind-on)}}
+.plan-poi-chip.is-rr svg{width:13px;height:13px}
+.plan-exit-chip{display:inline-flex;align-items:center;gap:3px;height:var(--badge-s-h);padding:0 3px;border-radius:var(--rr-radius-badge);background:var(--wayout);color:var(--wayout-on)}
+.plan-exit-chip svg{width:18px;height:18px}
+.plan-exit-chip b{display:grid;place-items:center;min-width:12px;height:16px;padding:0 2px;border-radius:2px;background:var(--wayout-on);color:var(--wayout);font-size:var(--fs-caption);font-weight:var(--fw-bold);font-variant-numeric:tabular-nums}
 #planLabels .plan-poi.is-own rect{fill:none}
 #planLabels .plan-poi.is-access rect{fill:var(--sign-access)}
-#planLabels .plan-poi.is-rr rect{fill:var(--rr)}
 #planLabels .plan-poi.is-own svg{clip-path:inset(0 round var(--rr-radius-badge))}
 .plan-face-chip{background:var(--wayfind);color:var(--wayfind-on)}
 /* the side card's marker chip is the same badge as its marker on the map (one marker system) */
 .plan-poi-chip{grid-row:span 2;display:grid;place-items:center;width:var(--badge-s-h);height:var(--badge-s-h);border-radius:var(--rr-radius-badge);background:var(--wayfind);color:var(--wayfind-on);overflow:hidden}
 .plan-poi-chip svg{width:16px;height:16px}
 .plan-poi-chip.is-access{background:var(--sign-access)}
-.plan-poi-chip.is-rr{background:var(--rr)}
 .plan-poi-chip.is-own{background:none}.plan-poi-chip.is-own svg{width:100%;height:100%}
 .plan-poi-chip .fac-rr{color:var(--wayfind-on)}
 /* Station information - the map card is an enhancement of the one station card (see rrPlanDirectory): its platform
