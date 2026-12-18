@@ -1197,6 +1197,12 @@
    {const lv=rrPlanLevelOf(st),d=rrPlans.get(st).pois.findIndex(q=>q.fac==='Entrance'&&q.level===lv);if(d>=0){rrPlanFocus={station:st,door:d};rrDrawPlans();
      const f=document.querySelector('#planLabels>.is-focus');if(!f||!f.getAttribute('transform').endsWith(`scale(${RR_PLAN_FOCUS_GROW})`))bad('station-map marker in focus does not grow as a whole',st);rrPlanFocus=null;rrDrawPlans()}}
    for(const sh of document.styleSheets){let rs=[];try{rs=[...sh.cssRules]}catch(e){}for(const r of rs)if(r.selectorText?.includes('#planLabels')&&r.style?.transform)bad('CSS transform on station-map markers (Safari ignores it on a nested pictogram)',r.selectorText)}
+   // the street base map is veiled only below ground (owner 2026-12-18 "no darken surroundings when above ground"): every
+   // level of every mapped station, the veil present exactly when the level is under the street
+   {const keep=new Map(rrPlanLevel);for(const n of [...rrPlans.keys()].filter(n=>S.has(n)))for(const l of rrPlans.get(n).levels||[]){
+     rrPlanLevel.set(n,l);rrPlanFrameStation(n);rrDrawPlans();const v=!!document.querySelector(`.plan[data-station="${CSS.escape(n)}"] .plan-veil`);
+     if(v!==(l<0))bad(l<0?'station map below ground without its veil':'station map surroundings darkened above ground',n+' level '+l)}
+    rrPlanLevel.clear();keep.forEach((v,k)=>rrPlanLevel.set(k,v));rrDrawPlans();out.counts['station-map veils checked']=1}
    // the street surroundings arriving after the first framing narrow the frame: the view is placed again inside it
    rrPlanExit();
    for(const n of [...rrPlans.keys()].filter(n=>S.has(n))){const p=rrPlans.get(n);rrPlanSurroundings(p);if(p._surr)await p._surr;const sj=p.surroundings;if(!sj)continue;
