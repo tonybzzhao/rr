@@ -148,12 +148,43 @@
    if(!h?.matches('.rr-card-sub.plan-dir-wayouts')||!pl?.matches('.plan-dir-faces:not(.plan-dir-exits)')||!pl.previousElementSibling?.matches('.plan-dir-platforms'))bad('way outs not straight under the platform squares',name);
    else if(parseFloat(getComputedStyle(h).borderTopWidth)<1)bad('no divider between platforms and way outs',name);
    const f0=fac?.querySelector('.plan-dir-faces:not(.plan-dir-exits) .plan-dir-face');
+   // owner 2026-12-18: platform squares the facility markers' size, the figures in the same proportion as before (16 px at 28 px)
+   const mk=fac?.querySelector('.station-conn-icon.plan-poi-chip');if(f0&&mk){const a=f0.getBoundingClientRect(),m=mk.getBoundingClientRect(),fs=parseFloat(getComputedStyle(f0).fontSize);
+    if(Math.abs(a.height-m.height)>.5||Math.abs(a.width-m.width)>.5&&f0.textContent.trim().length<2)bad('platform square not the facility marker\'s size',name+' '+a.height+' vs '+m.height);
+    {const tiers=['--fs-caption','--fs-small','--fs-body','--fs-primary'].map(v=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v))),want=tiers.reduce((x,y)=>Math.abs(y-16*a.height/28)<Math.abs(x-16*a.height/28)?y:x);
+     if(fs!==want)bad('platform figures not the type tier nearest their old proportion',name+' '+fs+' px, want '+want)}}   // 16 px at 28 px, on the type tiers
    for(const b of got){nw++;const cs=getComputedStyle(b);
     if(cs.backgroundColor!==col(rs.getPropertyValue('--wayout-on'))||cs.color!==col(rs.getPropertyValue('--wayout')))bad('way-out square not yellow with black figures',name+' '+b.textContent+': '+cs.backgroundColor+' / '+cs.color);
     if(f0){const a=b.getBoundingClientRect(),c=f0.getBoundingClientRect();if(Math.abs(a.height-c.height)>.5||cs.fontSize!==getComputedStyle(f0).fontSize||cs.borderRadius!==getComputedStyle(f0).borderRadius)bad('way-out square not the platform square\'s size',name+' '+b.textContent)}}
    if(got[0]){const cls=app.className;got[0].click();if(!(rrPlanFocus?.station===name&&rrPlanFocus.door===+got[0].dataset.door))bad('way-out square does not open its way out',name);
     rrPlanExit?.();rrSetPhoneView(cls.split(' ').includes('phone-map'),false);app.className=cls}}   // back to the panel the audit was on (a phone opens the map)
   out.counts['way-out squares checked']=nw}
+// platforms by level (owner 2026-12-18 "for platforms grid: left align level markers and use longer marker as benchmark for platform
+// marker left start position, uniform horizontal gap"): where a station's platforms span levels they are grouped by level, each group
+// led by its level marker (the original marker, at the squares' height, centred on the group's first row); the markers left-aligned;
+// every group's squares starting one gap after the longest marker; every square the same, one gap apart in rows, none past the panel's
+// edge; each square on its group's level; groups in platform-number order
+{let nl=0,ng=0;for(const [name,p] of rrPlans){setCurrentStation(name);fillStationInfo(name);const fac=detail.querySelector('.station-facilities');if(!fac)continue;
+  const lv=new Map();for(const x of p.platforms)for(const f of x.faces)if(!lv.has(f))lv.set(f,x.level);const levels=new Set(lv.values()),g=fac.querySelector('.plan-dir-levels');
+  const all=[...fac.querySelectorAll('.plan-dir-face')].filter(b=>b.offsetParent),edge=fac.getBoundingClientRect().right-parseFloat(getComputedStyle(fac).paddingRight);
+  if(all.length){const r0=all[0].getBoundingClientRect(),gap=parseFloat(getComputedStyle(all[0].parentElement).columnGap);
+   for(const b of all){const r=b.getBoundingClientRect();if(Math.abs(r.width-r0.width)>.1||Math.abs(r.height-r0.width)>.1)bad('platform / way-out square not the one square size',name+' '+b.textContent+' '+r.width.toFixed(1)+'x'+r.height.toFixed(1));
+    if(r.right>edge+.5)bad('platform / way-out square past the panel edge',name+' '+b.textContent)}
+   for(const box of fac.querySelectorAll('.plan-dir-level-faces,.plan-dir-faces:not(.plan-dir-levels)')){const sq=[...box.querySelectorAll(':scope>.plan-dir-face')],L=box.getBoundingClientRect().left;
+    for(const b of sq){const k=(b.getBoundingClientRect().left-L)/(r0.width+gap);if(Math.abs(k-Math.round(k))*(r0.width+gap)>.5)bad('platform / way-out squares not one gap apart',name+' '+b.textContent)}}}
+  if(levels.size>1&&!g){bad('platforms on several levels not grouped by level',name);continue}if(!g)continue;
+  const chips=[...g.querySelectorAll(':scope>.plan-lv-chip')],gap=parseFloat(getComputedStyle(g).columnGap),cl=Math.min(...chips.map(c=>c.getBoundingClientRect().left)),cr=Math.max(...chips.map(c=>c.getBoundingClientRect().right));
+  if(Math.abs(gap-parseFloat(getComputedStyle(g.querySelector('.plan-dir-level-faces')).columnGap))>.1)bad('gap after the level markers not the squares\' gap',name);
+  let prev=-1;for(const c of chips){ng++;nl++;const row=c.nextElementSibling,sq=[...(row?.querySelectorAll('.plan-dir-face')||[])];if(!sq.length){bad('level group without platforms',name+' '+c.textContent);continue}
+   const cb=c.getBoundingClientRect(),fb=sq[0].getBoundingClientRect(),want=rrPlanLevelChip(lv.get(sq[0].dataset.face)).replace(/<[^>]+>/g,'');
+   if(c.textContent.trim()!==want)bad('level group led by the wrong level',name+' '+c.textContent+' vs '+want);
+   for(const b of sq)if(lv.get(b.dataset.face)!==lv.get(sq[0].dataset.face))bad('platform square in another level\'s group',name+' '+b.dataset.face);
+   if(Math.abs(cb.height-fb.height)>.5||cb.width<cb.height-.5)bad('level marker not at the squares\' height',name+' '+c.textContent);
+   if(Math.abs(cb.left-cl)>.5)bad('level markers not left-aligned',name+' '+c.textContent);
+   if(Math.abs((cb.top+cb.height/2)-(fb.top+fb.height/2))>.5)bad('level marker not level with its first platform row',name+' '+c.textContent);
+   if(Math.abs(fb.left-cr-gap)>.5)bad('platform squares not one gap after the longest level marker',name+' '+c.textContent+' '+(fb.left-cr).toFixed(1));
+   const n0=parseInt(sq[0].dataset.face)||99;if(n0<prev)bad('level groups not in platform-number order',name);prev=n0}}
+  out.counts['level markers checked']=nl;out.counts['level groups checked']=ng}
 // every train has its own number (R40 integration 2026-12-18: two trains shared "RS 5·CA-115" when a generated number took
 // one that a later pattern assigns): no two trains on the site carry the same id
 {const seen=new Map();for(const t of TRAINS)seen.set(t.id,(seen.get(t.id)||0)+1);const d=[...seen].filter(([,n])=>n>1);
@@ -1286,12 +1317,27 @@
    // ignored the old CSS transform on the nested pictogram <svg>, so only the plate grew)
    {const lv=rrPlanLevelOf(st),d=rrPlans.get(st).pois.findIndex(q=>q.fac==='Entrance'&&q.level===lv);if(d>=0){rrPlanFocus={station:st,door:d};rrDrawPlans();
      const f=document.querySelector('#planLabels>.is-focus');if(!f||!f.getAttribute('transform').endsWith(`scale(${RR_PLAN_FOCUS_GROW})`))bad('station-map marker in focus does not grow as a whole',st);rrPlanFocus=null;rrDrawPlans()}}
+   // and a platform number, inside its sign, grows too, on top (owner 2026-12-18 "why platform marker clicked no enlargement like lift or toilet")
+   // outward (owner 2026-12-18 "grow leftward/rightward not centre"): in a sign of two, the edge shared with the other number stays put
+   {const pl=rrPlans.get(st).platforms.find(x=>x.level===rrPlanLevelOf(st));if(pl)for(const face of pl.faces){const R=e=>e.querySelector('rect').getBoundingClientRect();
+     const g0=[...document.querySelectorAll('#planLabels .plan-face')].find(e=>e.dataset?.f===face||e.getAttribute('aria-label')?.endsWith(' '+face)),b0=g0&&R(g0);
+     rrPlanFocus={station:st,face};rrDrawPlans();
+     const f=document.querySelector('#planLabels .plan-face.is-focus');if(!f){rrPlanFocus=null;rrDrawPlans();continue}
+     if(!f.getAttribute('transform').endsWith(`scale(${RR_PLAN_FOCUS_GROW})`)||f.parentNode!==f.parentNode.parentNode.lastElementChild||f!==f.parentNode.lastElementChild)bad('platform number in focus does not grow on top',st+' '+face);
+     if(b0&&pl.faces.length===2){const b1=R(f),i=pl.faces.indexOf(face);if(i===0?Math.abs(b1.right-b0.right)>.5:Math.abs(b1.left-b0.left)>.5)bad('platform number in focus does not grow outward',st+' '+face)}
+     rrPlanFocus=null;rrDrawPlans()}}
    for(const sh of document.styleSheets){let rs=[];try{rs=[...sh.cssRules]}catch(e){}for(const r of rs)if(r.selectorText?.includes('#planLabels')&&r.style?.transform)bad('CSS transform on station-map markers (Safari ignores it on a nested pictogram)',r.selectorText)}
    // the street base map is veiled only below ground (owner 2026-12-18 "no darken surroundings when above ground"): every
    // level of every mapped station, the veil present exactly when the level is under the street
    {const keep=new Map(rrPlanLevel);for(const n of [...rrPlans.keys()].filter(n=>S.has(n)))for(const l of rrPlans.get(n).levels||[]){
      rrPlanLevel.set(n,l);rrPlanFrameStation(n);rrDrawPlans();const v=!!document.querySelector(`.plan[data-station="${CSS.escape(n)}"] .plan-veil`);
-     if(v!==(l<0))bad(l<0?'station map below ground without its veil':'station map surroundings darkened above ground',n+' level '+l)}
+     if(v!==(l<0))bad(l<0?'station map below ground without its veil':'station map surroundings darkened above ground',n+' level '+l);
+     // connected open space is one shape (owner 2026-12-18 "merge these shapes instead of purely juxtaposing them"): every hall,
+     // concourse, passage, footbridge and mezzanine of the floor in the merged layer, all outlines below all fills, no own outline
+     {const g=document.querySelector(`.plan[data-station="${CSS.escape(n)}"]`),want=rrPlans.get(n).areas.filter(a=>a.level===l&&RR_PLAN_OPEN_SPACE.has(a.kind)).length,
+       e=[...g.querySelectorAll('.plan-open-edge')],f=[...g.querySelectorAll('.plan-open-fill')],own=g.querySelectorAll(':is(.plan-building,.plan-concourse,.plan-underpass,.plan-footbridge,.plan-mezzanine):not(.plan-open-fill)').length;
+      if(e.length!==want||f.length!==want||own)bad('connected open space not drawn as one shape',n+' level '+l+': '+want+' areas, '+e.length+'/'+f.length+' merged, '+own+' own outlines');
+      else if(want&&e.at(-1).compareDocumentPosition(f[0])&Node.DOCUMENT_POSITION_PRECEDING)bad('open-space fills not over every outline',n+' level '+l)}}
     rrPlanLevel.clear();keep.forEach((v,k)=>rrPlanLevel.set(k,v));rrDrawPlans();out.counts['station-map veils checked']=1}
    // the street surroundings arriving after the first framing narrow the frame: the view is placed again inside it
    rrPlanExit();
@@ -1335,6 +1381,13 @@
    if(last?.classList.contains('stop-continues')&&W){const ic=last.querySelector('svg').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(last.querySelector('.stop-cont-text'));const l1=r.getClientRects()[0];if(ic.height&&l1&&Math.abs((ic.top+ic.height/2)-(l1.top+l1.height/2))>1)bad('loop icon not level with its text',Math.round((ic.top+ic.height/2)-(l1.top+l1.height/2))+' px')}
    if(rrFrenchText('Continues round the inner circle')!=='Continue sur la boucle intérieure')bad('loop continuation not in French','')}
   setCurrentStation(st0||LABELS[0]);out.counts['ring loops checked']=nk}
+ // retired stations (R40 live check 2026-12-18: the page read only four tables from js/app.js, so the retired list never arrived and
+ // old links went nowhere): every retired name the data file carries reaches the page, and an old link to it opens its successor
+ {const net=document.getElementById('rrNetworkAsset')?.content,src=net?await (await fetch(net,{cache:'no-store'})).text():'',m=/\nconst RR_RETIRED_STATIONS=(.*);\n/.exec(src);
+  const file=m?JSON.parse(m[1]):{},st0=currentStation;let nr=0;
+  for(const [old,now] of Object.entries(file)){if(RR_RETIRED_STATIONS[old]!==now){bad('retired station not read from the data file',old);continue}
+   rrApplyHash('#departures/'+encodeURIComponent(old));nr++;if(currentStation!==now)bad('old link to a retired station does not open its successor',old+' -> '+currentStation)}   // passed in, not through history.replaceState: Chrome ignores it after many calls (phone audit 2026-12-18)
+  setCurrentStation(st0||LABELS[0]);out.counts['retired station links checked']=nr}
  // continues as (owner 2026-12-18, A as DB Navigator / SBB; layout per owner screenshot): every through working in RR_THROUGH reaches
  // its two trains; on a through train's page the last stop stays a normal stop with a caption below in the check-in / ferry caption
  // style - "Continues as" and the next train's badge on one line - and the badge opens that train; a train that ends has no caption

@@ -61,9 +61,9 @@
 <script>
 window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').content).catch(() => null);
 </script>
-<link rel="stylesheet" href="css/app.css?v=139d3a58b368"><link rel="stylesheet" href="css/shapes.css?v=d30d05bd6202">
+<link rel="stylesheet" href="css/app.css?v=139d3a58b368"><link rel="stylesheet" href="css/shapes.css?v=8521268090b9">
 <link rel="preload" as="script" href="js/trains.js?v=8bc50c22" id="rrTimetableAsset">
-<link rel="preload" as="script" href="js/rr-info.js?v=19099d255539" id="rrApplicationAsset">
+<link rel="preload" as="script" href="js/rr-info.js?v=1f48545d3db1" id="rrApplicationAsset">
 <meta name="rr-preview" content="full-site, unpublished concept">
 </head>
 <body>
@@ -509,6 +509,16 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
       if (!value.endsWith(';')) throw new Error('Incomplete map data for ' + name);
       data[name] = JSON.parse(value.slice(0, -1));
     }
+    // optional tables a release may carry (R40: stations it retires, old name -> the station that now has their calls)
+    for (const name of ['RR_RETIRED_STATIONS']){
+      const prefix = '\nconst ' + name + '=';
+      const start = source.indexOf(prefix);
+      if (start < 0) continue;
+      const end = source.indexOf('\n', start + prefix.length);
+      const value = source.slice(start + prefix.length, end < 0 ? undefined : end).trimEnd();
+      if (!value.endsWith(';')) throw new Error('Incomplete map data for ' + name);
+      data[name] = JSON.parse(value.slice(0, -1));
+    }
     return data;
   }
 
@@ -538,7 +548,7 @@ window.rrNetworkRequest = fetch(document.getElementById('rrNetworkAsset').conten
     if (document.getElementById('app').dataset.rrReady !== 'true') throw new Error('RR Info did not initialize');
     // Station maps pilot: GIS station plans drawn inside the national map
     await loadWithRetry('js/station-plans.js?v=834fc80f7fee');
-    await loadWithRetry('js/station-maps.js?v=87df64dca214');
+    await loadWithRetry('js/station-maps.js?v=7a80ab2c833e');
     status.hidden = true;
   } catch (error) {
     console.error(error);

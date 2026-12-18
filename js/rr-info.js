@@ -1,5 +1,5 @@
 'use strict';
-const {STATIONS, GRAPH, LABELS, LABEL_HINTS}=window.rrNetworkData;
+const {STATIONS, GRAPH, LABELS, LABEL_HINTS, RR_RETIRED_STATIONS={}}=window.rrNetworkData;
 delete window.rrNetworkData;
 const rrReviewNames={station:v=>v,city:v=>v,names:new Map(),cities:new Map()};
 // one device pixel in CSS px, for rings on whole device pixels (--dp, css/shapes.css; owner 2026-12-18): set now, and again when
@@ -5838,8 +5838,8 @@ function rrRegioRouteMove(network,line,station){
  const move=rrRegioRouteMoves[network]?.[line];
  return move&&(!move.stations||move.stations.includes(station))?move:null;
 }
-function rrApplyHash(){
- const [path,search]=location.hash.replace(/^#/,'').split('?');
+function rrApplyHash(hash=location.hash){   // a hash to apply (the audit passes old links without touching the browser history)
+ const [path,search]=hash.replace(/^#/,'').split('?');
  let parts;try{parts=path.split('/').map(decodeURIComponent)}catch(_){return}
  const [kind,...parameters]=parts;if(!kind)return;
  const stationSlots=new Map([['departures',[0]],['arrivals',[0]],['station',[0]],['route',[3]],['local',[1]],['regio',[1]],['train',[1]],['journey',[0,1]]]);
@@ -5850,7 +5850,7 @@ function rrApplyHash(){
  formerStationNames.set('Windale (any station)','Vindelle (any station)');
  formerStationNames.set('Windale','Vindelle-Central');
  // stations a release retires (R40: 24 Mapleriver Local stops): an old link opens the station whose calls they now get
- if(typeof RR_RETIRED_STATIONS!=='undefined')for(const [old,now] of Object.entries(RR_RETIRED_STATIONS))formerStationNames.set(old,now);
+ for(const [old,now] of Object.entries(RR_RETIRED_STATIONS))formerStationNames.set(old,now);
  const cityAliases=new Map([["Port-des-Étiers", "Sancerre"]]);
  if(kind==='local')parameters[0]=cityAliases.get(parameters[0])??parameters[0];
  if(kind==='route'&&parameters[0]==='Local')parameters[1]=cityAliases.get(parameters[1])??parameters[1];
@@ -5969,7 +5969,7 @@ function rrApplyHash(){
 }
 {const baseDrawMap=drawMap;drawMap=function(){const r=baseDrawMap.apply(this,arguments);rrSyncHash();return r}}
 {const baseWhen=rrJourneyWhenChanged;rrJourneyWhenChanged=function(){baseWhen();rrSyncHash()}}
-window.addEventListener('hashchange',rrApplyHash);
+window.addEventListener('hashchange',()=>rrApplyHash());
 rrRebuildRoad();
 rrApplyHash();
 rrSyncHash();

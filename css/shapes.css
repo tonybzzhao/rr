@@ -796,7 +796,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 :root{--clock-ratio:calc(12 / 14);--clock-new:var(--fs-body)}
 .depart-time{--clock-new:var(--fs-primary)}                                                 /* the train page's 21 px time */
 :is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta){--clock-new:var(--fs-small)}     /* 14 px times */
-.plan-dep .route-dep-time{--clock-new:var(--fs-caption)}                                    /* the station-map card's 12 px times */
+.plan-dep .route-dep-time{--clock-new:var(--fs-small)}                                      /* the station-map card's 12 px times (--fs-small, the card's text; --fs-caption is 11 px) */
 .journey-summary-time strong{--clock-new:var(--fs-hero)}                                    /* the summary's display times */
 /* Spacing (owner 2026-12-18 "bring new time closer to old time, establish a proportional vertical spacing rule for two-line
    delayed clocks & unify one-line horizontal spacing proportions"): every gap is a fixed share of the new time's size, so a
@@ -1639,6 +1639,8 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-platform{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
 .plan-platform.is-focus{fill:color-mix(in srgb,var(--ink-strong) 12%,var(--surface));stroke:var(--ink-strong);stroke-width:1.5px}   /* neutral, as every highlight on the map (owner 2026-12-18) */
 .plan-area{stroke:var(--stroke-strong);stroke-width:1px}
+.plan-open-edge{fill:none;stroke:var(--stroke-strong);stroke-width:2px;stroke-linejoin:round}   /* the outer half shows: the 1 px area outline, round the whole connected space */
+#planWorld .plan-open-fill{stroke:none}
 .plan-building,.plan-concourse,.plan-underpass,.plan-footbridge,.plan-mezzanine{fill:var(--surface)}
 .plan-room{fill:var(--surface);stroke:var(--stroke)}
 .plan-forecourt{fill:var(--rr-canvas);stroke:none}
@@ -1911,9 +1913,12 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-exit-chip svg{width:calc(var(--badge-h)*18/22);height:calc(var(--badge-h)*18/22)}
 .plan-exit-chip b{display:grid;place-items:center;width:calc(var(--badge-h)*16/22);height:calc(var(--badge-h)*16/22);padding:0;border-radius:calc(var(--badge-h)*3/22);background:var(--wayout-on);color:var(--wayout);font-size:var(--badge-fs-sub,var(--fs-caption))}
 /* station-information platform buttons: the same badge at the touch size */
-.plan-dir-faces{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
-.plan-dir-face{--badge-h:28px;--badge-fs:var(--fs-primary);position:relative;cursor:pointer}   /* owner 2026-12-17: between S (too small) and 32 (too big); badge proportions; hit area 32 px */
-.plan-dir-face::after{content:"";position:absolute;inset:-2px}
+.plan-dir-faces{display:grid;grid-template-columns:repeat(auto-fill,var(--row-icon));gap:8px;margin:10px 0 0}   /* one column grid (owner 2026-12-18 "why getting less and less aligned"): every square the same, every row on the same columns */
+.plan-dir-face{--badge-h:var(--row-icon);--badge-fs:var(--fs-body);width:var(--badge-h);padding:0;position:relative;cursor:pointer}   /* owner 2026-12-18: the facility markers' square (--row-icon, 24 px), figures shrunk in proportion from 16 px at 28 px; badge proportions */
+.plan-dir-face::after{content:"";position:absolute;inset:-4px}   /* hit area stays 32 px */
+.plan-dir-faces.plan-dir-levels{grid-template-columns:max-content 1fr;align-items:start}   /* level markers left-aligned in a column as wide as the longest; every level's squares start after it, one 8 px gap as between squares (owner 2026-12-18) */
+.plan-dir-levels>.plan-lv-chip{--badge-h:var(--row-icon);--badge-fs:var(--fs-body);justify-self:start}   /* the squares' size: centred on the group's first row */
+.plan-dir-level-faces{display:grid;grid-template-columns:repeat(auto-fill,var(--row-icon));gap:8px}
 .plan-dir-face:hover{filter:brightness(1.15)}
 .plan-dir-face:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .plan-dir .plan-dir-faces+.rr-card-sub{border-top:1px solid var(--stroke);padding-top:14px!important;margin-top:14px!important}
