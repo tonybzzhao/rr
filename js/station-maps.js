@@ -51,16 +51,24 @@ function rrPlanAt(px,py){
 }
 const rrPlanAtCentre=()=>rrPlanAt(W/2,H/2);
 /* Plan mode: the deeper zoom exists only after entering a station plan - "Station map", or zooming in past the network's
-   deepest zoom over a mapped station. Leaving the plan (zooming out to the network's limit or panning off it) ends it, so the
+   deepest zoom over a mapped station. Leaving the plan (the close button, or panning off it) ends it, so the
    rest of the map keeps the network's own deepest zoom and every check of it is unchanged. */
 let rrPlanMode=false;
 const rrNetMaxZoom=rrMaxZoom;
 rrMaxZoom=function(){return rrPlanMode?Math.max(rrNetMaxZoom(),RR_PLAN_PX_PER_KM/(RR_UNITS_PER_KM*(fit||1))):rrNetMaxZoom()};
+/* Zooming out inside a station map stops at its widest view (owner 2026-12-17: "just keep maximum zoomed out"); only the
+   close button returns to the route map. Clamping the factor here, before the cursor-anchored pan, keeps the view still:
+   clamping the zoom afterwards let each wheel frame slide the view towards the cursor until it left the station. */
+function rrPlanMinFactor(factor,from=zoom){
+ const at=rrPlanMode&&factor<1&&rrPlanAtCentre(),zf=at&&rrPlanFitZoom(at);
+ return zf?Math.max(factor,Math.min(1,zf/from)):factor}
 {const base=rrSetMapScale;rrSetMapScale=function(factor,px=W/2,py=H/2,...rest){
  if(!rrPlanMode&&rrPlans.size&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(px,py))rrPlanMode=true;
- return base(factor,px,py,...rest)}}
+ return base(rrPlanMinFactor(factor),px,py,...rest)}}
 {const base=rrAnimateZoom;rrAnimateZoom=function(factor,x=W/2,y=H/2){
  if(!rrPlanMode&&rrPlans.size&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(x,y))rrPlanMode=true;
+ factor=rrPlanMinFactor(factor,rrZoomMotion?.target??zoom);
+ if(factor===1&&!rrZoomMotion)return;
  return base(factor,x,y)}}
 // the widest view of a station map: the whole station (platforms, halls, square) with a small margin (db.info, airport maps)
 function rrPlanFitZoom(name){
