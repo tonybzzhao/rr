@@ -952,8 +952,9 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 :is(.stop-time,.route-dep-time,.jt-call .jt-time,.jt-meta) .time-delayed:not(.rr-plat-delayed){
  --clock-new:var(--fs-small);--clock-old:var(--fs-caption);--clock-pad:4px
 }
-.journey-summary-time strong .time-delayed:not(.rr-plat-delayed){
- --clock-new:calc(var(--fs-display) * .875);--clock-old:var(--fs-primary);--clock-pad:.38em
+.journey-summary-time strong .time-delayed:not(.rr-plat-delayed){   /* the new time at every time's size, the old one a tier below
+ (owner 2026-12-18 "new time is still smaller text than regular time"; 0.875 x display fell between the tiers) */
+ --clock-new:var(--fs-display);--clock-old:var(--fs-hero);--clock-pad:.38em
 }
 .time-delayed:not(.rr-plat-delayed) .scheduled-time,
 .time-delayed:not(.rr-plat-delayed) .scheduled-time .time-primary{
@@ -1724,12 +1725,11 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-scale small{margin:0}
 .plan-scale{bottom:calc(var(--rr-gutter) + 12px)}
 .plan-credit{position:absolute;left:8px;bottom:3px;color:var(--muted);font-size:var(--fs-caption);font-weight:var(--fw-regular);line-height:1;opacity:.6;pointer-events:none}
-@media (max-width:750px){.plan-scale{bottom:calc(var(--rr-gutter) + 58px)}}
 /* map cards: head (chip, title, level), facts as pictogram rows, departures under their own heading */
 /* OSM credit: faint, smallest type tier, clear of the map's edge */
 .plan-credit{left:var(--rr-gutter);bottom:10px;opacity:.55}
 .plan-scale{bottom:calc(var(--rr-gutter) + 20px)}
-@media (max-width:750px){.plan-scale{bottom:calc(var(--rr-gutter) + 58px)}.plan-credit{bottom:calc(var(--rr-gutter) + 40px)}}
+@media (max-width:750px){.plan-credit{bottom:calc(var(--rr-gutter) + 40px)}}
 #planWorld .plan-surr .plan-surr-stream{fill:none;stroke:var(--map);stroke-width:2px;vector-effect:non-scaling-stroke;stroke-linecap:round}
 /* OSM credit: in the lower-left corner with a little padding, on every width (owner 2026-12-17) */
 .plan-credit,.map-container .plan-credit{left:10px;bottom:10px}
@@ -1743,7 +1743,7 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-levels button{width:var(--plan-ctl,38px);height:var(--plan-ctl,38px);border-top:0}
 .map-container .plan-scale{left:16px;bottom:calc(16px + (var(--plan-ctl,38px) - 26px)/2);height:26px;box-sizing:border-box}
 .map-container .plan-credit{left:16px;bottom:5px}
-@media (max-width:750px){.map-container .plan-scale{bottom:calc(var(--rr-gutter) + 58px)}.map-container .plan-credit{left:16px;bottom:5px}}
+@media (max-width:750px){.map-container .plan-credit{left:16px;bottom:5px}}   /* the scale bar keeps the desktop place on phones (owner 2026-12-18) */
 /* map cards: one divider only, between the place (head + facts) and the departures; rows are grouped by spacing */
 /* station front (Hauptbahnhof forecourts, King's Cross Square): paved square, bus station roadway with island platforms,
    taxi lay-by, cycle parking and trees - the map's own street, paving and park colours */

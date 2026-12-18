@@ -2287,6 +2287,10 @@ body{font-size:14px}
  .app.phone-map .map-legend{top:12px;bottom:auto}
  .app.phone-map .map-area{display:flex!important;height:calc(100dvh - 63px)!important;min-height:0!important}
  .app.phone-map .map-container{min-height:0!important;max-height:none!important;height:auto!important;flex:1 1 auto!important}
+ /* the map window ends 12 px above the floating Timetable button (the footer's gap above it), never under it (owner
+    2026-12-18): the button's bottom offset + its height + 12 px, less the 1 px the map area already stops short of the screen */
+ .app.phone-map .map-container{margin-bottom:calc(var(--rr-phone-toggle-bottom) + var(--rr-phone-toggle-height) + 12px - 1px)!important;
+  margin-top:2px!important}   /* top edge on the timetable page's Stations / Journeys toggle (its column's 2 px top padding) */
  .app.phone-map .zoom-control{
   grid-template-columns:40px;
   bottom:var(--rr-gutter)!important
