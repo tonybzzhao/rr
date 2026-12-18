@@ -127,13 +127,18 @@
   setViewMode('departures')}
 // every main / central station has Regio trains (user 2026-11-21: "why regio won't serve a central station???")
 {let nm=0;for(const x of STATIONS)if(LABELS.includes(x.name)||/(Central|Centrale|Hbf|Main)$/.test(x.name)){nm++;if(!/R/.test(x.sys||''))bad('main station without Regio trains',x.name)}out.counts['main stations with Regio checked']=nm}
-// Onward travel (user 2026-11-23): connections sit in their own "Onward travel" card right after Services and before Facilities,
-// never as a "Connections" group inside Services
-{let no=0;for(const x of STATIONS.filter(x=>x.conn?.length).slice(0,15)){fillStationInfo(x.name);no++;const cards=[...detail.querySelectorAll('.rr-card')],t=cards.map(c=>c.querySelector('.rr-card-title')?.textContent);
-  const i=t.indexOf('Onward travel');if(i<0){bad('station connections without an Onward travel card',x.name);continue}
-  if(t[i+1]!=='Facilities'||(t.includes('Services')&&t.indexOf('Services')!==i-1))bad('Onward travel card out of place',x.name+': '+t.join(' / '));
+// Onward travel (owner 2026-12-17, superseding the 2026-11-23 card of its own): connections are the first group of the
+// Facilities card, as db.info's local-transport group, never a "Connections" group inside Services
+{let no=0;for(const x of STATIONS.filter(x=>x.conn?.length).slice(0,15)){fillStationInfo(x.name);no++;const fac=detail.querySelector('.station-facilities');
+  const first=fac?.querySelector('.rr-card-sub:not(.plan-dir-platforms)');
+  if(!first||!first.classList.contains('station-onward-sub'))bad('Onward travel not the first Facilities group',x.name+': '+(first?.textContent||'no Facilities card'));
+  if(detail.querySelector('.rr-card.station-onward'))bad('Onward travel still a card of its own',x.name);
   if([...detail.querySelectorAll('.station-svc-group')].some(h=>h.textContent==='Connections'))bad('Connections group still inside Services',x.name);
-  if(cards[i].querySelectorAll('.station-conn').length!==x.conn.length)bad('Onward travel rows missing',x.name)}out.counts['Onward travel cards checked']=no}
+  if((fac?.querySelectorAll('.station-onward .station-conn').length||0)!==x.conn.length)bad('Onward travel rows missing',x.name)}out.counts['Onward travel groups checked']=no}
+// every facility sits in exactly one named group (owner 2026-12-17 regrouping, after db.info)
+{let nf=0;for(const x of STATIONS.slice(0,40)){fillStationInfo(x.name);const fac=detail.querySelector('.station-facilities');if(!fac){bad('station without a Facilities card',x.name);continue}
+  const subs=[...fac.querySelectorAll('.rr-card-sub')].map(h=>h.textContent);if(subs.some(t=>/^(Standard|Additional|Help and services)$/.test(t)))bad('old facility group name',x.name+': '+subs.join(' / '));
+  const seen=new Set();for(const t of fac.querySelectorAll('.station-picto-grid .facility')){nf++;const k=t.dataset.fac||t.textContent.trim();if(seen.has(k))bad('facility listed twice',x.name+': '+k);seen.add(k)}}out.counts['facility rows grouped checked']=nf}
 // station Connections (user 2026-11-21): every station with GIS connections shows them, each mode with its pictogram (metro: its
 // own logo once provided), no airport row repeating the station's name, and an airport station always has its airport row
 {const st0=currentStation;let nc=0;const withC=STATIONS.filter(x=>x.conn?.length);
@@ -326,9 +331,13 @@
  {const st0=currentStation;let nb=0;setViewMode('departures');for(const n of LABELS.slice(0,6)){setCurrentStation(n);const hd=document.querySelector('.boardhead span:nth-child(2)');
    for(const r of [...document.querySelectorAll('#board .trainrow')].slice(0,12)){nb++;const R_=s=>r.querySelector(s)?.getBoundingClientRect(),t=R_('.time-primary'),b=R_('.service'),d=R_('.dest'),v=R_('.row-via'),st=R_('.rowstatus');
     if(!t||!b||!d)continue;const rt=r.querySelector('.row-time');if(rt.scrollWidth>rt.clientWidth+1)bad('board time wider than its column',n);
-    const tr=Math.max(...[...rt.querySelectorAll('*')].map(e=>e.getBoundingClientRect().right));if(b.left-tr>16)bad('board gap from time to train badge over 16 px',n+' '+Math.round(b.left-tr)+' px');
-    if(hd&&Math.abs(hd.getBoundingClientRect().left-b.left)>1)bad('board header Train not over the train badges',n);
-    for(const [a,z,w] of [[d,v,'destination to Fast / via'],[v||d,st,'line above to status']])if(a&&z){const g=z.top-a.bottom;if(g<3||g>6)bad('board line gap '+w+' not 3-6 px',n+' '+Math.round(g)+' px')}}}
+    const tr=Math.max(...[...rt.querySelectorAll('*')].map(e=>e.getBoundingClientRect().right));if(!window.__gaps)window.__gaps=[b.left-tr];if(b.left-tr>16)bad('board gap from time to train badge over 16 px',n+' '+Math.round(b.left-tr)+' px');const narrow_=Math.abs(d.top-rt.getBoundingClientRect().top)>=4;if(narrow_&&Math.abs(b.left-tr-window.__gaps[0])>1)bad('board gap from time to train badge not the same on every row',n+' '+(b.left-tr).toFixed(1)+' vs '+window.__gaps[0].toFixed(1)+' px');   // one fixed gap (owner 2026-12-18)
+    if(hd&&!(Math.abs(d.top-rt.getBoundingClientRect().top)>=4&&rt.querySelector('.time-delayed:not(.rr-plat-delayed)'))&&Math.abs(hd.getBoundingClientRect().left-b.left)>1)bad('board header Train not over the train badges',n);   // narrow board: a delayed pair pushes its badge on (owner 2026-12-18 fixed gap)
+    for(const [a,z,w,lo] of [[d,v,'destination to Fast / via',2],[v||d,st,'line above to status',3]])if(a&&z){const g=z.top-a.bottom;if(g<lo-.5||g>6)bad('board line gap '+w+' not '+lo+'-6 px',n+' '+Math.round(g)+' px')}   // to/via 2 px (owner 2026-12-18)
+    {const mid=e=>{const w_=document.createTreeWalker(e,NodeFilter.SHOW_TEXT,{acceptNode:x=>x.textContent.trim()?1:3}),x=w_.nextNode();if(!x)return null;const g=document.createRange();g.selectNodeContents(x);const q=g.getClientRects()[0];return q?(q.top+q.bottom)/2:null};
+     const pl=r.querySelector(':scope>.platform'),y0=pl&&mid(pl);   // time (or old and new time), destination's first line and platform on one centreline (owner 2026-12-18)
+     const dRow=Math.abs(d.top-rt.getBoundingClientRect().top)<4;   // the destination is on the time's row only in the wide layouts
+     if(y0!=null)for(const e of [rt.querySelector('.scheduled-time .time-primary')||rt.querySelector('.time-primary'),rt.querySelector('.retime-box .time-primary'),dRow&&r.querySelector('.dest')].filter(Boolean)){const y=mid(e);if(y!=null&&Math.abs(y-y0)>.6&&(e!==r.querySelector('.retime-box .time-primary')||getComputedStyle(rt.querySelector('.time-delayed')).flexDirection==='row'))bad('board row off the time/platform centreline',n+' '+(e.className||'dest')+' '+(y-y0).toFixed(1)+' px')}}}}
   setCurrentStation(st0||LABELS[0]);out.counts['board rows spacing checked']=nb}
  // metro / underground connections show the underground pictogram (or the system's own logo) (user 2026-11-22)
  {let nm=0;for(const x of STATIONS)for(const c of x.conn||[])if(c[0]==='metro'){nm++;const id=RR_METRO_LOGOS[c[1]]||'underground';if(!document.getElementById('rr-picto-'+id))bad('metro connection without its pictogram',c[1]);
@@ -401,9 +410,10 @@
    }
   }
   setCurrentStation(st0||LABELS[0]);out.counts['responsive delay statuses checked']=ne}
- // metro connections carry the official names (user 2026-11-22, Metro_names_for_approval.csv): English = official name, French "Métro"
+ // metro connections carry the official names (user 2026-11-22, Metro_names_for_approval.csv): English = official name, French "Métro";
+ // a U-Bahn keeps its name in every language (owner 2026-12-17: "Havenbolme should be U-Bahn in all languages")
  {const OFFICIAL=new Set(['Peiting URS','Metrail','Prinsburg Underground','Somerfield Underground','Yuchow Underground','Chungsia Metro','Windale Metro','Victoria Metro','Yenchia Metro','Touraine Metro','Havenbolme U-Bahn','Amptonside Metro']);let nm=0;
-  for(const x of STATIONS)for(const c of x.conn||[])if(c[0]==='metro'){nm++;if(!OFFICIAL.has(c[1]))bad('metro connection not under its official name',x.name+': '+c[1]);if(c[3]!=='Métro')bad('metro connection not "Métro" in French',x.name+': '+c[3])}
+  for(const x of STATIONS)for(const c of x.conn||[])if(c[0]==='metro'){nm++;if(!OFFICIAL.has(c[1]))bad('metro connection not under its official name',x.name+': '+c[1]);if(c[3]!==(/U-Bahn$/.test(c[1])?c[1]:'Métro'))bad('metro connection not "Métro" in French',x.name+': '+c[3])}
   out.counts['metro names checked']=nm}
  // a Connections row never repeats the plane after the airport name: its pictogram says it (user 2026-11-22: "why tf icon in connections")
  {let nc=0;for(const x of STATIONS.filter(x=>(x.conn||[]).some(c=>c[0]==='airport')).slice(0,20)){fillStationInfo(x.name);for(const r of document.querySelectorAll('#detailsBody .station-conn')){nc++;if(r.textContent.includes('✈'))bad('plane glyph in a Connections row',x.name+': '+r.textContent.trim())}}
@@ -734,7 +744,7 @@
  // one presentation site-wide: badges in two tiers (S lists, L details heads), text on the type tiers, weights 500 / 700
  const tok=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
  const badgeOK=new Set([[tok('--badge-s-fs'),tok('--badge-s-h')],[tok('--badge-l-fs'),tok('--badge-l-h')]].map(([f,h])=>parseFloat(f)+'/'+parseFloat(h)));
- const sizes=new Set(['--fs-caption','--fs-small','--fs-body','--fs-primary','--fs-hero','--fs-display'].map(n=>parseFloat(tok(n))));
+ const sizes=new Set(['--fs-legal','--fs-caption','--fs-small','--fs-body','--fs-primary','--fs-hero','--fs-display'].map(n=>parseFloat(tok(n))));
  let nb=0,ntx=0;const seenOff=new Set(),off=(k,m)=>{if(!seenOff.has(m)){seenOff.add(m);bad(k,m)}};
  const look=view=>{for(const root of [document.querySelector('.side'),detail,document.querySelector('.details-head')])if(root)for(const e of root.querySelectorAll('*')){if(!e.offsetParent)continue;const cs=getComputedStyle(e);
    if(e.matches('.service,.train-number')){nb++;const k=parseFloat(cs.fontSize)+'/'+Math.round(e.getBoundingClientRect().height);if(!badgeOK.has(k)||cs.fontWeight!=='700')off('badge off the tiers',view+': '+e.textContent.trim()+' '+k+' '+cs.fontWeight);continue}
@@ -766,6 +776,93 @@
  // Map speed (2026-11-22, user: "improve desktop/tablet map slow loading problem"): the map is drawn once per change - a resize to
  // the same size or an unchanged theme does not redraw it (startup drew it 7 times) - colour tokens are read from a cache (each
  // read was a forced style recalc), and a redraw stays within budget at three zoom levels (it took 100 ms+ when every name
+ // design system (review/DESIGN_SYSTEM.md, owner 2026-12-17 "think and act systematically"): one list row, one badge family, one card grid
+ {const st=[...rrPlans.keys()].find(n=>S.has(n));if(st){setCurrentStation(st);fillStationInfo(st);
+  const px=(e,k)=>parseFloat(getComputedStyle(e)[k]);
+  for(const t of detail.querySelectorAll('.station-conn .station-svc-name,.fac-located .facility>span:not(.fac-icon)')){if(!t.getBoundingClientRect().height)continue;if(px(t,'fontSize')!==px(document.documentElement,'fontSize')&&getComputedStyle(t).fontSize!==getComputedStyle(document.documentElement).getPropertyValue('--fs-body').trim())bad('list row title off the body tier',t.textContent.trim().slice(0,30)+' '+getComputedStyle(t).fontSize)}
+  for(const c of detail.querySelectorAll('.station-conn .fac-count,.fac-located .fac-count')){if(!c.getBoundingClientRect().height)continue;if(getComputedStyle(c).fontSize!==getComputedStyle(document.documentElement).getPropertyValue('--fs-small').trim())bad('list row caption off the small tier',c.textContent.trim());if(getComputedStyle(c).display!=='block')bad('list row caption not on its own line',c.textContent.trim())}
+  for(const t of detail.querySelectorAll('.fac-located .facility')){const k=ICONS[t.dataset.fac||t.title];if(RR_ACCESS_KINDS.has(k)&&!t.querySelector('.plan-poi-chip.is-access'))bad('accessibility symbol without the accessibility plate',t.dataset.fac||t.title)}
+  // every facility row wears its sign plate, as its map marker (owner 2026-12-17; screen colours 2026-12-18): never a
+  // bare pictogram, and the glyph in the plate's own colour, not the row's ink
+  for(const t of detail.querySelectorAll('.fac-located .facility .fac-icon')){const c=t.querySelector('.plan-poi-chip');if(!c){bad('facility row icon without its sign plate',t.closest('.facility').dataset.fac||'');continue}
+   const sv=c.querySelector('svg');if(sv&&!c.classList.contains('is-own')&&getComputedStyle(sv).color!==getComputedStyle(c).color&&!c.classList.contains('is-rr'))bad('facility glyph not in its plate colour',t.closest('.facility').dataset.fac||'')}
+  for(const c of detail.querySelectorAll('.plan-dir-chip')){if(px(c,'borderTopWidth')>0)bad('filter button drawn as a ring',c.textContent)}
+  // text first, then its level badge, on every place, vendor and card line, as the facility rows (owner 2026-12-17 "unify")
+  {const tmp=document.createElement('div');tmp.innerHTML=(rrPlanLocList(st,'Lift')||'')+(rrPlanVendorList(st,'Café')||'')+rrPlanLevelLine(0,rrPlans.get(st));
+   for(const l of tmp.querySelectorAll('.fac-loc-line,.plan-card-level'))if(l.firstElementChild?.matches('.plan-lv-chip,.fac-levels'))bad('level badge before its text',l.textContent.slice(0,40))}
+  rrOpenStationPlan(st);const P=rrPlans.get(st),q=P.pois[0];if(q){rrPlanPoiCard(st,q);const card=document.querySelector('.plan-card'),chip=card?.querySelector('.plan-poi-chip'),t=card?.querySelector('strong');
+   if(chip&&t){const g=t.getBoundingClientRect().left-chip.getBoundingClientRect().right;if(Math.abs(g-10)>1)bad('map card title not 10 px after its badge',g.toFixed(1)+' px')}rrPlanCloseCard()}
+  // a platform card (owner 2026-12-17): every fact's text a fixed 10 px after its badge, whatever the badge's width; the next
+  // departures in the facts' one text size, each centred on its badge
+  {const pl=P.platforms.find(x=>x.faces?.length);if(pl){rrOpenStationPlan(st,{face:pl.faces[0]});const card=document.querySelector('.plan-card');
+   if(card){const R=e=>e.getBoundingClientRect();let fs=getComputedStyle(card.querySelector('.plan-card-level>span')||card).fontSize;   // the card's one small text size
+    for(const li of card.querySelectorAll('.plan-facts li')){const b=li.firstElementChild,t=li.lastElementChild;fs=fs||getComputedStyle(t).fontSize;if(b!==t&&Math.abs(R(t).left-R(b).right-10)>1)bad('map card fact not 10 px after its badge',(R(t).left-R(b).right).toFixed(1)+' px: '+t.textContent.trim())}
+    for(const d of card.querySelectorAll('.plan-dep')){const b=d.querySelector('.service'),t=d.querySelector('.plan-dep-dest'),tm=d.querySelector('.retime-box .time-primary')||d.querySelector('.time-primary');if(!b||!t||!tm)continue;   // a late train: its expected time, not the small struck due time
+     if(fs&&(getComputedStyle(t).fontSize!==fs||getComputedStyle(tm).fontSize!==fs))bad('next departures not in the card facts\' text size',getComputedStyle(t).fontSize+' vs '+fs);
+     {const n_=t.firstElementChild||t;   // owner 2026-12-17: at most two lines, then an ellipsis; centred on its badge; every row 40 px
+      if(getComputedStyle(t).whiteSpace==='nowrap'||R(n_).height>33)bad('departure destination on more than two lines',t.textContent.trim());
+      if(Math.abs((R(n_).top+R(n_).height/2)-(R(b).top+R(b).height/2))>1)bad('departure destination off its badge\'s centreline',t.textContent.trim())}
+     if(Math.abs(R(t).left-R(b).right-10)>1)bad('departure destination not 10 px after its badge',(R(t).left-R(b).right).toFixed(1)+' px');
+     {const blk=d.querySelector('.time-delayed')||tm;   // a wide row is one block: the due and expected times together, centred on the badge (owner 2026-12-18)
+      if(Math.abs((R(blk).top+R(blk).height/2)-(R(b).top+R(b).height/2))>1)bad('departure time block off its badge\'s centreline',t.textContent.trim())}}}
+   rrPlanCloseCard()}
+  // map card archetypes (owner 2026-12-17): 14 px padding all round; the badge, the name and the close cross on one top line, the
+  // badge 14 px from the top and left edges; a rich card's divider 14 px under the head and over its headline, its content 8 px
+  // under the headline; next trains: standard rows one line (22 px), wide rows two (32 px), 10 px between every two rows
+  {const Rr=e=>e.getBoundingClientRect(),cards=[];const pl3=P.platforms.find(x=>x.faces?.length);
+   if(pl3)cards.push(()=>rrOpenStationPlan(st,{face:pl3.faces[0]}));for(const q of P.pois.filter(q=>q.fac!=='Entrance').slice(0,4))cards.push(()=>rrPlanPoiCard(st,q));
+   const ex3=P.pois.find(q=>q.fac==='Entrance');if(ex3)cards.push(()=>rrPlanExitCard(st,ex3));if(P.connections?.[0])cards.push(()=>rrPlanConnCard(st,P.connections[0]));
+   for(const open of cards){open();const c=document.querySelector('.plan-card');if(!c)continue;const cr=Rr(c),cs=getComputedStyle(c),nm=c.querySelector('.plan-card-lines>strong')?.textContent||'';
+    if(new Set([cs.paddingTop,cs.paddingRight,cs.paddingBottom,cs.paddingLeft]).size>1)bad('map card padding not even',nm+': '+cs.padding);
+    const bd=c.querySelector('.plan-card-head>:first-child'),tl=c.querySelector('.plan-card-lines>strong'),x=c.querySelector('.plan-card-close svg'),pd=parseFloat(cs.paddingTop);
+    if(bd&&(Math.abs(Rr(bd).top-cr.top-pd)>.5||Math.abs(Rr(bd).left-cr.left-pd)>.5))bad('map card badge not on the card\'s padding lines',nm);
+    if(bd&&tl&&Math.abs(Rr(tl).top-Rr(bd).top)>.5)bad('map card name not on its badge\'s top line',nm);
+    if(x&&(Math.abs(Rr(x).top-cr.top-pd)>.5||Math.abs(cr.right-Rr(x).right-pd)>.5))bad('map card cross not on the card\'s padding lines',nm);
+    const sec=c.querySelector('.plan-card-sec'),h=sec?.querySelector('.plan-card-h');
+    if(sec&&h){const hd=c.querySelector('.plan-card-head');if(Math.abs(Rr(sec).top-Rr(hd).bottom-pd)>.5||Math.abs(Rr(h).top-Rr(sec).top-1-pd)>.5)bad('map card divider not 14 px from the head and its headline',nm);
+     const nx=h.nextElementSibling,first=nx?.matches('.plan-deps')?nx.querySelector('.plan-dep'):nx;if(first&&Math.abs(Rr(first).top+(nx.matches('.plan-deps')?parseFloat(getComputedStyle(first).paddingTop):0)-Rr(h).bottom-6)>.5)bad('map card content not 6 px under its headline',nm)}   // 6 px since the 2026-12-18 section spacing
+    const rows=[...c.querySelectorAll('.plan-dep')],bx=rows.map(d=>{const els=[...d.querySelectorAll('.route-dep-time,.scheduled-time,.retime-box,.service,.plan-dep-dest>span')];return [Math.min(...els.map(e=>Rr(e).top)),Math.max(...els.map(e=>Rr(e).bottom))]});
+    bx.forEach(([t,b],i)=>{const hgt=Math.round(b-t);if(![22,32,42].includes(hgt))bad('next trains row neither standard nor wide',nm+' '+hgt+' px');if(i&&Math.abs(t-bx[i-1][1]-10)>.5)bad('next trains rows not 10 px apart',nm+' '+(t-bx[i-1][1]).toFixed(1))})}
+   rrPlanCloseCard()}
+  // every facility a station with a map lists is on its map (owner 2026-12-18 "why no Baby feeding room", "cycle parking nowhere?")
+  {setCurrentStation(st);fillStationInfo(st);for(const t of detail.querySelectorAll('.station-facilities .station-picto-grid .facility'))if(!t.dataset.planFac&&!RR_PLAN_THROUGHOUT.has(t.dataset.fac||t.title))bad('facility listed but not on the station map',st+' '+(t.dataset.fac||t.title||t.textContent.trim()))}
+  {const names=[...detail.querySelectorAll('.station-facilities :is(.facility,.station-conn)')].map(t=>(t.querySelector('.fac-name,.station-svc-name')||t).firstChild?.textContent?.trim()||t.textContent.trim());   // one row per thing ("why 2 car park")
+   for(const n of new Set(names))if(names.filter(x=>x===n).length>1)bad('facility listed twice',st+' '+n)}
+  for(const t of detail.querySelectorAll('.station-facilities .facility'))if(RR_PLAN_THROUGHOUT.has(t.dataset.fac||t.title)&&(t.dataset.planFac||t.getAttribute('role')||t.querySelector('.plan-lv-chip')))bad('throughout-the-station facility given a place',st+' '+(t.dataset.fac||t.title))
+  for(const m of document.querySelectorAll('#planLabels [role="button"],#planWorld [role="button"]'))if(getComputedStyle(m).cursor!=='pointer')bad('tappable map marker without the hand cursor',st+' '+(m.getAttribute('aria-label')||m.getAttribute('class')));   // owner 2026-12-18
+  // every card is one of the two archetypes (owner 2026-12-18 "audit all cards to fit the two archetypes"): simple = a head (badge,
+  // name, place, an optional third line); rich = the head, then ONE section - its divider, its headline, one body. No other block, no
+  // second divider, no fourth head line, never a card without its badge
+  {const all=[];for(const f of new Set(P.platforms.flatMap(x=>x.faces||[])))all.push([`platform ${f}`,()=>rrPlanFaceCard(st,f)]);
+   for(const c of P.connections||[])all.push([`connection ${c.mode}`,()=>rrPlanConnCard(st,c)]);
+   for(const q of P.pois)all.push([q.vendor||q.fac,()=>q.fac==='Entrance'||q.fac==='Metro entrance'?rrPlanExitCard(st,q):rrPlanPoiCard(st,q)]);
+   for(const k of P.links.filter(k=>k.kind==='lift'||k.kind==='escalator'))all.push([k.kind,()=>rrPlanPoiCard(st,k)]);
+   resize();rrPlanHere=st;rrPlanMode=true;rrPlanFrameStation(st);   // the station framed first, as rrOpenStationPlan does a frame later on phones (a card closes while the plan layer is off)
+   for(const [nm,open] of all){let er='';try{open()}catch(e){er=' threw '+e.message}const c=document.querySelector('.plan-card');if(!c){bad('map card does not open',st+' '+nm+er+' [plans '+rrPlans.has(st)+', map in page '+!!container?.isConnected+', mode '+rrPlanMode+']');continue}
+    const kids=[...c.children].filter(e=>!e.matches('.plan-card-close')),hd=c.querySelector(':scope>.plan-card-head'),secs=c.querySelectorAll(':scope>.plan-card-sec');
+    if(!hd||kids[0]!==hd||kids.length>2||kids.slice(1).some(e=>!e.matches('.plan-card-sec')))bad('map card is neither archetype',st+' '+nm);
+    if(!hd?.firstElementChild?.matches('.plan-poi-chip,.plan-face-chip,.plan-exit-chip,[class*="chip"]'))bad('map card without its badge',st+' '+nm);
+    if((hd?.querySelector('.plan-card-lines')?.children.length||0)>3)bad('map card head over three lines',st+' '+nm);
+    {const l_=hd?.querySelector('.plan-card-lines'),b_=hd?.firstElementChild;if(l_&&b_&&l_.children.length===1){const lr=l_.getBoundingClientRect(),br=b_.getBoundingClientRect();if(lr.height<br.height&&Math.abs((lr.top+lr.bottom)-(br.top+br.bottom))/2>.5)bad('one-line card head off the badge centreline',st+' '+nm)}}   // owner 2026-12-18
+    for(const sc of secs)if(sc.children.length!==2||!sc.firstElementChild.matches('.plan-card-h'))bad('map card section not headline + one body',st+' '+nm);
+    const dv=[...c.querySelectorAll('*')].filter(e=>{const k=getComputedStyle(e);return parseFloat(k.borderTopWidth)>0&&k.borderTopStyle!=='none'&&e.getBoundingClientRect().width>40}).length;
+    if(dv!==secs.length)bad('map card with a second divider',st+' '+nm+' '+dv)}
+   rrPlanCloseCard()}
+  // a train ending at a platform is listed there in time order as "Terminates here", as British platform screens (owner 2026-12-17)
+  for(const pl2 of P.platforms)for(const f of pl2.faces||[]){rrOpenStationPlan(st,{face:f});const rows=[...document.querySelectorAll('.plan-card .plan-dep')];
+   const ids=rows.map(r=>r.dataset.train),last=rows.length?Math.max(...rows.map(r=>[...upcoming(st),...arriving(st)].find(t=>t.id===r.dataset.train)?.boardRel??-1e9)):-1e9;
+   for(const t of arriving(st))if(!t.ring&&t.hereIndex===t.route.length-1&&String(rrPlatformAt(t,st))===String(f)&&statusTone(t.status)!=='cancelled'&&t.boardRel<last&&!ids.includes(t.id))bad('train ending at a platform missing from its card',st+' '+f+' '+t.id);
+   for(const r of rows){const t=arriving(st).find(x=>x.id===r.dataset.train&&x.hereIndex===x.route.length-1&&!x.ring);if(t&&!upcoming(st).some(x=>x.id===t.id)&&!/^(Terminates here|Terminus)$/.test(r.querySelector('.plan-dep-dest')?.textContent.trim()))bad('terminating train not shown as Terminates here',st+' '+f)}}
+  rrPlanCloseCard()}
+  // the deepest zoom (owner 2026-12-17): every feature shows, all markers in one size, none overlapping
+  if(st==='Mapleriver Central'){const p_=rrPlans.get(st),b=p_._bbox;for(const lv of p_.levels){rrPlanLevel.set(st,lv);zoom=RR_PLAN_PX_PER_KM/(RR_UNITS_PER_KM*fit);const sc=fit*zoom;
+   panX=W/2-(b[0]+b[2])/2*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-(b[1]+b[3])/2*sc-((H-graphHeight*sc)/2-minY*sc);rrPlaceWorld();rrDrawPlans();
+   if(rrPlanDropped.length)bad('feature missing at the deepest zoom',st+' level '+lv+': '+rrPlanDropped.length);
+   const ks=new Set([...document.querySelectorAll('#planLabels > g[transform]')].map(g=>(g.getAttribute('transform').match(/scale\(([\d.]+)\)/)||[])[1]).filter(Boolean));
+   if(ks.size>1)bad('markers in more than one size at the deepest zoom',st+' level '+lv+': '+[...ks].join('/'));
+   const R=[...document.querySelectorAll('#planLabels > g')].map(e=>e.querySelector('rect')?.getBoundingClientRect()||e.getBoundingClientRect()).filter(r=>r.width);
+   for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],c=R[j];if(a.left<c.right-1&&c.left<a.right-1&&a.top<c.bottom-1&&c.top<a.bottom-1){bad('markers overlap at the deepest zoom',st+' level '+lv);i=R.length;break}}}}}}
+
  // candidate was tested against every on-screen line and dot).
  {clear();app.classList.remove('detail-open');setCurrentStation(null);if(phone)rrSetPhoneView(true,false);resize();const v0={zoom,panX,panY},draw0=drawMap;let n=0;
   const settle=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,50))));await settle();   // earlier steps' queued redraws run first
@@ -847,7 +944,7 @@
   const names=new Set();for(const x of STATIONS){names.add(x.name);for(const c of x.conn||[]){if(c[1])names.add(c[1]);if(c[3])names.add(c[3])}}
   for(const t of TRAINS){names.add(rrTrainLabel(t));if(t.network)names.add(t.network);if(t.line)names.add(String(t.line))}
   const sorted=[...names].filter(n=>n&&n.length>1).sort((a,b)=>b.length-a.length);
-  const SAME=new Set('via train trains min direct services service information bus taxis express sprinter max rs rx ic nightline intercity local regio wc wi-fi date police assistance restaurant type couchette couchettes café locomotive destination english français copyright'.split(' '));
+  const SAME=new Set('via train trains min direct services service information bus taxis express sprinter max rs rx ic nightline intercity local regio wc wi-fi date police assistance restaurant type couchette couchettes café cafés restaurants locomotive destination english français copyright'.split(' '));
   // no English city name in French text (user 2026-11-23: "Windale in native French is Vindelle! Why still RR Banlieue Windale?"):
   // a city whose French form differs may appear only inside a station's own name
   const CITYMIX=[...RR_CITY_FR].filter(([e,f])=>e!==f),STN=STATIONS.map(x=>x.name),mixed=new Map();
@@ -1022,8 +1119,9 @@
  // facility list (user 2026-11-22: "change to horizontally", "clever way to put light indicator", "uniform line spacing"): rows with
  // the icon left and name right, every row the same height and gap, the status lights in one column at the row's right end
  {const st0=currentStation;let nr=0;for(const n of ['Peiting Central','Mapleriver Central',LABELS[10]].filter(n=>S.has(n))){fillStationInfo(n);app.classList.add('detail-open');
-  const it=[...detail.querySelectorAll('.station-picto-grid .facility')];if(!it.length)continue;nr+=it.length;const hs=new Set(it.map(e=>Math.round(e.getBoundingClientRect().height)));
-  if(hs.size>1)bad('facility rows of different heights',n+': '+[...hs].join('/'));
+  const it=[...detail.querySelectorAll('.station-picto-grid .facility')];if(!it.length)continue;nr+=it.length;for(const one of [true,false]){const oneL=e=>{const t=e.querySelector(':scope>span:not(.fac-icon)');return !t||t.getBoundingClientRect().height<=24};   // by the lines it renders: a narrow column can wrap a name and its level badge
+   const hs=new Set(it.filter(e=>oneL(e)===one).map(e=>Math.round(e.getBoundingClientRect().height)));   // one height per row type: one-line rows, two-line rows (owner 2026-12-18 standard / wide stacking)
+   if(hs.size>1)bad('facility rows of different heights',n+(one?' one-line':' two-line')+': '+[...hs].join('/'))}
   for(const e of it){const ic=e.querySelector('svg')?.getBoundingClientRect(),lb=e.querySelector(':scope>span:not(.fac-icon)')?.getBoundingClientRect();if(ic&&lb&&lb.left<ic.right){bad('facility name not beside its icon',n+': '+e.textContent);break}}
   const dots=[...detail.querySelectorAll('.station-picto-grid .fac-dot')].map(d=>{const r=d.getBoundingClientRect(),b=d.closest('.facility').getBoundingClientRect();return [Math.round(b.right-r.right),Math.round((r.top+r.height/2)-(b.top+b.height/2))]});
   if(new Set(dots.map(d=>d[0])).size>1||dots.some(d=>Math.abs(d[1])>1))bad('status lights not in one column at the row ends',n)}
@@ -1032,12 +1130,17 @@
  // after the first has one line above it
  {const st0=currentStation;let nd=0;for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);
   for(const r of detail.querySelectorAll('.station-svc,.station-picto-grid .facility')){nd++;const cs=getComputedStyle(r);if(parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderBottomWidth)>0){bad('divider inside a category',n+': '+r.textContent.trim().slice(0,30));break}}
-  for(const card of detail.querySelectorAll('.rr-card')){const hs=[...card.querySelectorAll(':scope>.rr-card-sub')];hs.forEach((h,i)=>{nd++;const w=parseFloat(getComputedStyle(h).borderTopWidth);if(i===0&&w>0)bad('divider above the first category',n+': '+h.textContent);if(i>0&&!(w>0))bad('no divider between categories',n+': '+h.textContent)})}}
+  for(const card of detail.querySelectorAll('.rr-card')){const hs=[...card.querySelectorAll(':scope>.rr-card-sub')];hs.forEach((h,i)=>{nd++;const w=parseFloat(getComputedStyle(h).borderTopWidth);if(i===0&&w>0)bad('divider above the first category',n+': '+h.textContent);const pf=h.previousElementSibling;if(i>0&&!(w>0)&&!(pf?.classList.contains('plan-dir-filter')&&parseFloat(getComputedStyle(pf).borderTopWidth)>0))bad('no divider between categories',n+': '+h.textContent)})}}
   setCurrentStation(st0||LABELS[0]);out.counts['category dividers checked']=nd}
  // Services rows: one height inside every category (user 2026-11-22: "slightly tighter spacing inside that category": 36 px)
  {const st0=currentStation;let ns=0;for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);
-  const hs=new Set([...detail.querySelectorAll('.station-svc')].map(r=>{ns++;return Math.round(r.querySelector(':scope>summary,:scope>.station-svc-row,:scope>.station-conn-row')?.getBoundingClientRect().height||0)}));
-  if(hs.size>1||!hs.has(36))bad('Services rows not one 36 px height',n+': '+[...hs].join('/'))}setCurrentStation(st0||LABELS[0]);out.counts['service rows checked']=ns}
+  const hs=new Set([...detail.querySelectorAll('.station-svc:not(.station-conn)')].map(r=>   /* Services only: Onward travel rows are the two-line facility rows (owner 2026-12-17) */{ns++;return Math.round(r.querySelector(':scope>summary,:scope>.station-svc-row,:scope>.station-conn-row')?.getBoundingClientRect().height||0)}));
+  if(hs.size>1||!hs.has(36))bad('Services rows not one 36 px height',n+': '+[...hs].join('/'))
+  // and one column: every row's logo on one centre and its name on one left edge, Mainline, Regio and Local alike (owner 2026-12-17)
+  const ids=[...detail.querySelectorAll('.station-svc:not(.station-conn) .rr-service-identity')].filter(e=>e.offsetParent);
+  const cen=new Set(ids.map(e=>{const l=e.querySelector('.rr-service-logo,.rr-oao-logo')?.getBoundingClientRect();return l?Math.round(l.left+l.width/2):null}).filter(v=>v!=null));
+  const lft=new Set(ids.map(e=>{const t=e.querySelector(':scope>span:not(.rr-oao-logo)')?.getBoundingClientRect();return t?Math.round(t.left):null}).filter(v=>v!=null));
+  if(cen.size>1||lft.size>1)bad('Services logos or names not in one column',n+': logo centres '+[...cen].join('/')+', names '+[...lft].join('/'))}setCurrentStation(st0||LABELS[0]);out.counts['service rows checked']=ns}
  // Nothing spills out of its box in the details panel (2026-11-22, user: "styling mess up. must not happen again this whole kind of
  // issues"): every visible element of a station-information card stays inside its card; every facility tile stays inside its own grid
  // cell (open or closed); an open facility's details card lines up with the grid edges. Run at every audit width.
@@ -1079,8 +1182,8 @@
   rrApplyLocale(loc0);clear();setViewMode(vm0==='journeys'?'departures':vm0);serviceFilter=f0;setCurrentStation(st0||LABELS[0]);out.counts['British English pages checked']=1}
  // revised-time box (user 2026-11-22): side padding 5 px on the board (one rule for every view), and its digits sit under the old time's
  {let nr=0;const st0=currentStation;setViewMode('departures');for(const n of LABELS){setCurrentStation(n);const b=document.querySelector('#board .trainrow .row-time .time-delayed .retime-box');if(!b)continue;nr++;
-  const cs=getComputedStyle(b);if(parseFloat(cs.paddingLeft)!==5||parseFloat(cs.paddingRight)!==5)bad('revised-time box side padding not 5 px',cs.paddingLeft+'/'+cs.paddingRight);
-  const old=b.closest('.time-delayed').querySelector('.scheduled-time');if(old){const r=document.createRange();r.selectNodeContents(b);const nl=[...r.getClientRects()].map(q=>q.left).filter(Boolean),ol=old.getBoundingClientRect().left;if(nl.length&&Math.abs(b.getBoundingClientRect().left+5-ol)>1)bad('new time digits not under the old time',n+': '+Math.round(b.getBoundingClientRect().left+5-ol)+' px')}break}
+  const cs=getComputedStyle(b),pad=parseFloat(getComputedStyle(b.closest('.time-delayed')).getPropertyValue('--clock-pad'));if(parseFloat(cs.paddingLeft)!==pad||parseFloat(cs.paddingRight)!==pad)bad('revised-time box side padding not its --clock-pad',cs.paddingLeft+'/'+cs.paddingRight+' vs '+pad);
+  const old=b.closest('.time-delayed').querySelector('.scheduled-time');if(old&&getComputedStyle(b.closest('.time-delayed')).flexDirection==='column'/* stacked layouts only; the narrow board puts them side by side (owner 2026-12-18) */){const r=document.createRange();r.selectNodeContents(b);const nl=[...r.getClientRects()].map(q=>q.left).filter(Boolean),ol=old.getBoundingClientRect().left;if(nl.length&&Math.abs(b.getBoundingClientRect().left+pad-ol)>1)bad('new time digits not under the old time',n+': '+Math.round(b.getBoundingClientRect().left+pad-ol)+' px')}break}
   setCurrentStation(st0||LABELS[0]);out.counts['revised-time boxes checked']=nr}
  // ring lines (user 2026-11-22, option D): a ring train is shown as "via <next major station>" with an Inner / Outer circle badge
  // (icon + name, like Fast; French "Intérieure / Extérieure"); "clockwise" / "Sens horaire" is never the passenger label

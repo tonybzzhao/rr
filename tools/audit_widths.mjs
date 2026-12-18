@@ -1,9 +1,9 @@
 // Site audit at the three reference widths at once: node tools/audit_widths.mjs <url> [375m,934,1400]
 // Each width runs audit_cdp.mjs in its own Chrome; a width that drifts or hangs is relaunched (3 tries). A run whose
-// check-group count is off (91 on the phone view, 93 above) fails, so a skipped section cannot pass unseen.
+// check-group count is off (94; the phone view 92: it has no details-open map view and no current-station capsules) fails, so a skipped section cannot pass unseen.
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const [url, list = '375m,934,1400'] = process.argv.slice(2), runner = fileURLToPath(new URL('audit_cdp.mjs', import.meta.url));
-const GROUPS = { mobile: 91, desktop: 93 }, HEIGHT = { 375: 812, 934: 1100, 1400: 900 };   // the reference viewports
+const GROUPS = { mobile: 92, desktop: 94 }, HEIGHT = { 375: 812, 934: 1100, 1400: 900 };   // the reference viewports
 const kids = new Set();   // a stopped wrapper stops its runners, and each runner closes its own Chrome
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { for (const k of kids) try { k.kill('SIGTERM') } catch { } process.exit(130) });
 const once = (w, mob, h) => new Promise(r => { let o = ''; const p = spawn(process.execPath, [runner, url, w, h, ...(mob ? ['m'] : [])]); kids.add(p); p.on('close', () => kids.delete(p)); p.stdout.on('data', d => o += d); p.on('close', () => { try { r(JSON.parse(o.trim().split('\n').pop())) } catch { r({ error: 'no result', raw: o.slice(-300) }) } }) });

@@ -1271,7 +1271,7 @@ const ICONS={
  'Toddler Compartment':'toddler','Power Car':'power-car',
  'Duplex':'duplex','Police':'police','First Class lounge':'first','Lost property':'lost-property','Mobility assistance':'mobility',
  // station pictograms added 2026-11-20 (RR Info/Station)
- 'Assistance':'help-point','First aid':'first-aid','Pharmacy':'pharmacy','Business centre':'business-centre','Changing Places':'changing-places',
+ 'Assistance':'help-point','Car park':'car-park','First aid':'first-aid','Pharmacy':'pharmacy','Business centre':'business-centre','Changing Places':'changing-places',
  'Baby feeding room':'baby-room','Water fountain':'water-fountain','Pet water point':'dog-water','Seating':'seating','Photo booth':'photo-booth',
  'Ticket machines':'ticket-machine','Defibrillator (AED)':'aed','Animal relief area':'animal-relief','Drop-off':'drop-off',
  'City check-in':'city-check-in',
@@ -1433,9 +1433,36 @@ function rrHoursRows(h){
  const f=t=>!t?'Closed':t[0]===0&&t[1]>=1440?'24 hours':rrClock(t[0])+'–'+rrClock(t[1]),wk=f(h.wk),sat=f(h.sat),sun=f(h.sun);
  return wk===sat&&sat===sun?[['Daily',wk]]:[['Mon–Fri',wk],['Saturday',sat],['Sunday',sun]];
 }
-function rrFacilityIcon(name){
+// accessibility symbols: drawn on the accessibility plate wherever they appear - station map and facility list alike
+// (owner 2026-12-17: access blue; white edge in dark theme). One set, read by the map too.
+// every accessibility symbol gets a twin made once on demand: without a sign's own plate (Assistance), white artwork drawn
+// in the plate's text colour, and centred - it goes on the shared accessibility plate (owner 2026-12-17)
+function rrPictoGlyph(kind){
+ const id=`rr-picto-${kind}-glyph`;if(document.getElementById(id))return id;
+ const sym=document.getElementById(`rr-picto-${kind}`);if(!sym)return `rr-picto-${kind}`;
+ const g=sym.cloneNode(true);g.id=id;
+ g.querySelectorAll('path').forEach(e=>{if(/^M4,0 L36,0/.test(e.getAttribute('d')||''))e.remove()});   // the sign's own plate
+ g.querySelectorAll('[fill]').forEach(e=>{if(/^#F{4}F[EF]$/i.test(e.getAttribute('fill')))e.setAttribute('fill','currentColor')});
+ sym.after(g);
+ // centre the artwork on the plate (owner 2026-12-17): the same size of box, moved to the artwork's measured centre
+ const [,,w,h]=(sym.getAttribute('viewBox')||'0 0 32 32').split(/[ ,]+/).map(Number);
+ const probe=document.createElementNS('http://www.w3.org/2000/svg','svg');probe.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ probe.style.cssText='position:absolute;left:-9999px;width:'+w+'px;height:'+h+'px';
+ const inner=document.createElementNS('http://www.w3.org/2000/svg','g');[...g.children].forEach(c=>inner.append(c.cloneNode(true)));probe.append(inner);document.body.append(probe);
+ try{const b=inner.getBBox();if(b.width&&b.height)g.setAttribute('viewBox',`${(b.x+b.width/2-w/2).toFixed(3)} ${(b.y+b.height/2-h/2).toFixed(3)} ${w} ${h}`)}catch(e){}
+ probe.remove();return id}
+const RR_ACCESS_KINDS=new Set(['wheelchair','accessible-toilet','mobility','help-point','changing-places']);
+// the bare pictogram (a plated sign by its plate-less twin) - the station map draws its own plate round it
+function rrFacilityGlyph(name){
  if(name==='RR Services')return `<svg class="fac-rr" viewBox="0 0 108 50" aria-hidden="true"><use href="#rr-service-mark"></use></svg>`;
- const kind=ICONS[name]||ICONS[facilityLabel(name)];return kind?`<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${kind}"></use></svg>`:'';
+ const kind=ICONS[name]||ICONS[facilityLabel(name)];if(!kind)return '';
+ const sym=document.getElementById(`rr-picto-${kind}`),plated=RR_ACCESS_KINDS.has(kind);
+ return `<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#${plated?rrPictoGlyph(kind):`rr-picto-${kind}`}"></use></svg>`;
+}
+// the list icon: an accessibility symbol on the accessibility plate, everything else bare
+function rrFacilityIcon(name){
+ const g=rrFacilityGlyph(name),kind=ICONS[name]||ICONS[facilityLabel(name)];
+ return g&&RR_ACCESS_KINDS.has(kind)?`<span class="plan-poi-chip is-access fac-access" aria-hidden="true">${g}</span>`:g;
 }
 // A facility with opening hours is a button: its dot shows open/closed now, and a tap opens the hours under its row.
 function rrFacilityTile(name,hours,fault){
@@ -1465,18 +1492,19 @@ function rrWireFacilityHours(root,hoursOf,faultOf){
   last.insertAdjacentHTML('afterend',fault?rrFaultDetail(f,fault):rrFacilityDetail(f,hoursOf(f)));btn.setAttribute('aria-expanded','true');
  }));
 }
-function pictoLabel(name){return ({'Accessible Toilet':'Accessible toilet','Baby Changing':'Baby changing','Reserved Seats':'Reserved seats','Quiet Zone':'Quiet zone','First Class':'First class','Premium Class':'Premium class'})[name]||name}
+function pictoLabel(name){return ({'Accessible Toilet':'Accessible toilet','Changing Places':'Changing places','Baby Changing':'Baby changing','Reserved Seats':'Reserved seats','Quiet Zone':'Quiet zone','First Class':'First class','Premium Class':'Premium class'})[name]||name}
 function pictoItem(name){
  const kind=ICONS[name]||ICONS[facilityLabel(name)];if(!kind)return '';
  const label=pictoLabel(name);
- return `<div class="facility" title="${label}"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${kind}"></use></svg><span>${label}</span></div>`;
+ return `<div class="facility" title="${label}"><span class="fac-icon">${rrFacilityIcon(name)}</span><span>${label}</span></div>`;   // the icon slot every facility row has
 }
-const STATION_CORE=['Information','Assistance','Defibrillator (AED)','Ticket machines','Accessible','Accessible Toilet','Toilet','Lift','Escalator'];   // no Seating (user 2026-11-22: "remove seating from facilities")
-const STATION_AMENITIES={
- national:['Café','Restaurant','Pharmacy','Business centre','Wi-Fi','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
- major:['Café','Restaurant','Pharmacy','Wi-Fi','Left luggage','Cycle parking','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
- regional:['Café','Wi-Fi','Left luggage','Drop-off','Baby Changing','Water fountain'],
- local:['Café','Wi-Fi']
+// no 'Accessible' at stations (owner 2026-12-17: "accessible is not a facility"); step-free access shows per platform and lift
+const STATION_CORE=['Information','Assistance','Defibrillator (AED)','Ticket machines','Accessible Toilet','Toilet','Lift','Escalator'];   // no Seating (user 2026-11-22: "remove seating from facilities")
+const STATION_AMENITIES={   // no Wi-Fi at stations (owner 2026-12-17: "do not show wifi as facilities"); on-board Wi-Fi stays a train feature
+ national:['Café','Restaurant','Pharmacy','Business centre','Left luggage','Cycle parking','Car park','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
+ major:['Café','Restaurant','Pharmacy','Left luggage','Cycle parking','Car park','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
+ regional:['Café','Left luggage','Drop-off','Baby Changing','Water fountain'],
+ local:['Café']
 };
 function stationFacilities(name){
  const airport=AIRPORT_STATIONS.has(name);
@@ -1535,7 +1563,8 @@ const RR_CONN_FR=new Map(STATIONS.flatMap(x=>(x.conn||[]).filter(c=>c[3]).map(c=
 const RR_CONN_PICTO={airport:'airport',tram:'tram',bus:'bus',coach:'coach',ferry:'ferry',taxi:'taxi'},RR_METRO_LOGOS={};
 function rrConnRow([mode,name,detail,translated],station){
  const id=mode==='metro'?RR_METRO_LOGOS[name]||'underground':RR_CONN_PICTO[mode],air=mode==='airport';   // airport: official name (IATA code in detail)
- const icon=`<span class="station-conn-icon" aria-hidden="true">${id?`<svg viewBox="0 0 32 32"><use href="#rr-picto-${id}"></use></svg>`:''}</span>`;
+ // an onward row wears the primary sign plate, as the connection does on the station map (owner 2026-12-17, DESIGN_SYSTEM.md)
+ const icon=`<span class="station-conn-icon${id?' plan-poi-chip':''}" aria-hidden="true">${id?`<svg viewBox="0 0 32 32"><use href="#rr-picto-${id}"></use></svg>`:''}</span>`;
  return `<div class="station-svc station-conn" data-mode="${mode}"><div class="station-conn-row">${icon}<span class="station-svc-name"><span${air&&translated?` data-rr-fr="${translated}"`:""}>${name}</span>${air&&detail?` (${detail})`:''}</span>${detail&&!air?`<span class="station-conn-detail">${detail}</span>`:''}</div></div>`}
 // Station opening hours (user 2026-11-22: "add station operating hours. are stations supposed to be 24 hours?" - no: most close
 // overnight, as London's termini do 01:00-04:30; a hub with trains through the night stays open). From the station's own trains: it
@@ -1563,11 +1592,26 @@ function rrStationHoursLine(name){const h=rrStationHours(name);if(!h)return '';
 function rrServicesCard(svc,station){
  const groups=RR_SERVICE_GROUPS.map(([g,types])=>[g,svc.filter(x=>types.includes(x.type))]);
  for(const x of svc)if(!RR_SERVICE_GROUPS.some(([,types])=>types.includes(x.type))){let g=groups.find(([k])=>k===x.type);if(!g)groups.push(g=[x.type,[]]);g[1].push(x)}   // a kind not listed yet still shows, under its own name
- return `<section class="rr-card"><h3 class="rr-card-title">Services</h3>${groups.filter(([,l])=>l.length).map(([g,l])=>`<h4 class="rr-card-sub station-svc-group">${g}</h4><div class="station-services${g==='Mainline'?' station-mainline-services':''}">${l.map(rrServiceRow).join('')}</div>`).join('')}</section>${rrOnwardCard(station)}`}
+ return `<section class="rr-card"><h3 class="rr-card-title">Services</h3>${groups.filter(([,l])=>l.length).map(([g,l])=>`<h4 class="rr-card-sub station-svc-group">${g}</h4><div class="station-services${g==='Mainline'?' station-mainline-services':''}">${l.map(rrServiceRow).join('')}</div>`).join('')}</section>`}
 // Onward travel (user 2026-11-23: its own section, not "Local transport", which clashes with RR Local): metro, buses, coaches,
 // taxis, ferries, airport, cruise terminal - not RR services, so a card of its own after Services (FR "Correspondances")
-function rrOnwardCard(station){const c=S.get(station)?.conn;if(!c?.length)return '';
- return `<section class="rr-card station-onward"><h3 class="rr-card-title">Onward travel</h3><div class="station-services">${c.map(x=>rrConnRow(x,station)).join('')}</div></section>`}
+function rrOnwardGroup(station){const c=S.get(station)?.conn;if(!c?.length)return '';
+ return `<h4 class="rr-card-sub station-onward-sub" data-rr-fr="Correspondances">Onward travel</h4><div class="station-services station-onward">${c.map(x=>rrConnRow(x,station)).join('')}</div>`}
+// Facility groups (owner 2026-12-17 "recategorize facilities to make it make sense, including onward travel, learn from
+// db.info"): db.info sorts a station by what a passenger is doing - local transport, step-free, service, ways, amenities,
+// cycle, car. Here, in that spirit: onward travel first (the card's first group), then tickets and information, access and
+// assistance (lifts, escalators and everything step-free), safety, amenities, food and shops, cycles and cars. Each facility
+// sits in one group; one not listed falls into Amenities.
+const RR_FAC_GROUPS=[
+ ['Tickets and information','Billets et information',['RR Services','Information','Assistance','Mobility assistance','Ticket machines','City check-in','First Class lounge','Lost property']],   // assistance is a help desk, like information (owner 2026-12-17)
+ ['Accessibility','Accessibilité',['Lift','Escalator','Accessible Toilet','Changing Places']],
+ ['Safety','Sécurité',['Police','First aid','Defibrillator (AED)']],
+ ['Amenities','Commodités',['Toilet','Left luggage','Baby Changing','Baby feeding room','Family room','Water fountain','Pet water point','Animal relief area','Photo booth','Business centre']],
+ ['Food and shops','Restauration et commerces',['Café','Restaurant','Pharmacy']],
+ ['Cycles and cars','Vélos et voitures',['Cycle parking','Car park','Drop-off']]];
+function rrFacilityGroups(list){const out=RR_FAC_GROUPS.map(([en,fr,m])=>[en,fr,m.filter(f=>list.includes(f))]);   // in the group's own order
+ const amen=out.find(g=>g[0]==='Amenities');for(const f of list)if(!RR_FAC_GROUPS.some(g=>g[2].includes(f)))amen[2].push(f);
+ return out.filter(g=>g[2].length)}
 // Give each station one position and each consecutive pair one connection.
 // A station shared by several runs belongs to the longest run that reaches it.
 function rrLocalRouteLayout(runs, stations){
@@ -1826,7 +1870,7 @@ function rrRingRoute(type,net,line,from=currentStation){
  drawBoard();drawRoute();drawMap();
  detail.scrollTop=0;app.classList.add('detail-open');requestAnimationFrame(()=>{resize();focusRoute()});rrSyncHash();
 }
-function rrBackToJourneyMarkup(){return `<button type="button" class="back-to-train" id="backToJourney"><span aria-hidden="true"><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-left"></use></svg></span><span>Back to journey</span></button>`}
+function rrBackToJourneyMarkup(){return `<button type="button" class="back-to-train" id="backToJourney"><span aria-hidden="true"><svg class="rr-arrow-icon rr-chevron-back" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></span><span>Back to journey</span></button>`}
 // back to a journey as it was left: chosen, its legs' stops open or shut, its scroll places
 function rrReturnToJourney(ret){
  viewMode='journeys';updateBoardTabs();chooseJourney(ret.journey);
@@ -1838,18 +1882,20 @@ function fillStationInfo(name=currentStation, returnTrain=null, returnJourney=nu
  const facilities=stationFacilities(name);
  const additional=facilities.filter(f=>!STATION_CORE.includes(f));
  const tierHours=STATION_HOURS[rrStationTier(name)],hours0=rrCityCheckIn(name)?{...tierHours,'City check-in':tierHours['RR Services']}:tierHours,hours=rrFirstLounge(name)&&!hours0['First Class lounge']?{...hours0,'First Class lounge':RR_LOUNGE_MAJOR_HOURS}:hours0,help=STATION_HELP.filter(f=>hours[f]),fault=rrStationFault(name);rrFacStation=name;
- const backButton=returnTrain?`<button type="button" class="back-to-train" id="backToTrain" aria-label="Back to train ${rrTrainLabel(returnTrain.train)}"><span aria-hidden="true"><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-picto-arrow-left"></use></svg></span><span>Back to</span>${rrBadge(returnTrain.train)}</button>`:returnJourney?rrBackToJourneyMarkup():'';
+ const backButton=returnTrain?`<button type="button" class="back-to-train" id="backToTrain" aria-label="Back to train ${rrTrainLabel(returnTrain.train)}"><span aria-hidden="true"><svg class="rr-arrow-icon rr-chevron-back" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></span><span>Back to</span>${rrBadge(returnTrain.train)}</button>`:returnJourney?rrBackToJourneyMarkup():'';
  const svc=rrStationServices(name),plats=new Set(TRAINS.map(t=>t.platforms?.[name]).filter(Boolean));
- detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['departures','Departures'],['arrivals','Arrivals'],['from','Journey from here'],['to','Journey to here']].map(([k,l])=>`<button type="button" class="station-action" data-action="${k}"><span>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div></div>
- ${rrServicesCard(svc,name)}
+ detail.innerHTML=`${backButton}<div class="train-hero station-hero" data-station="${name}"><div class="station-name-band">${name}</div>${rrStationHoursLine(name)}<div class="station-actions">${[['services','Services','Services'],['facilities','Facilities','Équipements'],['from','Journey from here',''],['to','Journey to here','']].map(([k,l,f])=>`<button type="button" class="station-action" data-action="${k}"><span${f?` data-rr-fr="${f}"`:''}>${l}</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`).join('')}</div></div>
+ ${rrServicesCard(svc,name).replace('<section class="rr-card">','<section class="rr-card station-svc-card">')}
  ${rrFootLink(name)?`<section class="rr-card"><h3 class="rr-card-title" data-rr-fr="Correspondance à pied">Walking connection</h3><p>${rrFootTitle(rrFootLink(name))} · ${rrFootLink(name).minutes} min · ${rrFootLink(name).meters} m</p></section>`:''}
- <section class="rr-card"><h3 class="rr-card-title">Facilities</h3>${help.length?`<h4 class="rr-card-sub">Help and services</h4><div class="station-picto-grid">${help.map(f=>rrFacilityTile(f,hours[f])).join('')}</div>`:''}<h4 class="rr-card-sub" data-rr-fr="Standard">Standard</h4><div class="station-picto-grid">${STATION_CORE.map(f=>rrFacilityTile(f,null,fault?.facility===f?fault:null)).join('')}</div>
- ${additional.length?`<h4 class="rr-card-sub" data-rr-fr="Supplémentaires">Additional</h4><div class="station-picto-grid">${additional.map(f=>rrFacilityTile(f,hours[f],fault?.facility===f?fault:null)).join('')}</div>`:''}</section>`;
+ <section class="rr-card station-facilities"><h3 class="rr-card-title">Facilities</h3>${rrOnwardGroup(name)}${rrFacilityGroups([...help,...STATION_CORE,...additional.filter(f=>!help.includes(f))]).map(([en,fr,l])=>`<h4 class="rr-card-sub" data-rr-fr="${fr}">${en}</h4><div class="station-picto-grid">${l.map(f=>rrFacilityTile(f,STATION_CORE.includes(f)?null:hours[f],fault?.facility===f?fault:null)).join('')}</div>`).join('')}</section>`;
  rrWireFacilityHours(detail,f=>hours[f],f=>fault?.facility===f?fault:null);
  detail.querySelectorAll('.route-link').forEach(b=>b.addEventListener('click',()=>fillRouteInfo(b.dataset.routeType,b.dataset.routeNet,b.dataset.routeLine,name)));
  detail.querySelectorAll('.station-action').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.action;
-  if(k==='departures'||k==='arrivals'){viewMode=k;setCurrentStation(name);return}
+  // Services and Facilities jump to their cards (owner 2026-12-18: the board is already beside the station, so no Departures
+  // or Arrivals buttons); the card's title takes the focus, so the keyboard and screen readers land where the eye does
+  if(k==='services'||k==='facilities'){const c=detail.querySelector(k==='services'?'.station-svc-card':'.station-facilities'),t=c?.querySelector('.rr-card-title');if(!c)return;
+   c.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});if(t){t.tabIndex=-1;t.focus({preventScroll:true})}return}
   rrSelectValue($(k),name);pickerViews.get(k)?.sync();setViewMode('journeys');
  }));
  if(returnTrain){
@@ -2037,6 +2083,10 @@ function rrInCarIcon(car,train,form,index){
  return null;
 }
 function rrTotalSections(n){return n>=11?6:n>=9?5:4}
+/* Where a station map knows the platform, its sections are FIXED (letters, count and length come from the platform) and
+   each train is placed on them by its own length: stock of different lengths stops at different sections, front near
+   the end it leaves by (owner 2026-12-17). Returns {letters,length_m,front:'left'|'right'} or null; set by station-maps.js. */
+let rrPlatformSectionsAt=t=>null;
 /* A real train may stop at any position relative to equally long platform
    sections. Use a stable illustrative offset per service until actual stop
    position data is provided: no rerandomising when clicking a coach. */
@@ -2051,6 +2101,17 @@ function rrCoachMetrics(form,t){
  const hasFront=form.power!=='EMU',hasRear=form.power==='POWER';
  const totalVehicles=n+(hasFront?1:0)+(hasRear?1:0);
  const totalWidth=totalVehicles*coachWidth+(totalVehicles-1)*gap;
+ const plat=rrPlatformSectionsAt(t);
+ if(plat){   // the platform at true scale (a vehicle is drawn 40 px for about 26.5 m); the train stops 10 m short of its front end
+  const pxm=coachWidth/26.5,platPx=Math.max(totalWidth,plat.length_m*pxm),room=platPx-totalWidth,stop=Math.min(room,10*pxm);
+  const lead=Math.round(plat.front==='right'?room-stop:stop),w=platPx/plat.letters.length;
+  // only the sections the train stands in are shown (owner 2026-12-17), starting where its first section starts
+  const sections=plat.letters.map((letter,i)=>({letter,width:w,startX:-lead+i*w,endX:-lead+(i+1)*w})).filter(x=>x.startX<totalWidth-.5&&x.endX>.5);
+  const carRanges=Array.from({length:n},(_,i)=>{const start=(i+(hasFront?1:0))*(coachWidth+gap);return {start,end:start+coachWidth}});
+  // cropped to the train's length: the end sections are cut where the train ends
+  for(const x of sections){x.startX=Math.max(0,x.startX);x.endX=Math.min(totalWidth,x.endX);x.width=x.endX-x.startX}
+  return {gap,coachWidth,offset:0,lead:0,platformWidth:totalWidth,sections,sectionWidth:w,totalWidth,carRanges};
+ }
  const offset=rrStoppingOffset(t,form),count=rrTotalSections(n);
  const sectionWidth=Math.ceil((totalWidth+offset+8)/count);
  const sections=Array.from({length:count},(_,i)=>({
@@ -2128,18 +2189,19 @@ function rrCoachFormation(t){
  const head=leftHead?`<button class="rr-car rr-unpowered rr-end-left" type="button" data-rr-coach="front" aria-label="${'Power car'}" aria-pressed="false">${rrIcon('end-car-left','rr-car-outline')}${rrCoachSelectionOutline('end-car-left')}</button>`:'';
  const tail=rightHead?`<button class="rr-car rr-unpowered rr-end-right" type="button" data-rr-coach="rear" aria-label="Power car" aria-pressed="false">${rrIcon('end-car-right','rr-car-outline')}${rrCoachSelectionOutline('end-car-right')}</button>`:'';
  const metrics=rrCoachMetrics(form,t);
- const allCoachWidth=metrics.totalWidth;
+ const allCoachWidth=metrics.platformWidth?Math.round(metrics.platformWidth):metrics.totalWidth;
  const widths=metrics.sections.map(({letter,width})=>
-  `<span class="rr-section-cell" style="flex:0 0 ${width}px;width:${width}px">${letter}</span>`
+  `<span class="rr-section-cell" style="flex:0 0 ${width}px;width:${width}px">${width>=14?letter:''}</span>`
  ).join('');
- const dir=rrDirection(t);
+ const dir=rrPlatformSectionsAt(t)?.front||rrDirection(t);
+ const lead=metrics.lead?`<span class="rr-car-lead" style="flex:0 0 ${metrics.lead}px"></span>`:'';
 
  return `<section class="rr-formation" style="--rr-direction-color:${color}" data-rr-form="${form.key}" data-rr-train="${t.id}">
   <h3>Train formation</h3>
   <div class="rr-formation-scroll" tabindex="0" aria-label="Train formation">
    <div class="rr-formation-content">
     <div class="rr-section-guide"><span class="rr-section-leading" style="--rr-section-offset:${metrics.offset}px"></span><div class="rr-sections" style="flex:0 0 ${allCoachWidth}px;width:${allCoachWidth}px">${widths}</div></div>
-    <div class="rr-car-line rr-direction-${dir}"><span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span>${head}${cars}${tail}<span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span></div>
+    <div class="rr-car-line rr-direction-${dir}"><span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span>${lead}${head}${cars}${tail}<span class="rr-arrow-unit">${rrIcon(dir==='left'?'arrow-left':'arrow-right','rr-arrow')}</span></div>
    </div>
   </div>
   <div class="rr-selected-summary" aria-live="polite"></div>
@@ -5210,7 +5272,7 @@ const rrFrenchExact=Object.freeze({
  'Find trains':'Rechercher','Searching…':'Recherche…','Reset':'Effacer','Edit':'Modifier','Edit search':'Modifier la recherche','From':'Départ','To':'Arrivée',
  'Direct only':'Trajets directs uniquement','High-speed only':'Grande vitesse uniquement',
  'Time':'Heure','Train':'Train','Destination':'Destination','To / Via':'Vers / Via','From / Via':'De / Via','Outer circle':'Circulaire extérieure','Continues round the outer circle':'Continue sur la boucle extérieure','Continues round the inner circle':'Continue sur la boucle intérieure','Inner circle':'Circulaire intérieure','Outer circle: clockwise':'Circulaire extérieure : sens horaire','Inner circle: anticlockwise':'Circulaire intérieure : sens antihoraire',
- 'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
+ 'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Changing places':'Toilettes adaptées avec banc','Car park':'Parking','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
  'Departure':'Départ','Arrival':'Arrivée','Calling at':'Gares desservies',
  'Radeland time':'Heure du Radeland',
  'Train cancelled':'Train supprimé',[RR_REPLACEMENT_BUS]:'Car de substitution',
@@ -5428,8 +5490,8 @@ function rrRefreshBrand(code){
   }
  }
 }
-const RR_WRAP_SEL='.journey-from-station,.journey-to-station,.station-picto-grid .facility>span:not(.fac-icon),.route-stn,.le-side li,.service-dest,.station-name-band,.trainrow .dest,.stop-name,.journey-summary-time .station,.info-grid dd,.fac-note,.fac-detail strong,.rr-card-title,.rr-card-sub,.details-heading h2,.station-svc-name,.route-dep-dest,.jt-station,.jt-towards';
-const RR_PHONE_PLACE_SEL='.journey-from-station,.journey-to-station,.route-stn,.le-side li,.service-dest:not(.ring-dest),.station-name-band,.trainrow .dest,.stop-name:not(.stop-cont-text),.journey-summary-time .station,.route-dep-dest,.jt-station,.jt-towards';
+const RR_WRAP_SEL='.plan-dep-dest,.journey-from-station,.journey-to-station,.station-picto-grid .facility>span:not(.fac-icon),.route-stn,.le-side li,.service-dest,.station-name-band,.trainrow .dest,.stop-name,.journey-summary-time .station,.info-grid dd,.fac-note,.fac-detail strong,.rr-card-title,.rr-card-sub,.details-heading h2,.station-svc-name,.route-dep-dest,.jt-station,.jt-towards';
+const RR_PHONE_PLACE_SEL='.plan-dep-dest,.journey-from-station,.journey-to-station,.route-stn,.le-side li,.service-dest:not(.ring-dest),.station-name-band,.trainrow .dest,.stop-name:not(.stop-cont-text),.journey-summary-time .station,.route-dep-dest,.jt-station,.jt-towards';
 const rrPhoneNames = matchMedia('(max-width:750px)');
 const rrPhoneNameText = new WeakMap();
 
