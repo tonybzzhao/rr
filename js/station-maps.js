@@ -9,6 +9,7 @@ const RR_PLAN_SHOW_PX_PER_KM=180;      // the plan fades in from here (the netwo
 const RR_PLAN_DETAIL_PX_PER_KM=1500;   // platform section letters from here
 const RR_PLAN_POI_PX_PER_KM=2000;      // secondary facility symbols from here; platforms, way outs, connections and primary facilities show at every zoom (owner 2026-12-18 "why no icon when fully zoomed out?"), as DB Info shows platforms and exits first
 // shown on the map at facility zoom; the rest appear when located from Station information (DB Info: key services first)
+const RR_PLAN_FOCUS_GROW=1.27;   // the marker in focus grows rather than taking an outline: one solid plate, as a sign (owner 2026-12-17)
 const RR_PLAN_CORE=new Set(['Information','RR Services','Ticket machines','Toilet','Accessible Toilet','Changing Places','Café','Restaurant','Left luggage','First Class lounge','City check-in','Police','First aid']);
 const rrPlans=new Map(Object.entries(typeof RR_STATION_PLANS==='undefined'?{}:RR_STATION_PLANS));
 let rrPlanLevel=new Map(),rrPlanFocus=null,rrPlanCard=null;
@@ -335,7 +336,9 @@ function rrDrawPlans(ks=1){
  for(const [name] of rrPlansInView(80)){
   document.querySelectorAll(`#stationLayer g[data-station="${name}"],#stationLayer .mapnode[aria-label="${name}"],#labelLayer .station-label[data-station="${name}"]`).forEach(n=>n.classList.add('plan-hidden'));
  }
- lab.querySelectorAll(':scope>.is-focus').forEach(e=>lab.append(e));   // the selected marker on top of its neighbours, in place
+ lab.querySelectorAll(':scope>.is-focus').forEach(e=>{lab.append(e);   // the selected marker on top of its neighbours,
+  // grown as a whole (plate, pictogram and number): a CSS transform on the children missed the nested <svg> pictogram
+  e.setAttribute('transform',e.getAttribute('transform')+` scale(${RR_PLAN_FOCUS_GROW})`)});
  if(rrPlanStrain&&ks>.7)return rrDrawPlans(ks>.9?.85:.7);
  if(kKey&&ks<(rrPlanKs.get(kKey)||1))rrPlanKs.set(kKey,ks);
  if(rrPlanCard)rrPlanPlaceCard();
@@ -391,9 +394,12 @@ const rrPlanLevelBadges=ls=>`<span class="fac-levels">${[...new Set(ls)].sort((a
 // fastest-loading format; WebP raster tiles were built and measured on Vindelle: same 8 ms drag and 17 ms zoom frames, but
 // 190-350 kB of tiles for the opening view against 32 kB gzipped for this file, and slower to paint - see
 // _work/station_maps_claude/RESEARCH.md)
+function rrPlanSurroundingsArrived(p,j){p.surroundings=j;if(rrPlanMode&&rrPlans.get(rrPlanHere)===p)updateWorld();else rrDrawPlans()}
 function rrPlanSurroundings(p){
  if(p.basemap)return null;if(p.surroundings||!p.surroundings_url)return p.surroundings||null;
- p._surr??=fetch(p.surroundings_url).then(r=>r.ok?r.json():null).then(j=>{if(j){p.surroundings=j;rrDrawPlans()}}).catch(()=>{});
+ // they set the station map's frame: in that station's map the view is placed again (its widest view and pan limits), else the
+ // first open, framed on the larger plan window, stayed wider than the station (owner 2026-12-18)
+ p._surr??=fetch(p.surroundings_url).then(r=>r.ok?r.json():null).then(j=>{if(j)rrPlanSurroundingsArrived(p,j)}).catch(()=>{});
  return null}
 // A sign pictogram that carries its own coloured plate (first aid and AED green, assistance blue) would paint over the
 // map badge. On the map a marker takes the wayfinding badge colour (owner 2026-12-17: wayfinding white on blue, way out
@@ -616,7 +622,7 @@ function rrOpenStationPlan(name,{face=null,fac=null,at:loc=null,sections=null,co
  const p=rrPlans.get(name);if(!p)return false;
  {const m={'Cycle parking':'cycle','Car park':'car'}[fac];if(m&&p.connections?.some(c=>c.mode===m)){conn=m;fac=null}}   // parking is a facility in the list, a connection on the map
  if(all&&fac&&rrPlanLocs(name,fac).length>1){const L=rrPlanLocs(name,fac),cur=rrPlanLevel.get(name);
-  rrPlanMode=true;rrPlanLevel.set(name,L.some(q=>(q.level??q.levels?.[0])===cur||q.levels?.includes(cur))?cur:(L[0].level??Math.max(...L[0].levels)));
+  rrPlanMode=true;rrPlanHere=name;rrPlanLevel.set(name,L.some(q=>(q.level??q.levels?.[0])===cur||q.levels?.includes(cur))?cur:(L[0].level??Math.max(...L[0].levels)));
   rrPlanFocus={station:name,fac,at:null};rrPlanCloseCard();
   const place=()=>{rrPlanHere=name;rrPlanFrameStation(name)};
   if(matchMedia('(max-width:750px)').matches){app.classList.remove('detail-open');rrSetPhoneView(true,false);requestAnimationFrame(()=>{resize();place()})}else place();
@@ -627,7 +633,10 @@ function rrOpenStationPlan(name,{face=null,fac=null,at:loc=null,sections=null,co
  if(facPoi){at=[facPoi.x,facPoi.y];level=facPoi.level??(facPoi.levels.includes(rrPlanLevel.get(name))?rrPlanLevel.get(name):Math.max(...facPoi.levels));ppk=3200}
  const cn=conn&&p.connections?.find(c=>c.mode===conn);if(cn){at=[cn.x,cn.y];level=cn.level;ppk=2800}
  if(want!=null)level=want;
- rrPlanMode=true;rrPlanLevel.set(name,level);rrPlanFocus=face?{station:name,face,sections}:fac?{station:name,fac,at:loc}:null;
+ // the station is remembered at once: on phones the view is placed a frame later, and a redraw in between (the switch to
+ // the map view) found plan mode on over the old view with no station and dropped it, so the first zoom-in fell back to the
+ // route map (owner 2026-12-18)
+ rrPlanMode=true;rrPlanHere=name;rrPlanLevel.set(name,level);rrPlanFocus=face?{station:name,face,sections}:fac?{station:name,fac,at:loc}:null;
  const place=()=>{
   if(!ppk){const b=rrPlanFitZoom(name);p._bbox&&(at=[(p._bbox[0]+p._bbox[2])/2,(p._bbox[1]+p._bbox[3])/2]);zoom=b}
   else zoom=Math.max(rrPlanFitZoom(name),Math.min(ppk,RR_PLAN_PX_PER_KM)/(RR_UNITS_PER_KM*fit));const sc=fit*zoom;
