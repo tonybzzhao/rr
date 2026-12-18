@@ -156,9 +156,36 @@
    for(const b of got){nw++;const cs=getComputedStyle(b);
     if(cs.backgroundColor!==col(rs.getPropertyValue('--wayout-on'))||cs.color!==col(rs.getPropertyValue('--wayout')))bad('way-out square not yellow with black figures',name+' '+b.textContent+': '+cs.backgroundColor+' / '+cs.color);
     if(f0){const a=b.getBoundingClientRect(),c=f0.getBoundingClientRect();if(Math.abs(a.height-c.height)>.5||cs.fontSize!==getComputedStyle(f0).fontSize||cs.borderRadius!==getComputedStyle(f0).borderRadius)bad('way-out square not the platform square\'s size',name+' '+b.textContent)}}
-   if(got[0]){const cls=app.className;got[0].click();if(!(rrPlanFocus?.station===name&&rrPlanFocus.door===+got[0].dataset.door))bad('way-out square does not open its way out',name);
+   if(got[0]&&!rrPlanPhone()){const cls=app.className;got[0].click();   // a wide screen: the map at it; a phone opens its board first (checked with the phone square boards)
+    if(!(rrPlanFocus?.station===name&&rrPlanFocus.door===+got[0].dataset.door))bad('way-out square does not open its way out',name);
     rrPlanExit?.();rrSetPhoneView(cls.split(' ').includes('phone-map'),false);app.className=cls}}   // back to the panel the audit was on (a phone opens the map)
   out.counts['way-out squares checked']=nw}
+// a big station's search (owner 2026-12-18 "set up a search function inside station info" - "big stations only"): the field at
+// exactly the stations over RR_PLAN_SEARCH_MIN; every shop and café found by its own name, every café by "coffee"; every result
+// with its level; nothing found says so; an empty field gives the facility groups back; on a phone the field at 16 px or more
+{let ns=0;for(const [name,p] of rrPlans){setCurrentStation(name);fillStationInfo(name);const fac=detail.querySelector('.station-facilities');if(!fac)continue;
+  const big=p.pois.filter(q=>q.unit!=null).length>=RR_PLAN_SEARCH_MIN.units||new Set(p.pois.filter(q=>q.unit==null).map(q=>q.fac)).size>=RR_PLAN_SEARCH_MIN.kinds,inp=fac.querySelector('.fac-search-input');
+  if(big!==!!inp){bad(big?'big station without its search':'search at a small station',name);continue}if(!inp)continue;ns++;
+  const find=t=>{inp.value=t;inp.dispatchEvent(new Event('input'));return [...fac.querySelectorAll('.fac-search-results .fac-loc')]};
+  if(rrPlanPhone()&&parseFloat(getComputedStyle(inp).fontSize)<16)bad('station search field under 16 px on a phone (iOS zooms)',name);
+  for(const q of p.pois.filter(q=>q.vendor)){const r=find(q.vendor);if(!r.some(b=>b.querySelector('b')?.textContent===q.vendor))bad('shop or café not found by its name',name+' '+q.vendor);
+   for(const b of r)if(!b.querySelector('.plan-lv-chip'))bad('search result without its level',name+' '+b.textContent.trim())}
+  {const cafes=p.pois.filter(q=>q.fac==='Café'&&q.vendor).map(q=>q.vendor),got=find('coffee').map(b=>b.querySelector('b')?.textContent);for(const v of cafes)if(!got.includes(v))bad('café not found by "coffee"',name+' '+v)}
+  if(find('qqzzxxnomatch').length||!fac.querySelector('.fac-search-results .plan-card-none'))bad('station search with no match does not say so',name);
+  find('');if(fac.querySelector('.fac-search-off')||!fac.querySelector('.fac-search-results').hidden)bad('empty station search does not give the facility groups back',name)}
+ out.counts['station searches checked']=ns}
+// on a phone a platform or way-out square opens its board in the panel (owner 2026-12-18 "mobile end: platforms and way outs: show
+// non-mapped station mini dept board with show on station map, show exit info and show on station map as well"): next trains or
+// where it leads, a "Show on station map" link that opens the map at it, the map not opened by the tap; a second tap folds it
+{let nb=0;if(rrPlanPhone())for(const [name,p] of rrPlans){
+  for(const [sel,link,body] of [['.plan-dir-face[data-face]','[data-face-map]','.plan-card-sec'],['.plan-dir-exit','[data-door-map]','.plan-exit-to']]){
+   setCurrentStation(name);fillStationInfo(name);const fac=detail.querySelector('.station-facilities'),sq=fac?.querySelector(sel);if(!sq)continue;nb++;   // the panel as drawn now, for each square
+   if(rrPlanMode)rrPlanExit?.();sq.click();const bd=fac.querySelector('.plan-dir-board');
+   if(rrPlanMode)bad('phone square opens the map, not its board',name+' '+sq.textContent);
+   if(!bd||!bd.querySelector(body)||!bd.querySelector(link))bad('phone square board without its content or map link',name+' '+sq.textContent);
+   else{bd.querySelector(link).click();if(!rrPlanMode)bad('board\'s "Show on station map" does not open the map',name+' '+sq.textContent);rrPlanExit?.();rrSetPhoneView?.(false,false);
+    setCurrentStation(name);fillStationInfo(name);const f2=detail.querySelector('.station-facilities'),s2=f2.querySelector(sel);s2.click();s2.click();if(f2.querySelector('.plan-dir-board'))bad('second tap does not fold the square\'s board',name+' '+sq.textContent)}}}
+ out.counts['phone square boards checked']=nb}
 // platforms by level (owner 2026-12-18 "for platforms grid: left align level markers and use longer marker as benchmark for platform
 // marker left start position, uniform horizontal gap"): where a station's platforms span levels they are grouped by level, each group
 // led by its level marker (the original marker, at the squares' height, centred on the group's first row); the markers left-aligned;
@@ -1223,7 +1250,8 @@
  // after the first has one line above it
  {const st0=currentStation;let nd=0;for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);
   for(const r of detail.querySelectorAll('.station-svc,.station-picto-grid .facility')){nd++;const cs=getComputedStyle(r);if(parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderBottomWidth)>0){bad('divider inside a category',n+': '+r.textContent.trim().slice(0,30));break}}
-  for(const card of detail.querySelectorAll('.rr-card')){const hs=[...card.querySelectorAll(':scope>.rr-card-sub')];hs.forEach((h,i)=>{nd++;const w=parseFloat(getComputedStyle(h).borderTopWidth);if(i===0&&w>0)bad('divider above the first category',n+': '+h.textContent);const pf=h.previousElementSibling;if(i>0&&!(w>0)&&!(pf?.classList.contains('plan-dir-filter')&&parseFloat(getComputedStyle(pf).borderTopWidth)>0))bad('no divider between categories',n+': '+h.textContent)})}}
+  for(const card of detail.querySelectorAll('.rr-card')){const hs=[...card.querySelectorAll(':scope>.rr-card-sub')];hs.forEach((h,i)=>{nd++;const w=parseFloat(getComputedStyle(h).borderTopWidth);if(i===0&&w>0)bad('divider above the first category',n+': '+h.textContent);let pf=h.previousElementSibling,pw=0;while(pf?.matches('.plan-dir-filter,.fac-search-results,.fac-search')){pw=Math.max(pw,parseFloat(getComputedStyle(pf).borderTopWidth));if(pf.matches('.fac-search'))break;pf=pf.previousElementSibling}   // the category bar's divider, moved above a big station's search (2026-12-18)
+   if(i>0&&!(w>0)&&!(pw>0))bad('no divider between categories',n+': '+h.textContent)})}}
   setCurrentStation(st0||LABELS[0]);out.counts['category dividers checked']=nd}
  // Services rows: one height inside every category (user 2026-11-22: "slightly tighter spacing inside that category": 36 px)
  {const st0=currentStation;let ns=0;for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);

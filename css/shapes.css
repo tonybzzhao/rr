@@ -1690,6 +1690,23 @@ svg.rr-station-fac-chevron{width:14px;height:14px;flex:none;fill:currentColor;co
 .plan-dir-note{margin:8px 0 0;color:var(--muted);font-size:var(--fs-small);font-weight:var(--fw-regular)}
 .fac-map-link{margin-top:8px;padding:0;border:0;background:none;color:var(--main);font:inherit;font-size:var(--fs-small);font-weight:var(--fw-bold);cursor:pointer}
 .fac-map-link:hover{text-decoration:underline}
+/* a big station's search (owner 2026-12-18): the station search's field, on the card's canvas as the side controls' fields; a
+   result is a facility list row; a phone's field at 16 px so iOS does not zoom on focus */
+.fac-search{margin:14px 0 0;padding-top:14px;border-top:1px solid var(--stroke)}   /* the divider above the facilities moves up to the field: way outs, divider, search, filters */
+.fac-search~.plan-dir-filter{margin-top:10px;padding-top:0;border-top:0}
+.fac-search-results{margin-top:10px}
+.fac-search .picker-control{background:var(--rr-canvas)!important;box-shadow:none!important}
+.fac-search .picker-input{font-size:var(--fs-body)}
+@media (max-width:750px){.fac-search .picker-input{font-size:var(--fs-primary)}}
+.fac-search-input::-webkit-search-decoration{display:none}
+.fac-search-results>.fac-locs{margin-top:0;gap:0}
+/* a result is a facility panel's place row: the panel's rules, in the results list as well */
+.fac-search-results .fac-vendor{min-height:40px;padding-block:4px;grid-template-columns:var(--row-icon) minmax(0,1fr);column-gap:var(--row-icon-gap)}
+.fac-search-results .fac-vendor>:first-child{--badge-h:var(--row-icon);flex:none}
+.fac-search-results .fac-loc-name b{font-size:13px;line-height:16px;font-weight:var(--fw-bold);color:var(--ink-strong)}
+.fac-search-results .fac-vendor-sub{display:block;font-size:var(--fs-small);line-height:16px;color:var(--muted-slate)}
+.fac-search-exit{--badge-h:var(--row-icon);--badge-fs:var(--fs-body);width:var(--badge-h);padding:0;flex:none;pointer-events:none}
+.fac-search-off{display:none!important}
 .fac-locatable{cursor:pointer}
 .plan-stop-band{fill:none;stroke:var(--ink-strong);stroke-width:5px;stroke-linecap:butt}
 .plan-below{fill:var(--rr-tray);fill-opacity:.7;stroke:none}
