@@ -53,6 +53,23 @@
   let w=0;for(let i=0;i<n;i++){const f=(i+.5)/n;if(isWet(x1+(x2-x1)*f,y1+(y2-y1)*f))w+=L/n}wetSeg.set(k,w);return w};   // map units over lake / sea
  // stations
  for(const s of STATIONS){if(!Number.isInteger(s.pt))bad('station without its own map point',s.name);else if(!deg.get(s.pt))bad('station point on no drawn line',s.name)}
+ // route map (HQ 2026-12-18, the owner's Mapleriver screenshot: Southden and Fordmarsh floated off their lines, lines ended at no
+ // station): the dots as drawMap places them, per filter (all / Mainline / Regio / Local): each station's dot sits on the line of a
+ // train of that filter that calls there, every further dot on drawn track, and every line starts and ends at one of its end
+ // station's dots, under its own filter and under all
+ {const BIT={mainline:1,regio:2,local:4},sysOf=t=>t.type==='Local'?'local':t.type==='Regio'?'regio':'mainline';
+  const dots=(s,f)=>{const b=BIT[f],e=s.endpoints||[];const d=(e.find(([pt,m])=>b?m&b:pt===s.point)??e[0])?.[0]??s.point;
+   return [d,...e.filter(([pt,m])=>(!b||m&b)&&pt!==d).map(([pt])=>pt)]};   // the dot, then a split station's further dots
+  const on=new Map();let n=0;
+  for(const t of TRAINS){if(t.bus)continue;const r=getTrainPath(t);if(!r.length)continue;const f=sysOf(t);
+   for(const [nm] of t.route){if(!on.has(nm))on.set(nm,{all:new Set(),mainline:new Set(),regio:new Set(),local:new Set()});const o=on.get(nm);for(const p of r){o[f].add(p);o.all.add(p)}}
+   for(const [end,p] of [[t.route[0][0],r[0]],[t.route.at(-1)[0],r.at(-1)]]){const s=S.get(end);if(!s)continue;
+    for(const g of [f,'all'])if(!dots(s,g).includes(p))bad('route map: line ends away from its end station\'s dot',t.type+' '+(t.line||t.pattern||'')+' at '+end+' ('+g+')')}}
+  for(const s of STATIONS){const o=on.get(s.name);if(!o)continue;
+   for(const f of ['all','mainline','regio','local']){if(f!=='all'&&!o[f].size)continue;n++;const [d,...more]=dots(s,f);
+    if(!deg.get(d))bad('route map: station dot on no drawn track',s.name+' ('+f+')');else if(!o[f].has(d))bad('route map: station dot off the lines of its trains',s.name+' ('+f+')');
+    for(const p of more)if(!deg.get(p))bad('route map: station dot on no drawn track',s.name+' split ('+f+')')}}
+  out.counts['route map station dots checked']=n}
  // trains and line views
  const crossings=new Set();
  const checkPath=(label,r,stops,ends,full,train)=>{

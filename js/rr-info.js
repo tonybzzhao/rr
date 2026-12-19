@@ -3028,18 +3028,29 @@ function drawMap(){rrShowFerries();
  const rrDotGrid=new Map(),RR_DOT_GAP=mapDetail<2?12:10;
  const rrDotFree=(x,y)=>{const gx=Math.floor(x/RR_DOT_GAP),gy=Math.floor(y/RR_DOT_GAP);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [px,py] of rrDotGrid.get((gx+i)+','+(gy+j))||[])if(Math.hypot(px-x,py-y)<RR_DOT_GAP)return false;return true};
  const rrDotTake=(x,y)=>{const k=Math.floor(x/RR_DOT_GAP)+','+Math.floor(y/RR_DOT_GAP);if(!rrDotGrid.has(k))rrDotGrid.set(k,[]);rrDotGrid.get(k).push([x,y])};
+ const rrSplitDots=[];   // a station's further dots, where its lines end at more than one of its platforms (below)
  for(const s of rrStationsHere(callPoints)){
   // Explicitly selected stops stay visible independently of the background detail level.
   const pin=selectedSet.has(s.name)||s.name===currentStation||s.name===focusedStation;
   const endBit=({mainline:1,regio:2,local:4})[serviceFilter];
   const endpoint=s.endpoints?.find(([pt,m])=>endBit?m&endBit:pt===s.point)??s.endpoints?.[0];
-  const platform=callPoints.get(s.name)??endpoint?.[0];
-  const crossing=selectedPath.length?null:rrLocalPlatformCrossings.get(s.name);
-  const lm=localMarks?.get(rrLinkedLocalStations.has(s.station_id)?(platform??s.point):s.point);
+  // Lines of this filter that end at another of the station's platforms (Max at Somerfield St John's high-speed platform,
+  // InterCity at the main one, 580 m apart) get the station's dot there too, as split stations on DB/SBB maps: the same
+  // dot, one label, either opens the station (HQ 2026-12-19). Not while a train or journey shows where it calls.
+  const ends=callPoints.has(s.name)||selectedPath.length||rrLocalPlatformCrossings.get(s.name)?[]:
+   [...new Set((s.endpoints||[]).filter(([pt,m])=>(!endBit||m&endBit)&&pt!==endpoint?.[0]&&P[pt]&&
+    !(P[endpoint?.[0]]&&Math.hypot(P[pt][0]-P[endpoint[0]][0],P[pt][1]-P[endpoint[0]][1])<0.03*(GRAPH.unitsPerKilometre??1.93/0.857))).map(([pt])=>pt))];   // one dot where two platform points coincide (Fenghua)
+  let main=null;   // where the station's own dot went
+  for(const split of [null,...ends]){
+  const platform=split??callPoints.get(s.name)??endpoint?.[0];
+  const crossing=split!=null||selectedPath.length?null:rrLocalPlatformCrossings.get(s.name);
+  const lm=localMarks?.get(split??(rrLinkedLocalStations.has(s.station_id)?(platform??s.point):s.point));
   if(!pin&&mapDetail<rrZoomTier(s)&&!(localNet&&lm?.net===localNet))continue;
   const tripRole=rrTrip?(rrTrip.calls.has(s.name)||s.name===currentStation?'call':rrTrip.through.has(s.name)?'through':RR_MAP_LABELS.has(s.name)?'hub':null):null;
   if(rrTrip&&(!tripRole||tripRole==='through'))continue;   // a selected trip hides unrelated stations and those it only passes through                       // a selected trip hides stations it has nothing to do with
   const [px_,py_]=crossing??(platform==null?s.gisPoint:P[platform])??P[s.point]??[s.x,s.y],{x,y}=rrProjectScreenPoint(px_,py_);   // the exact point the line passes through (s.x, s.y are rounded: markers sat up to 3 px beside their line)
+  if(split==null)main={x,y};
+  else if(main&&Math.hypot(x-main.x,y-main.y)<12)continue;   // a further dot only clear of the first: rings on top of each other read as a fault
   if(x< -18||y< -18||x>W+18||y>H+18)continue;
   const focus=viewMode==='journeys'?'all':localNet?'local':serviceFilter,pinned=pin;
   if(!pinned&&focus!=='all'&&!s.sys.includes({mainline:'M',regio:'R',local:'L'}[focus])&&!RR_MAP_LABELS.has(s.name))continue;   // the filter shows its own system's stations
@@ -3047,7 +3058,7 @@ function drawMap(){rrShowFerries();
   if(!keep&&!rrDotFree(x,y))continue;                // too close to a dot already drawn at this zoom
   rrDotTake(x,y);
   const mark=!crossing&&lm&&(!localNet||lm.net===localNet)?lm:null;
-  const vis={...s,sx:x,sy:y};visible.push(vis);
+  const vis={...s,sx:x,sy:y,split:split!=null};(split==null?visible:rrSplitDots).push(vis);
   const selected=selectedSet.has(s.name),current=s.name===currentStation,important=RR_MAP_LABELS.has(s.name);
   const radius=selected?RR_CALL_RADIUS:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});
   const colors=selectedJourney?legStationColors.get(s.name)||[]:[];
@@ -3109,7 +3120,8 @@ function drawMap(){rrShowFerries();
   if(tripRole==='hub')g.querySelectorAll('circle:not(.mapnode)').forEach(c=>{c.setAttribute('stroke',RR_UI_CSS_COLOR('--hub-faded'));c.setAttribute('fill',RR_UI_CSS_COLOR('--surface'))});   // solid faded ring, not transparency
   g.append(hit);layer.append(g);vis.g=g;vis.m=rrMarkShape(g,x,y);
   // Keep keyboard focus on the same station when the map redraws.
-  if(focusedStation===s.name){rrPendingMapFocus=s.name;requestAnimationFrame(()=>{if(hit.isConnected){hit.focus({preventScroll:true});if(document.activeElement===hit)rrPendingMapFocus=null}})}
+  if(split==null&&focusedStation===s.name){rrPendingMapFocus=s.name;requestAnimationFrame(()=>{if(hit.isConnected){hit.focus({preventScroll:true});if(document.activeElement===hit)rrPendingMapFocus=null}})}
+  }
  }
  const byVisible=new Map(visible.map(v=>[v.name,v]));
  // In the country view a hub represents its city. The marker, tooltip,
@@ -3164,7 +3176,7 @@ function drawMap(){rrShowFerries();
    segments.push([x1+nx,y1+ny,x2+nx,y2+ny],[x1-nx,y1-ny,x2-nx,y2-ny])}}
  const segGrid=highlighted?rrScreenGrid():rrLabelTracks(sc,offX,offY),dotGrid=rrScreenGrid();let placedGrid,named,plan,misses;
  for(const g of segments)segGrid.add(g[0],g[1],g[2],g[3],g);
- for(const v of visible){const m=v.m;dotGrid.add(Math.min(m.x1,m.x2)-m.r,Math.min(m.y1,m.y2)-m.r,Math.max(m.x1,m.x2)+m.r,Math.max(m.y1,m.y2)+m.r,v)}
+ for(const v of [...visible,...rrSplitDots]){const m=v.m;dotGrid.add(Math.min(m.x1,m.x2)-m.r,Math.min(m.y1,m.y2)-m.r,Math.max(m.x1,m.x2)+m.r,Math.max(m.y1,m.y2)+m.r,v)}
  let trackHits;
  if(overview&&!localMarks){
   const key=JSON.stringify([sc,offX,offY,segments]);
@@ -3267,7 +3279,7 @@ function drawMap(){rrShowFerries();
      if(overlayRects.some(p=>rectOverlap(r,p,3)))continue;
      // every other mark: not covered, and further from the name than its own mark (else the name reads as the other station's)
      hidden.length=0;const reach=lh+RR_NAME_CLEAR+2;
-     if(dotGrid.some(x-reach,y-reach,x+width+reach,y+height+reach,v=>{if(v===s||v.hidden)return false;const e=rrMarkGap(r,v.m);
+     if(dotGrid.some(x-reach,y-reach,x+width+reach,y+height+reach,v=>{if(v===s||v.hidden||v.name===s.name&&v.split)return false;const e=rrMarkGap(r,v.m);
       if(e>=own+1&&rrMarkGap(bounds,v.m)>=Math.max(RR_NAME_CLEAR,fullGap+1))return false;if(pass.hide&&hideable(v)){hidden.push(v);return false}return true}))continue;
      const pad=pass.port?Math.ceil(RR_OUTLINED_ROUTE_WIDTH/2)+1:highlighted?RR_ROUTE_LABEL_CLEARANCE:2;
      const x0=Math.min(x,bounds.x)-pad,y0=Math.min(y,bounds.y)-pad;
