@@ -2278,6 +2278,17 @@ body{font-size:14px}
  --rr-oao-route-cet:#D80000;
  --rr-oao-route-gce:var(--rr-oao-official-gce);
  --rr-oao-route-tls:var(--rr-oao-official-tls);
+/* local colour plan light */
+ --rr-local-line-442277:#442277;
+ --rr-local-line-c7009f:#C7009F;
+ --rr-local-line-8822ff:#8822FF;
+ --rr-local-line-882200:#882200;
+ --rr-local-line-007a5a:#007A5A;
+ --rr-local-line-d50047:#D50047;
+ --rr-local-line-0060f0:#0060F0;
+ --rr-local-line-007c0e:#007C0E;
+ --rr-local-line-736b29:#736B29;
+/* end local colour plan light */
  --rr-local-line-005ea8:#005EA8;
  --rr-local-line-00695c:#00695C;
  --rr-local-line-0079b8:#0070AB;
@@ -2323,6 +2334,17 @@ body{font-size:14px}
  --rr-oao-route-cet:#C24C4F;
  --rr-oao-route-gce:#527D56;
  --rr-oao-route-tls:#A0626E;
+/* local colour plan dark */
+ --rr-local-line-442277:#8069A3;
+ --rr-local-line-c7009f:#CE21AB;
+ --rr-local-line-8822ff:#973EFF;
+ --rr-local-line-882200:#A96047;
+ --rr-local-line-007a5a:#128366;
+ --rr-local-line-d50047:#DB2562;
+ --rr-local-line-0060f0:#136CF1;
+ --rr-local-line-007c0e:#148621;
+ --rr-local-line-736b29:#7C7537;
+/* end local colour plan dark */
  --rr-local-line-005ea8:#2978B6;
  --rr-local-line-00695c:#288176;
  --rr-local-line-0079b8:#0179B8;

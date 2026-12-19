@@ -70,6 +70,16 @@
     if(!deg.get(d))bad('route map: station dot on no drawn track',s.name+' ('+f+')');else if(!o[f].has(d))bad('route map: station dot off the lines of its trains',s.name+' ('+f+')');
     for(const p of more)if(!deg.get(p))bad('route map: station dot on no drawn track',s.name+' split ('+f+')')}}
   out.counts['route map station dots checked']=n}
+ // Local line colours (owner 2026-12-19 "fix color holistically"; Tokyo method): lines that meet - on shared track, drawn side by
+ // side, or at a station - must look different, at the national floor the colour plan reaches (tools/local_colours.mjs): ΔE2000
+ // (lower of the two themes) at least the floor on shared track, 80 % of it side by side, half of it at a shared station; every
+ // Local colour is a palette token (so it has its light and dark values)
+ {const was=window.RR_COLOUR_OPTS;window.RR_COLOUR_OPTS={check:true};const r=await eval(await (await fetch('tools/local_colours.js?'+Date.now())).text());window.RR_COLOUR_OPTS=was;
+  const F=typeof RR_LOCAL_COLOUR_FLOOR==='number'?RR_LOCAL_COLOUR_FLOOR:0,need={track:1,side:.8,station:.5};
+  if(!F)bad('Local colours: no colour floor set (run tools/local_colours.mjs --apply)','RR_LOCAL_COLOUR_FLOOR');
+  for(const p of r.pairs){if(!p.outlineSeparated&&p.de<F*need[p.kind]-1e-9)bad('Local colours: lines that meet look alike',`${p.network} ${p.a}/${p.b} ${p.kind} ΔE ${p.de} < ${+(F*need[p.kind]).toFixed(1)}`);
+   p.tokens.forEach((t,i)=>{if(!t)bad('Local colours: line colour is not a palette token',`${p.network} ${[p.a,p.b][i]} ${p.colours[i]}`)})}
+  out.counts['Local colour pairs checked']=r.pairs.length}
  // trains and line views
  const crossings=new Set();
  const checkPath=(label,r,stops,ends,full,train)=>{
@@ -337,7 +347,10 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
 // destination in the details; the calling list shows only where it calls (user 2026-11-21: no run-through stations); never a new code
 {const st0=currentStation;let nf=0;const fs=TRAINS.filter(t=>t.fast);
   for(const t of fs){const a=TRAINS.find(x=>x.type==='Local'&&!x.fast&&x.network===t.network&&x.line===t.line&&x.dir===t.dir);if(!a||rrTrainLabel(a)!==rrTrainLabel(t))bad('fast Local train not under its line letter',t.id);
-   if(a){const an=a.route.map(r=>r[0]);let k=0;for(const [n] of t.route){k=an.indexOf(n,k);if(k<0)break;k++}if(k<0||t.route.length>=a.route.length)bad('fast Local train: its stops are not a shorter subset of the all-stations train',t.id)}}
+   // a line with branches (R41 letters, owner 2026-12-19 "independent line or one with spurs") has an all-stations train per branch:
+   // the fast train's stops must be a shorter subset of one of them
+   const sub=x=>{const an=x.route.map(r=>r[0]);let k=0;for(const [n] of t.route){k=an.indexOf(n,k);if(k<0)return false;k++}return t.route.length<x.route.length};
+   if(a&&!TRAINS.some(x=>x.type==='Local'&&!x.fast&&x.network===t.network&&x.line===t.line&&x.dir===t.dir&&sub(x)))bad('fast Local train: its stops are not a shorter subset of the all-stations train',t.id)}
   for(const t of fs.slice(0,6)){viewMode='departures';setCurrentStation(t.route[0][0]);const j=departures.findIndex(x=>x.id===t.id),rows=[...board.querySelectorAll('.trainrow')];
    if(j>=0&&rows[j]){nf++;if(!rows[j].querySelector('.rr-fast-tag'))bad('fast train without "Fast" on the board',t.id)}
    openAuditedTrain(t,false);if(!detail.querySelector('.service-dest .rr-fast-tag'))bad('fast train without "Fast" by its destination',t.id);
