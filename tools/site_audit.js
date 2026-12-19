@@ -1426,6 +1426,38 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
      document.querySelectorAll('#detailsBody .jt-calls-toggle').forEach(x=>x.click());chk('#detailsBody .jt-plat','journey legs',true)}}
    finally{window.rrPlatformChangedFrom=keep;setViewMode('departures');setCurrentStation(st0)}
    for(const w of ['board','train details','journey legs','route departures'])if(!seen[w])bad('changed platform not checked',w);out.counts['changed platforms checked']=Object.values(seen).reduce((a,b)=>a+b,0)}
+  // a board destination that wraps: lines 18 px apart, one line a 22 px box (owner 2026-12-19 option A)
+  {const st0=currentStation;let n=0,w=0;setViewMode('departures');
+   for(const st of LABELS.slice(0,60)){setCurrentStation(st);for(const d of document.querySelectorAll('#board .trainrow .dest')){if(!d.getClientRects().length)continue;n++;
+     const tn=[...d.querySelectorAll('span')].find(x=>!x.closest('.row-via,.rr-fast-tag,.rr-ring-tag')&&x.textContent.trim())||d;const r=document.createRange();r.selectNodeContents(tn);
+     const tops=[...new Set([...r.getClientRects()].filter(q=>q.width>1).map(q=>Math.round(q.top*4)/4))].sort((a,b)=>a-b);
+     if(tops.length>1){w++;if(Math.abs(tops[1]-tops[0]-18)>.6)bad('wrapped destination lines not 18 px apart',d.textContent.trim()+' '+(tops[1]-tops[0]))}
+     else if(!d.querySelector('.row-via')&&Math.abs(d.getBoundingClientRect().height-22)>.6)bad('one-line destination box not 22 px',d.textContent.trim()+' '+d.getBoundingClientRect().height)}
+    if(w>=3&&n>200)break}
+   setCurrentStation(st0);if(innerWidth<=750&&!w)bad('wrapped destination lines: none found to measure','phone');out.counts['destination line spacing checked']=n}
+  // one-line pairs (old and new side by side, a changed time or platform): the two values' figures share one centreline within
+  // 0.25 px (owner 2026-12-19 "do old new platform number (if horizontal) share a centreline like delay time?" - "Yes, fix both").
+  // A value trimmed to its figures is measured by its box (exact); an untrimmed one by its baseline less half the cap height.
+  // Today's data may hold no change or delay, so the check marks some (restored after).
+  {const keepP=window.rrPlatformChangedFrom,st0=currentStation,cv=document.createElement('canvas').getContext('2d'),seen={},marked=[];let k=0;const pick=new Map();
+   const fig=el=>{const cs=getComputedStyle(el);if(cs.textBoxTrim==='trim-both'){const r=el.getBoundingClientRect(),pt=parseFloat(cs.paddingTop),pb=parseFloat(cs.paddingBottom);return r.top+pt+(r.height-pt-pb)/2}
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:x=>x.textContent.trim()?1:3}),t=w.nextNode();if(!t)return null;const g=document.createRange();g.selectNodeContents(t);const q=g.getClientRects()[0],ps=getComputedStyle(t.parentElement);
+    cv.font=`${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;return q.bottom-cv.measureText(t.textContent.trim()).fontBoundingBoxDescent-cv.measureText('1').actualBoundingBoxAscent/2};
+   const val=c=>[c.querySelector('.scheduled-time .time-primary')||c.querySelector('.scheduled-time'),c.querySelector('.retime-box .time-primary')||c.querySelector('.retime-box .retime-text')];
+   const scan=()=>{for(const c of document.querySelectorAll('.time-delayed')){if(!c.getClientRects().length||getComputedStyle(c).flexDirection!=='row')continue;const [o,n]=val(c);if(!o||!n)continue;{const O=o.getBoundingClientRect(),N=n.getBoundingClientRect();if(O.bottom<=N.top||N.bottom<=O.top)continue}   // a pair wrapped onto two lines (a narrow panel) is not one line
+     const a=fig(o),b=fig(n);if(a==null||b==null)continue;
+     const lab=(c.classList.contains('rr-plat-delayed')?'platform in ':'time in ')+(c.parentElement.closest('.row-time,.platform,.infoval,.jt-plat,.route-dep-plat,.stop-time,.depart-time,.jt-meta,.journey-summary-time,.journey-arrival,.journey-clock')?.className.split(' ')[0]||'?');seen[lab]=(seen[lab]||0)+1;
+     if(Math.abs(b-a)>.25)bad('one-line changed value: old and new figures off one centreline',lab+' '+(b-a).toFixed(2)+' px')}};
+   try{window.rrPlatformChangedFrom=(t,s)=>{if(!t.platforms?.[s]||String(t.platforms[s])==='7')return '';if(!pick.has(t.id))pick.set(t.id,(k++)%2===0);return pick.get(t.id)?'7':''};
+    TRAINS.forEach((t,i)=>{if(i%3===0&&!t.bus&&!delayMinutes(t.status)&&!/cancel/i.test(t.status||'')){marked.push([t,t.status]);t.status='Expected +6 min'}});rrDelayCache.clear?.();
+    const st=[...rrPlans.keys()][1]||LABELS[0];setViewMode('departures');setCurrentStation(st);scan();
+    const r=[...document.querySelectorAll('#board .trainrow')].find(r=>r.querySelector('.row-time .time-delayed')&&r.querySelector('.platform .rr-plat-delayed'))||[...document.querySelectorAll('#board .trainrow')].find(r=>r.querySelector('.row-time .time-delayed'));if(r){r.click();scan()}
+    const [p1,p2]=[...rrPlans.keys()];for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,6)){setViewMode('journeys');chooseJourney(j);scan()}
+    setViewMode('departures');setCurrentStation(st);for(const t of upcoming(st).filter(t=>!t.bus&&t.platforms?.[st]).slice(0,4)){fillRouteInfo(t.type,t.network,t.line,st);scan();if(document.querySelector('.route-dep-plat .rr-plat-delayed'))break}}
+   finally{window.rrPlatformChangedFrom=keepP;for(const [t,s0] of marked)t.status=s0;rrDelayCache.clear?.();setViewMode('departures');setCurrentStation(st0)}
+   // (the phone's train details stack the platform pair, so it is one line on wider screens only)
+   for(const w of ['platform in platform',...(innerWidth>750?['platform in infoval']:[]),'platform in jt-plat','platform in route-dep-plat','time in depart-time'])if(!seen[w])bad('one-line changed value: a place went unmeasured',w);
+   out.counts['one-line changed values checked']=Object.values(seen).reduce((a,b)=>a+b,0)}
   // one place styles a changed value (owner 2026-12-18 "organize CSS to prevent overrides and hard coding"): no rule that styles a
   // delayed time or changed platform (or what is inside it) uses !important or a hard-coded font size
   {const subj=/\.(time-delayed|retime-box|scheduled-time|rr-plat-delayed)\b/,strip=x=>x.replace(/:(has|not|is|where)\((?:[^()]|\([^()]*\))*\)/g,'');
