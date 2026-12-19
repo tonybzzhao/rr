@@ -19,7 +19,7 @@ const rrPlanFr=(en,fr)=>rrActiveLocale==='fr'?fr:en;
 // the map container is not a locale root: map strings go through the site's own translation here; the panel's through its observer
 const rrPlanT=s=>rrActiveLocale==='fr'?rrFrenchText(s):s;
 const RR_PLAN_FR={'Levels':'Niveaux','Ground floor':'Rez-de-chaussée','Level 1':'Niveau 1','Level 2':'Niveau 2','Level −1':'Niveau −1','Level −2':'Niveau −2',
- 'Tracks and platforms from GIS · building layout planned':'Voies et quais d’après le SIG · bâtiment projeté','Show on station map':'Voir sur le plan de la gare',
+ 'Tracks and platforms from GIS · building layout planned':'Voies et quais d’après le SIG · bâtiment projeté','Show on station map':'Voir sur le plan de la gare','Search shops, cafés and facilities':'Chercher boutiques, cafés et équipements','Search this station':'Chercher dans cette gare','Nothing found at this station':'Aucun résultat dans cette gare',
  'Station map':'Plan de la gare','Close':'Fermer','Below the station forecourt':'Sous le parvis de la gare','On the station forecourt':'Sur le parvis de la gare','Open the station map':'Ouvrir le plan de la gare','All':'Tout','Getting around':'Correspondances','Food and shops':'Restauration et boutiques','Services':'Services','Step-free':'Sans marche','Close the station map':'Fermer le plan de la gare','Next departures':'Prochains départs','Next trains':'Prochains trains','Open the station map':'Ouvrir le plan de la gare','Station map':'Plan de la gare','Platforms':'Voies','Way outs':'Sorties','Surroundings © OpenStreetMap contributors':'Environs © les contributeurs d’OpenStreetMap','Street level':'Rez-de-chaussée','Next train':'Prochain train','coaches':'voitures','sections':'secteurs','About':'Environ','to':'jusqu’à','the entrance':'l’entrée','step-free':'sans marche','step-free by lift':'sans marche par ascenseur','Main entrance':'Entrée principale','Rear entrance':'Entrée arrière','Lifts to every platform':'Ascenseurs vers tous les quais','Concourse':'Galerie','Show':'Afficher','Positions of the building, shops and connections are planned; tracks and platforms come from GIS.':'Bâtiment, commerces et correspondances projetés ; voies et quais d’après le SIG.','Platform':'Voie','Lift':'Ascenseur','Escalator':'Escalier mécanique','Stairs':'Escalier'};
 {const base=rrFrenchText;rrFrenchText=function(src){const k=src?.trim();if(!k)return base(src);
  if(Object.hasOwn(RR_PLAN_FR,k))return src.replace(k,RR_PLAN_FR[k]);
@@ -394,11 +394,13 @@ function rrPlanConnCard(name,c){
  rrPlanShowCard(rrPlanCardHtml({badge:`<span class="plan-poi-chip"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-${RR_PLAN_CONN_PICTO[c.mode]||'interchange'}"/></svg></span>`,title:rrPlanConnName(c),where:rrPlanLevelLine(c.level,rrPlans.get(name),[whereEn,rrFrenchText(whereEn)])}),[c.x,c.y]);
  rrDrawPlans();
 }
+function rrPlanExitCardHtml(name,poi){   // a way out's card: its sign, its name, its level, where it leads (map card and phone board alike)
+ const rows=(poi.to||[]).filter(t=>!(poi.exit==null&&t.mode==='street'&&t.name===poi.street)).map(t=>rrPlanFact(t.mode==='street'?'way-out':RR_PLAN_CONN_PICTO[t.mode]||'interchange',t.mode==='street'?t.name:rrPlanConnName(t))).join('');
+ return rrPlanCardHtml({badge:rrPlanExitBadge(poi).replace(' role="img"','').replace(/ aria-label="[^"]*"/,''),title:rrPlanExitTitle(poi),
+  where:rrPlanLevelLine(poi.level,rrPlans.get(name),poi.exit==null&&poi.street?[poi.street,poi.street]:undefined),h:rows?rrPlanFr('Leads to','Accès vers'):'',body:rows?`<ul class="plan-facts plan-exit-to">${rows}</ul>`:''})}
 function rrPlanExitCard(name,poi){
  rrPlanFocus={station:name,door:rrPlans.get(name).pois.indexOf(poi)};
- const rows=(poi.to||[]).filter(t=>!(poi.exit==null&&t.mode==='street'&&t.name===poi.street)).map(t=>rrPlanFact(t.mode==='street'?'way-out':RR_PLAN_CONN_PICTO[t.mode]||'interchange',t.mode==='street'?t.name:rrPlanConnName(t))).join('');
- rrPlanShowCard(rrPlanCardHtml({badge:rrPlanExitBadge(poi).replace(' role="img"','').replace(/ aria-label="[^"]*"/,''),title:rrPlanExitTitle(poi),
-  where:rrPlanLevelLine(poi.level,rrPlans.get(name),poi.exit==null&&poi.street?[poi.street,poi.street]:undefined),h:rows?rrPlanFr('Leads to','Accès vers'):'',body:rows?`<ul class="plan-facts plan-exit-to">${rows}</ul>`:''}),[poi.x,poi.y]);
+ rrPlanShowCard(rrPlanExitCardHtml(name,poi),[poi.x,poi.y]);
  rrDrawPlans();
 }
 const rrPlanBoxes=new Map();
@@ -573,7 +575,8 @@ function rrPlanControls(cur){
 // cards on the map (DB Info style): a platform's next trains, a facility's hours
 function rrPlanCloseCard(){rrPlanCard?.el.remove();rrPlanCard=null;rrPlanSyncFaces()}
 // a map station's platform buttons show which platform's card is open (owner 2026-12-18 "second click for platform list")
-function rrPlanSyncFaces(){detail.querySelectorAll('.plan-dir:not(.plan-dir-nomap) .plan-dir-face').forEach(b=>b.setAttribute('aria-pressed',String(!!rrPlanCard&&rrPlanFocus?.station===currentStation&&(b.dataset.door!=null?rrPlanFocus?.door===+b.dataset.door:rrPlanFocus?.face===b.dataset.face))))}   // platform squares and way-out squares
+function rrPlanSyncFaces(){if(rrPlanPhone())return;   // a phone: pressed = its board open in the panel
+ detail.querySelectorAll('.plan-dir:not(.plan-dir-nomap) .plan-dir-face').forEach(b=>b.setAttribute('aria-pressed',String(!!rrPlanCard&&rrPlanFocus?.station===currentStation&&(b.dataset.door!=null?rrPlanFocus?.door===+b.dataset.door:rrPlanFocus?.face===b.dataset.face))))}   // platform squares and way-out squares
 let rrPlanListSel=null;   // {station, fac}: the facility row open in the list
 function rrPlanDismissCard(){
  if(!rrPlanCard&&!rrPlanFocus)return;rrPlanCloseCard();
@@ -763,20 +766,67 @@ function rrPlanDirectory(name){
  // one way into the station map (owner 2026-12-17: "don't see the need to show this window"): a button like the hero's actions
  fac.querySelector('.rr-card-title').insertAdjacentHTML('afterend',`<button type="button" class="station-action plan-dir-open"><svg class="rr-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-map"></use></svg><span data-rr-fr="Plan de la gare">Station map</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>
   <h4 class="rr-card-sub plan-dir-platforms" data-rr-fr="Quais">Platforms</h4>${rrPlanFacesByLevel(p,faces)}`);
- fac.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>rrPlanToggle({station:name,face:b.dataset.face},()=>rrOpenStationPlan(name,{face:b.dataset.face}))));   // a second tap closes it
+ // a tap on a wide screen opens the map beside the list at it (a second tap closes it); on a phone, where the map would cover the
+ // list, it opens the platform's board under the squares first, the map one tap further (owner 2026-12-18 "mobile end: platforms
+ // and way outs: show non-mapped station mini dept board with show on station map, show exit info and show on station map as well")
+ fac.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>{const f=b.dataset.face;
+  if(!rrPlanPhone())return rrPlanToggle({station:name,face:f},()=>rrOpenStationPlan(name,{face:f}));
+  rrPlanSquareBoard(fac,name,b,rrPlanFaceBoardHtml(name,f)+`<button type="button" class="fac-map-link" data-face-map="${f}">Show on station map</button>`)}));
  // the way outs under the platforms (owner 2026-12-18 "add way outs under platforms, use same square number badges just change
  // to yellow square black text"; "platforms, squares, divider, way outs, squares"): one square per numbered way out, in number
  // order; a tap opens the map at it with its card, as its marker does, and a second tap closes it
  {const ex=p.pois.map((q,i)=>[q,i]).filter(([q])=>q.fac==='Entrance'&&q.exit!=null).sort((a,b)=>a[0].exit-b[0].exit);
   if(ex.length){fac.querySelector('.plan-dir-faces').insertAdjacentHTML('afterend',`<h4 class="rr-card-sub plan-dir-wayouts" data-rr-fr="Sorties">Way outs</h4><div class="plan-dir-faces plan-dir-exits" role="group" aria-label="Way outs">${ex.map(([q,i])=>`<button type="button" class="plan-dir-face plan-dir-exit" data-door="${i}" aria-label="Way out ${q.exit}">${q.exit}</button>`).join('')}</div>`);
-   fac.querySelectorAll('.plan-dir-exit').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.door;rrPlanToggle({station:name,door:i},()=>rrOpenStationPlan(name,{door:i}))}))}}
+   fac.querySelectorAll('.plan-dir-exit').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.door;
+    if(!rrPlanPhone())return rrPlanToggle({station:name,door:i},()=>rrOpenStationPlan(name,{door:i}));
+    rrPlanSquareBoard(fac,name,b,rrPlanExitCardHtml(name,p.pois[i])+`<button type="button" class="fac-map-link" data-door-map="${i}">Show on station map</button>`)}))}}
  rrPlanSyncFaces();
  // the card's title says what it holds (owner 2026-12-17: "if map available: Map and facilities")
  const ttl=fac.querySelector('.rr-card-title');ttl.textContent='Map and facilities';ttl.dataset.rrFr='Plan et équipements';
  {const b=detail.querySelector('.station-action[data-action="facilities"]>span');if(b){b.textContent='Map and facilities';b.dataset.rrFr='Plan et équipements'}}   // the button names the card it jumps to
- rrFacFilter(fac);
+ rrFacFilter(fac);rrPlanSearch(fac,name);
  fac.querySelector('.plan-dir-open').addEventListener('click',()=>rrOpenStationPlan(name));
 }
+// search a big station's facilities (owner 2026-12-18 "a lot of facilities and vendors of cafe shops etc. should we set up a search
+// function inside station info?" - "okay big stations only"): above the facility groups, in the station search's field; it finds
+// a facility by name, a shop or café by its name, what it sells or where it is, a way out by number or where it leads, onward
+// travel by name; every result with its level; a tap does what the same row or square does (a shop or café: the map at it)
+const RR_PLAN_SEARCH_MIN={units:15,kinds:20};   // a big station: this many shops and cafés, or this many kinds of facility
+// everyday words a passenger types for a facility or a shop's kind, English and French (the names themselves are always searched)
+const RR_PLAN_SEARCH_WORDS={'Café':'coffee cafe','Restaurant':'food eat dinner lunch manger','Food to go':'food takeaway snack eat manger','Pharmacy':'chemist medicine pharmacie',
+ 'Toilet':'wc loo toilets restroom','Accessible Toilet':'wc loo toilets disabled','Changing Places':'wc toilets','Baby Changing':'nappy diaper baby','Ticket machines':'tickets billets',
+ 'Left luggage':'lockers bags baggage consigne','Lost property':'lost found objets trouvés','Water fountain':'drinking water eau','Information':'help info','Assistance':'help aide',
+ 'Metro entrance':'metro underground subway','Convenience store':'groceries food supermarket','Newsagent':'newspapers magazines journaux','Sandwich bar':'sandwiches food snack',
+ 'Bakery':'bread pastries food','Juice bar':'drinks smoothie','Noodle bar':'noodles food','Pizza':'food','Ice cream':'dessert glace'};
+const rrPlanFold=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+function rrPlanSearchIndex(fac,name){const p=rrPlans.get(name),fr=rrActiveLocale==='fr',L2=a=>a?(fr?a[1]||a[0]:a[0]):'',out=[];
+ for(const t of fac.querySelectorAll('[data-plan-fac]')){const f=t.dataset.planFac,label=t.querySelector(':scope>span:not(.fac-icon)')?.firstChild?.textContent?.trim()||pictoLabel(f),L=rrPlanLocs(name,f),icon=t.querySelector('.fac-icon .plan-poi-chip')?.outerHTML||'';
+  if(L.some(q=>q.vendor)){L.forEach((q,i)=>{if(!q.vendor)return;out.push({title:q.vendor,sub:[L2(q.kind),L2(q.where)].filter(Boolean).join(' · '),lv:rrPlanLevelBadge(q.level),badge:rrPlanVendorBadge(q,f),attrs:`data-fac-loc="${f}" data-at="${i}"`,
+   hay:[q.vendor,...(q.kind||[]),...(q.where||[]),label,pictoLabel(f),RR_PLAN_SEARCH_WORDS[f],RR_PLAN_SEARCH_WORDS[q.kind?.[0]]].join(' ')})});continue}
+  const lv=[...new Set(L.flatMap(q=>q.levels||[q.level]).filter(x=>x!=null))];
+  out.push({title:label,sub:L.length===1&&L[0].where?L2(L[0].where):'',lv:lv.length?rrPlanLevelBadges(lv):'',badge:icon,tile:t,hay:[label,pictoLabel(f),RR_PLAN_SEARCH_WORDS[f],...L.flatMap(q=>q.where||[])].join(' ')})}
+ for(const r of fac.querySelectorAll('.station-onward [data-plan-conn]')){const c=p.connections?.find(q=>q.mode===r.dataset.planConn);if(!c)continue;const nm=r.querySelector('.station-svc-name>span')?.textContent||c.name;
+  out.push({title:nm,sub:'',lv:rrPlanLevelBadge(c.level),badge:r.querySelector('.station-conn-icon')?.outerHTML||'',tile:r,hay:[nm,c.name,c.name_fr,c.mode].join(' ')})}
+ p.pois.forEach((q,i)=>{if(q.fac!=='Entrance'||q.exit==null)return;const to=(q.to||[]).map(x=>x.mode==='street'?x.name:rrPlanConnName(x));
+  out.push({title:rrPlanExitTitle(q),sub:to.join(' · '),lv:rrPlanLevelBadge(q.level),badge:`<span class="plan-dir-face plan-dir-exit fac-search-exit" aria-hidden="true">${q.exit}</span>`,square:i,hay:[`way out ${q.exit}`,`sortie ${q.exit}`,`exit ${q.exit}`,...to].join(' ')})});
+ return out}
+function rrPlanSearch(fac,name){
+ const p=rrPlans.get(name),units=p.pois.filter(q=>q.unit!=null).length,kinds=new Set(p.pois.filter(q=>q.unit==null).map(q=>q.fac)).size;
+ if(units<RR_PLAN_SEARCH_MIN.units&&kinds<RR_PLAN_SEARCH_MIN.kinds)return;
+ const first=fac.querySelector('.plan-dir-filter')||fac.querySelector('.station-onward-sub')||[...fac.querySelectorAll('.rr-card-sub')].find(h=>h.nextElementSibling?.classList.contains('station-picto-grid'));if(!first)return;
+ first.insertAdjacentHTML('beforebegin',`<div class="search-picker-main fac-search"><div class="picker-control"><svg class="picker-search-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-find"></use></svg><input type="search" class="picker-input fac-search-input" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search shops, cafés and facilities" aria-label="Search this station"></div></div><div class="fac-search-results" hidden></div>`);
+ const box=fac.querySelector('.fac-search'),inp=box.querySelector('input'),res=box.nextElementSibling;
+ if(rrActiveLocale==='fr')rrLocalizeSubtree(box);   // the placeholder and label through the site's own French
+ const rest=()=>{const a=[];for(let e=res.nextElementSibling;e;e=e.nextElementSibling)a.push(e);return a};
+ const run=()=>{const q=rrPlanFold(inp.value).split(/\s+/).filter(Boolean);rest().forEach(e=>e.classList.toggle('fac-search-off',!!q.length));res.hidden=!q.length;if(!q.length){res.innerHTML='';return}
+  const hits=rrPlanSearchIndex(fac,name).map(x=>({x,h:rrPlanFold(x.hay),t:rrPlanFold(x.title)})).filter(({h,t})=>q.every(w=>h.includes(w)||t.includes(w)))
+   .sort((a,b)=>(b.t.startsWith(q[0])-a.t.startsWith(q[0]))||(b.t.includes(q[0])-a.t.includes(q[0]))||a.x.title.localeCompare(b.x.title));
+  res.innerHTML=hits.length?`<ul class="fac-locs fac-vendors">${hits.map(({x},k)=>`<li><button type="button" class="fac-loc fac-vendor" data-hit="${k}" ${x.attrs||''}>${x.badge}<span class="fac-loc-name"><span class="fac-loc-line"><b>${x.title}</b>${x.lv}</span>${x.sub?`<small class="fac-vendor-sub">${x.sub}</small>`:''}</span></button></li>`).join('')}</ul>`
+   :`<p class="plan-card-none">Nothing found at this station</p>`;
+  if(rrActiveLocale==='fr')rrLocalizeSubtree(res);
+  res.querySelectorAll('[data-hit]').forEach(b=>{const x=hits[+b.dataset.hit].x;if(x.attrs)return;b.addEventListener('click',()=>{inp.value='';run();
+   if(x.square!=null)fac.querySelector(`.plan-dir-exit[data-door="${x.square}"]`)?.click();else{x.tile.scrollIntoView({block:'nearest'});x.tile.click()}})})};
+ inp.addEventListener('input',run);inp.addEventListener('keydown',e=>{if(e.key==='Escape'){inp.value='';run()}})}
 // the platform squares grouped by level (owner 2026-12-18 "should we group platforms by level?", "use uniform level representation
 // badge for platform group"): with more than one level, each group starts with its square level chip at the squares' size, centred
 // on the group's first row, the squares of every group starting in one column; groups in platform-number order
@@ -785,6 +835,14 @@ function rrPlanFacesByLevel(p,faces){const sq=f=>`<button type="button" class="p
  const groups=new Map();for(const f of faces){const l=lv.get(f)??p.home_level??0;(groups.get(l)||groups.set(l,[]).get(l)).push(f)}
  if(groups.size<2)return `<div class="plan-dir-faces" role="group" aria-label="Platforms">${faces.map(sq).join('')}</div>`;
  return `<div class="plan-dir-faces plan-dir-levels" role="group" aria-label="Platforms">${[...groups].map(([l,fs])=>`${rrPlanLevelBadge(l)}<div class="plan-dir-level-faces">${fs.map(sq).join('')}</div>`).join('')}</div>`}
+// a platform's board: its sign, its level where the station is mapped, its next trains
+function rrPlanFaceBoardHtml(name,f){const p=rrPlans.get(name),pl=p?.platforms.find(x=>x.faces.includes(f));
+ return rrPlanCardHtml({badge:`<span class="plan-face-chip">${f}</span>`,title:`${rrPlanT('Platform')} ${f}`,where:pl?rrPlanLevelLine(pl.level,p):'',h:rrPlanT('Next trains'),body:rrPlanNextTrains(name,f)})}
+// a square's board opens under its squares, one at a time in the card; a second tap on the same square folds it
+function rrPlanSquareBoard(fac,name,b,html){const was=b.getAttribute('aria-pressed')==='true';
+ fac.querySelector('.plan-dir-board')?.remove();fac.querySelectorAll('.plan-dir-face').forEach(x=>x.setAttribute('aria-pressed','false'));if(was)return;
+ b.setAttribute('aria-pressed','true');b.closest('.plan-dir-faces').insertAdjacentHTML('afterend',`<div class="plan-dir-board">${html}</div>`);
+ const el=fac.querySelector('.plan-dir-board');rrPlanWireDeps(el,name);if(rrActiveLocale==='fr')rrLocalizeSubtree(el)}
 function rrStationBoard(name){
  const fac=detail.querySelector('.station-facilities');if(!fac)return;
  detail.querySelectorAll('.station-picto-grid').forEach(g=>g.classList.add('fac-located'));fac.classList.add('plan-dir','plan-dir-nomap');
@@ -792,11 +850,7 @@ function rrStationBoard(name){
  if(faces.length){
   fac.querySelector('.rr-card-title').insertAdjacentHTML('afterend',`<h4 class="rr-card-sub plan-dir-platforms" data-rr-fr="Quais">Platforms</h4><div class="plan-dir-faces" role="group" aria-label="Platforms">${faces.map(f=>`<button type="button" class="plan-dir-face" data-face="${f}" aria-pressed="false" aria-label="Platform ${f}">${f}</button>`).join('')}</div>`);
   const row=fac.querySelector('.plan-dir-faces');
-  row.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>{const was=b.getAttribute('aria-pressed')==='true';
-   fac.querySelector('.plan-dir-board')?.remove();row.querySelectorAll('.plan-dir-face').forEach(x=>x.setAttribute('aria-pressed','false'));if(was)return;
-   b.setAttribute('aria-pressed','true');const f=b.dataset.face;
-   row.insertAdjacentHTML('afterend',`<div class="plan-dir-board">${rrPlanCardHtml({badge:`<span class="plan-face-chip">${f}</span>`,title:`${rrPlanT('Platform')} ${f}`,h:rrPlanT('Next trains'),body:rrPlanNextTrains(name,f)})}</div>`);
-   const el=fac.querySelector('.plan-dir-board');rrPlanWireDeps(el,name);if(rrActiveLocale==='fr')rrLocalizeSubtree(el)}))}
+  row.querySelectorAll('.plan-dir-face').forEach(b=>b.addEventListener('click',()=>rrPlanSquareBoard(fac,name,b,rrPlanFaceBoardHtml(name,b.dataset.face))))}
  rrFacFilter(fac);
 }
 {const base=fillStationInfo;fillStationInfo=function(name=currentStation,...rest){
@@ -916,6 +970,8 @@ function rrPlanLocList(name,fac,hours){
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('[data-fac-map]');if(b){e.preventDefault();rrOpenStationPlan(rrFacStation,{fac:b.dataset.facMap});return}
  {const c=e.target.closest?.('[data-conn-map]');if(c){e.preventDefault();rrOpenStationPlan(rrFacStation||currentStation,{conn:c.dataset.connMap});return}}
+ {const c=e.target.closest?.('[data-face-map]');if(c){e.preventDefault();rrOpenStationPlan(currentStation,{face:c.dataset.faceMap});return}}
+ {const c=e.target.closest?.('[data-door-map]');if(c){e.preventDefault();rrOpenStationPlan(currentStation,{door:+c.dataset.doorMap});return}}
 // a facility with opening hours: one tap opens its hours AND shows it on the map beside them (owner 2026-12-17: "both map
 // action + show hours card"); on a phone the map would cover the hours, so there the panel keeps its map link
  if(e.target.closest?.('.station-facilities'))setTimeout(rrPlanSyncList,0);   // open or fold: the map follows
