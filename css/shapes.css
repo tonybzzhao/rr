@@ -1219,7 +1219,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
   .boardhead,.trainrow{grid-template-columns:45px 76px minmax(0,1fr) 50px}
 }
 /* the Fast badge line sits as far below the destination as the status line does (it touched the name: 1 px) */
-.trainrow .row-via{margin-top:2px}   /* to and via read as one block (owner 2026-12-18 "slightly shrink distance between to and via") */
+.trainrow .row-via{margin-top:0}   /* to and via read as one block (owner 2026-12-18 "slightly shrink distance between to and via"; 2026-12-19 "do 5 px": 5 px of blank space under a descender) */
 .trainrow .row-via:has(.rr-fast-tag){row-gap:4px}
 /* journey leg alert (user 2026-11-22): a badge with the alert icon right after the status tag - same height and radius, 6 px apart -
    and the message in a small card under the leg head on hover, keyboard focus or tap (Escape closes) */
