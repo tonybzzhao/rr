@@ -27,6 +27,7 @@ const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl)
 let id = 0; const pend = {}; ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id] } };
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })) });
 await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 1, mobile: !!mob });
+await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // the page in front, as a visitor's: a box in use matches :focus (the clear buttons, 2026-12-18)
 if (mob) { await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' }) }
 await send('Page.enable'); await send('Page.navigate', { url }); await new Promise(r => setTimeout(r, 4000)); await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 1, mobile: !!mob, screenWidth: +w, screenHeight: +h }); await send('Page.reload'); await new Promise(r => setTimeout(r, 6000));
 // width guard (2026-12-16): the page must have the width asked for before the audit runs (parallel Chrome windows were seen to drift)

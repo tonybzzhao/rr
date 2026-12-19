@@ -816,7 +816,8 @@ function rrPlanSearch(fac,name){
  const first=fac.querySelector('.plan-dir-filter')||fac.querySelector('.station-onward-sub')||[...fac.querySelectorAll('.rr-card-sub')].find(h=>h.nextElementSibling?.classList.contains('station-picto-grid'));if(!first)return;
  first.insertAdjacentHTML('beforebegin',`<div class="search-picker-main fac-search"><div class="picker-control"><svg class="picker-search-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-find"></use></svg><input type="search" class="picker-input fac-search-input" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search shops, cafés and facilities" aria-label="Search this station"></div></div><div class="fac-search-results" hidden></div>`);
  const box=fac.querySelector('.fac-search'),inp=box.querySelector('input'),res=box.nextElementSibling;
- if(rrActiveLocale==='fr')rrLocalizeSubtree(box);   // the placeholder and label through the site's own French
+ rrClearButton(inp);   // the site's clear button (rr-info.js); its input event restores the groups
+ if(rrActiveLocale==='fr')rrLocalizeSubtree(box);   // the placeholder and labels through the site's own French
  const rest=()=>{const a=[];for(let e=res.nextElementSibling;e;e=e.nextElementSibling)a.push(e);return a};
  const run=()=>{const q=rrPlanFold(inp.value).split(/\s+/).filter(Boolean);rest().forEach(e=>e.classList.toggle('fac-search-off',!!q.length));res.hidden=!q.length;if(!q.length){res.innerHTML='';return}
   const hits=rrPlanSearchIndex(fac,name).map(x=>({x,h:rrPlanFold(x.hay),t:rrPlanFold(x.title)})).filter(({h,t})=>q.every(w=>h.includes(w)||t.includes(w)))
