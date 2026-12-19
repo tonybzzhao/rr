@@ -530,7 +530,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     if(!t||!b||!d)continue;const rt=r.querySelector('.row-time');if(rt.scrollWidth>rt.clientWidth+1)bad('board time wider than its column',n);
     const tr=Math.max(...[...rt.querySelectorAll('*')].map(e=>e.getBoundingClientRect().right));if(!window.__gaps)window.__gaps=[b.left-tr];if(b.left-tr>16)bad('board gap from time to train badge over 16 px',n+' '+Math.round(b.left-tr)+' px');const narrow_=Math.abs(d.top-rt.getBoundingClientRect().top)>=4;if(narrow_&&Math.abs(b.left-tr-window.__gaps[0])>1)bad('board gap from time to train badge not the same on every row',n+' '+(b.left-tr).toFixed(1)+' vs '+window.__gaps[0].toFixed(1)+' px');   // one fixed gap (owner 2026-12-18)
     if(hd&&!(Math.abs(d.top-rt.getBoundingClientRect().top)>=4&&rt.querySelector('.time-delayed:not(.rr-plat-delayed)'))&&Math.abs(hd.getBoundingClientRect().left-b.left)>1)bad('board header Train not over the train badges',n);   // narrow board: a delayed pair pushes its badge on (owner 2026-12-18 fixed gap)
-    for(const [a,z,w,lo,hi] of [[d,v,'destination to Fast / via',0,0],[v||d,st,'line above to status',3,6]])if(a&&z){const g=z.top-a.bottom;if(g<lo-.5||g>hi+.5)bad('board line gap '+w+' not '+lo+'-'+hi+' px',n+' '+Math.round(g)+' px')}   // to/via boxes touch: 5 px of blank under a descender (owner 2026-12-19 "do 5 px"; was 2 px, 2026-12-18)
+    for(const [a,z,w,lo,hi] of [[d,v&&!r.querySelector('.row-via .rr-fast-tag')?v:null,'destination to via',0,0],[v||d,st,'line above to status',3,6]])if(a&&z){const g=z.top-a.bottom;if(g<lo-.5||g>hi+.5)bad('board line gap '+w+' not '+lo+'-'+hi+' px',n+' '+Math.round(g)+' px')}   // to/via boxes touch: 5 px of blank under a descender (owner 2026-12-19 "do 5 px"; was 2 px, 2026-12-18); a badge line is checked below by ink
     {const mid=e=>{const w_=document.createTreeWalker(e,NodeFilter.SHOW_TEXT,{acceptNode:x=>x.textContent.trim()?1:3}),x=w_.nextNode();if(!x)return null;const g=document.createRange();g.selectNodeContents(x);const q=g.getClientRects()[0];return q?(q.top+q.bottom)/2:null};
      const pl=r.querySelector(':scope>.platform'),y0=pl&&mid(pl);   // time (or old and new time), destination's first line and platform on one centreline (owner 2026-12-18)
      const dRow=Math.abs(d.top-rt.getBoundingClientRect().top)<4;   // the destination is on the time's row only in the wide layouts
@@ -1493,6 +1493,26 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     const ne=new Set([...(row?.querySelectorAll('.le-side li')||[])].map(e=>norm(e.textContent))),lostN=ends.filter(n=>!ne.has(norm(n)));if(lostN.length)bad('Local network page misses a branch end',name+': '+lostN.join(', '))}}
   finally{setCurrentStation(st0)}
   out.counts['Local line branches checked']=nb}
+ // a badge on the line under a name (Fast, Inner / Outer circle) sits 5 px below the name's lowest letter wherever it is: boards, train details,
+ // journey legs and first / last tables (owner 2026-12-19 option A; the 0 px via-line margin had pulled board badges to 3 px). Measured by ink,
+ // so a via line and a badge line read alike; where the badge sits beside the name, the box is narrowed to the badge to make it wrap.
+ {const st0=currentStation,cv=document.createElement('canvas').getContext('2d');let nb=0;
+  const ink=(nameEl,tag)=>{const w=document.createTreeWalker(nameEl,NodeFilter.SHOW_TEXT,{acceptNode:x=>x.parentElement.closest('.rr-fast-tag')?2:(x.textContent.trim()?1:3)});let x,last;while(x=w.nextNode())last=x;if(!last)return null;
+   const g=document.createRange();g.setStart(last,last.length-1);g.setEnd(last,last.length);const q=g.getBoundingClientRect(),cs=getComputedStyle(last.parentElement);cv.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+   const t=tag.getBoundingClientRect();return t.top<q.bottom-2?null:t.top-(q.bottom-cv.measureText('x').fontBoundingBoxDescent+cv.measureText('gjpqy').actualBoundingBoxDescent)};
+  const check=(where,nameEl,tag,box)=>{if(!nameEl||!tag)return;const mw=box&&box.style.maxWidth;if(box)box.style.maxWidth=Math.ceil(tag.getBoundingClientRect().width)+'px';
+   try{const b=ink(nameEl,tag);if(b===null)return;nb++;if(b<4.5||b>5.5)bad('badge under a name not 5 px below its lowest letter',where+' '+b.toFixed(1)+' px')}finally{if(box)box.style.maxWidth=mw}};
+  const isFast=t=>!t.ring&&/rr-fast-tag/.test(rrFastTag(t)),rings=TRAINS.filter(t=>t.ring),fasts=TRAINS.filter(isFast);
+  try{setViewMode('departures');
+   for(const n of [...new Set(rings.map(t=>t.route[1]?.[0]).filter(Boolean))].slice(0,2).concat([...new Set(fasts.map(t=>t.route[0][0]))].slice(0,2))){setCurrentStation(n);
+    for(const row of [...document.querySelectorAll('#board .trainrow')].slice(0,12))check('board '+n,row.querySelector('.dest'),row.querySelector('.row-via .rr-fast-tag'))}
+   for(const k of [rings[0],fasts[0]].filter(Boolean)){const n=k.route[0][0];setCurrentStation(n);const row=upcoming(n).find(t=>k.ring?t.ring:isFast(t));if(!row)continue;chooseTrain(row);
+    const sd=[...document.querySelectorAll('.service-dest')].find(e=>e.offsetParent&&e.querySelector('.rr-fast-tag'));check('train details '+n,sd,sd?.querySelector('.rr-fast-tag'),sd)}
+   for(const k of [rings[0],fasts[0]].filter(Boolean)){const j=findJourneys(k.route[0][0],k.route[2]?.[0]||k.route.at(-1)[0],false).find(j=>j.legs.some(l=>k.ring?l.train?.ring:isFast(l.train)));if(!j)continue;setViewMode('journeys');chooseJourney(j);
+    const e=[...document.querySelectorAll('.jt-towards')].find(e=>e.offsetParent&&e.querySelector('.rr-fast-tag'));check('journey leg '+k.route[0][0],e,e?.querySelector('.rr-fast-tag'),e)}
+   const f=fasts.find(t=>t.type==='Local');if(f){fillRouteInfo('Local',f.network,f.line,f.route[0][0]);const e=[...document.querySelectorAll('.rr-firstlast-destination')].find(e=>e.offsetParent&&e.querySelector('.rr-fast-tag'));check('first / last '+f.network+' '+f.line,e,e?.querySelector('.rr-fast-tag'),e)}}
+  finally{setViewMode('departures');setCurrentStation(st0)}
+  if(nb<6)bad('badge-under-name check found too few badges',nb+' (want boards, train details, journey legs, first / last)');out.counts['badges under a name checked']=nb}
  // ring lines (user 2026-11-22, option D): a ring train is shown as "via <next major station>" with an Inner / Outer circle badge
  // (icon + name, like Fast; French "Intérieure / Extérieure"); "clockwise" / "Sens horaire" is never the passenger label
  {const st0=currentStation,loc0=rrActiveLocale;let nr=0;const rings=TRAINS.filter(t=>t.ring);

@@ -1200,7 +1200,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 /* the Fast tag keeps its caption size inside text that forces body size on spans (journey 'direction ...': user 2026-11-21 saw it
    too big and off-centre); centred on the text it follows */
 .jt-towards .rr-fast-tag,.service-dest .rr-fast-tag,.row-via .rr-fast-tag{font-size:var(--fs-caption)!important;height:16px;padding:0 5px;vertical-align:middle;line-height:16px}
-.jt-towards:has(.rr-fast-tag){display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;row-gap:3px}
+.jt-towards:has(.rr-fast-tag){display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;row-gap:4px}
 .jt-towards .rr-fast-tag{margin-left:0!important}
 /* journey Edit IS the station Reset button (user 2026-11-22: "treat edit button like reset button"): it carries only the station-reset
    class, so size, colour, hover and focus all come from Reset's rules. Its own rules may only show it (once the search is folded
@@ -1221,7 +1221,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 }
 /* the Fast badge line sits as far below the destination as the status line does (it touched the name: 1 px) */
 .trainrow .row-via{margin-top:0}   /* to and via read as one block (owner 2026-12-18 "slightly shrink distance between to and via"; 2026-12-19 "do 5 px": 5 px of blank space under a descender) */
-.trainrow .row-via:has(.rr-fast-tag){row-gap:4px}
+.trainrow .row-via:has(.rr-fast-tag){row-gap:4px;margin-top:2px}   /* a badge under the destination: 5 px below its lowest letter, like a via line (owner 2026-12-19 option A; the 0 px via margin had pulled badges to 3 px) */
 /* journey leg alert (user 2026-11-22): a badge with the alert icon right after the status tag - same height and radius, 6 px apart -
    and the message in a small card under the leg head on hover, keyboard focus or tap (Escape closes) */
 .jt-card-head{position:relative}
@@ -1264,7 +1264,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .rr-firstlast .fl-origin+.route-firstlast>*{padding-top:3px}
 .rr-firstlast .fl-variant>*{padding-top:0!important}
 .rr-firstlast .fl-variant+.route-firstlast:not(.fl-variant)>*{padding-top:1px}
-.rr-firstlast-destination{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
+.rr-firstlast-destination{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px 6px}   /* a wrapped Fast badge 5 px below the name (owner 2026-12-19 option A) */
 .rr-firstlast-destination>span:first-child{min-width:0}
 .rr-firstlast-destination .rr-fast-tag{margin-inline-start:0;white-space:nowrap}
 /* The neutral network gains detail as the map zooms. Explicit network filters keep their own colored paths. */
@@ -1338,7 +1338,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .rr-ring-tag .rr-ring-icon{width:1.05em;height:1.05em;flex:none;margin:0;color:currentColor}
 .row-via:has(.rr-ring-tag){display:flex;align-items:center;flex-wrap:wrap;row-gap:4px}
 .row-via .rr-ring-tag{margin-left:0;margin-right:6px}
-.jt-towards:has(.rr-ring-tag){display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:3px}
+.jt-towards:has(.rr-ring-tag){display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:4px}
 .jt-towards .rr-ring-tag{margin-left:0!important}
 .service-dest.ring-dest{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:4px}
 .service-dest.ring-dest .rr-ring-tag{margin-left:0;top:0}
