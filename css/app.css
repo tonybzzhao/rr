@@ -800,8 +800,8 @@ body{font-size:14px}
 #journeyOptionsCount{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--rr-canvas);color:var(--ink-strong);font-size:11px}
 #journeyOptionsCount[hidden],.journey-applied-options[hidden]{display:none}
 .journey-option-fields{container:options / inline-size;display:grid;gap:8px;padding:2px 0 4px}
-.journey-option-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;min-height:38px;padding-inline-start:4px;font-size:13px;font-weight:500;color:var(--ink-soft)}
-.journey-option-field>span:first-child{overflow-wrap:normal}
+.journey-option-field{display:grid;grid-template-columns:minmax(0,1fr) 144px;align-items:center;gap:8px;min-height:38px;padding-inline-start:4px;font-size:13px;font-weight:500;color:var(--ink-soft)}
+.journey-option-field>span:first-child{overflow-wrap:normal}   /* the boxes one 144 px column, enough for the widest value in either language; the labels the rest, French at most two lines (owner 2026-12-18) */
 @container options (max-width:239px){
  .journey-option-field{grid-template-columns:minmax(0,1fr);gap:4px}
 }
@@ -2399,6 +2399,8 @@ body{font-size:14px}
  background:var(--rr-oao-logo-light) center/contain no-repeat;
 }
 :root[data-theme="dark"] .rr-oao-logo{background-image:var(--rr-oao-logo-dark)}
+#rrLogoShelf{position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;opacity:0}   /* operator logos fetched at page open (rrWarmOperatorLogos) */
+#rrLogoShelf i{display:block;width:1px;height:1px;background:center/contain no-repeat}
 .station-mainline-services .rr-service-identity,.station-svc .rr-service-identity{   /* every Services row: one logo column, names in one line (owner 2026-12-17) */
  display:grid;grid-template-columns:1.45em minmax(0,1fr);text-align:start;width:100%;
 }

@@ -177,6 +177,45 @@
   if(find('qqzzxxnomatch').length||!fac.querySelector('.fac-search-results .plan-card-none'))bad('station search with no match does not say so',name);
   find('');if(fac.querySelector('.fac-search-off')||!fac.querySelector('.fac-search-results').hidden)bad('empty station search does not give the facility groups back',name)}
  out.counts['station searches checked']=ns}
+ // one clear button in every text box (owner 2026-12-18): station, From, To, Via, minimum change time and station search boxes
+ // each carry one filled-circle cross, shown only while the box is in use and holds text; no chosen station's name cut by it
+ {let nu=0;const st0=currentStation,cls0=app.className;if(S.has('Mapleriver Central')){fillStationInfo('Mapleriver Central');app.classList.add('detail-open')}let nc=0;   // the station search in use too
+  for(const i of document.querySelectorAll('input.picker-input,#journeyMinChange,input[type=search]')){nc++;   // in use = the box matches :focus, as the cross's own rule
+const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1){bad('text box without one clear button',i.id||i.className);continue}
+   if(!b[0].querySelector('svg circle'))bad('clear button not a filled circle',i.id||i.className);
+   const was=i.value,shown=()=>getComputedStyle(b[0]).display!=='none';i.focus({preventScroll:true});i.value='';if(shown())bad('clear button shown on an empty box',i.id||i.className);
+   i.value=i.type==='number'?'5':'x';if(i.matches(':focus'))nu++;if(!shown()&&i.matches(':focus'))bad('clear button hidden on a box in use with text',i.id||i.className);
+   i.blur();if(shown())bad('clear button shown on a box not in use',i.id||i.className);i.value=was;i.dispatchEvent(new Event('change'))}
+  pickerViews.forEach(v=>v.shut());
+  {const cv=document.createElement('canvas').getContext('2d'),labels=RR_STATION_NAMES.map(n=>rrPlaceLabel(n));   // every station name whole in the station boxes when chosen
+   for(const i of document.querySelectorAll('input.picker-input:not(.fac-search-input)')){if(!i.getBoundingClientRect().width)continue;const c=getComputedStyle(i);cv.font=c.fontWeight+' '+c.fontSize+' '+c.fontFamily;
+    const room=i.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight),cut=labels.filter(n=>cv.measureText(n).width>room+.5);
+    if(cut.length)bad('selected station name truncated by the clear button',i.id+': '+cut.length+' e.g. '+cut[0])}}
+  if(!document.querySelector('.fac-search-input'))bad('clear buttons: no station search box to check','Mapleriver Central');
+  if(!nu)bad('clear buttons: no box could be checked in use','none matched :focus');
+  app.className=cls0;setCurrentStation(st0||LABELS[0]);out.counts['clear buttons checked']=nc}
+ // travel options (owner 2026-12-18): the boxes one width, every value inside its box, no label over two lines in either language
+ {const det=document.querySelector('.journey-option-field')?.closest('details'),was=det?.open;setViewMode('journeys');if(det)det.open=true;let no=0;
+  for(const loc of ['en','fr']){rrApplyLocale(loc);const fs=[...document.querySelectorAll('.journey-option-field')].filter(f=>f.getBoundingClientRect().width);if(!fs.length)continue;
+   const ws=new Set(fs.map(f=>Math.round(f.lastElementChild.getBoundingClientRect().width)));if(ws.size>1)bad('travel options boxes not one width',loc+': '+[...ws].join('/'));
+   for(const f of fs){no++;const l=f.firstElementChild,c=f.lastElementChild,lh=parseFloat(getComputedStyle(l).fontSize)*1.3;
+    if(l.getBoundingClientRect().height>2*lh+1&&getComputedStyle(f).gridTemplateColumns.split(' ').length>1)bad('travel option label over two lines',loc+': '+l.textContent.trim());
+    if(c.scrollWidth>c.clientWidth+1)bad('travel option value outside its box',loc+': '+l.textContent.trim())}}
+  rrApplyLocale('en');if(det)det.open=was;setViewMode('departures');out.counts['travel options checked']=no}
+ // every operator logo fetched as the page opens, not when station information first shows one (owner 2026-12-18)
+ {const got=new Set(performance.getEntriesByType('resource').map(e=>e.name.split('?')[0].split('/').pop()));let nl=0;
+  if(!document.getElementById('rrLogoShelf'))bad('operator logos not fetched at page open','no logo shelf');
+  for(const c of RR_OPEN_ACCESS.keys())for(const th of ['light','dark']){nl++;if(!got.has(c.toLowerCase()+'-'+th+'.svg'))bad('operator logo not fetched at page open',c+' '+th)}
+  out.counts['operator logos at page open checked']=nl}
+ // station search: typing a city's name puts its main station first (HQ 2026-12-18); a station's own name before district names (owner 2026-12-18: "Peiting" gave Peiting Central after
+ // 42 Peiting districts): for every city, typing its name lists the stations named after it first
+ {const i=$('stationSelectInput'),was=i.value;let nr=0;
+  for(const city of [...new Set(LABELS.map(n=>n.split(/[ -]/)[0]))].slice(0,40)){const own=RR_STATION_NAMES.filter(n=>n.toLowerCase().startsWith(city.toLowerCase())).length;if(!own)continue;nr++;
+   i.value=city;i.dispatchEvent(new Event('input'));const o=[...$('stationSelectList').querySelectorAll('.picker-option')].map(x=>x.textContent),first=o.findIndex(t=>!t.toLowerCase().startsWith(city.toLowerCase()));
+   if(first>=0&&o.slice(first).some(t=>t.toLowerCase().startsWith(city.toLowerCase())))bad('station search lists another station before one named after what was typed',city+': '+o.slice(0,4).join(', '))}
+  for(const [city,st] of rrPrincipalStation){nr++;i.value=rrPlaceLabel(city);i.dispatchEvent(new Event('input'));const f=$('stationSelectList').querySelector('.picker-option')?.textContent;
+   if(f!==rrPlaceLabel(st))bad('station search: a city\'s main station not first for its name',city+': '+f)}
+  i.value=was;i.dispatchEvent(new Event('input'));pickerViews.get('stationSelect')?.shut();out.counts['station search rankings checked']=nr}
 // on a phone a platform or way-out square opens its board in the panel (owner 2026-12-18 "mobile end: platforms and way outs: show
 // non-mapped station mini dept board with show on station map, show exit info and show on station map as well"): next trains or
 // where it leads, a "Show on station map" link that opens the map at it, the map not opened by the tap; a second tap folds it
