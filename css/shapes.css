@@ -854,6 +854,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 
 /* Local networks in their line colours (Local filter zoomed in; a Local network's page). */
 .local-colour{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.local-colour-core{fill:none;stroke:var(--surface);stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}   /* hollow Local line: as .route-line-core */
 .app.local-colours .rail.local{opacity:.35!important}
 .app.local-system .rail:not(.local){opacity:.22}
 .app.trip-focus #localColours{display:none}

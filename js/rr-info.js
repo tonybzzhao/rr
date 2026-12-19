@@ -3452,12 +3452,17 @@ function rrZoomStep(now){
    "RR Local <network>" (train, route and station details) opens that network's page and fits the map to it. */
 const RR_LOCAL_COLOUR_ZOOM=5,RR_UNITS_PER_KM=GRAPH.unitsPerKilometre??(1.93/0.857);
 let rrLocalEdges=null;
+const RR_LOCAL_HOLLOW='~hollow';   // lane-key suffix of a hollow (outlined) Local line
+const RR_LOCAL_HOLLOW_RING=1.2;   // px, each side of a hollow Local line's core
 const rrLocalOverviewTermini=new Map();
 function rrLocalLetter(t){return t.network===rrReviewNames.city('Havenbolme')?t.line:String(t.line).replace(/\d+/g,'')}   // passengers see the letter only (S-lines are lines of their own)
 function rrLocalNetworkEdges(){   // network -> Map('a_b' (a<b) -> line colours on that track, in letter order)
  if(rrLocalEdges)return rrLocalEdges;rrLocalEdges=new Map();const seen=new Set();
  const L=TRAINS.filter(t=>t.type==='Local').sort((a,b)=>String(a.line).localeCompare(String(b.line),undefined,{numeric:true}));
- for(const t of L){const col=rrMapColor(t),k0=t.network+'|'+t.mp+'|'+col;if(seen.has(k0))continue;seen.add(k0);
+ // an outline-badge line (IC/RS treatment, RR_LOCAL_OUTLINES) is a lane of its own, drawn hollow like its badge and its
+ // selected route (owner 2026-12-19 "why hollow n line still shown as solid line on map?"), even where a solid line of the
+ // same colour runs beside it
+ for(const t of L){const col=rrMapColor(t)+(rrOutline(t)?RR_LOCAL_HOLLOW:''),k0=t.network+'|'+t.mp+'|'+col;if(seen.has(k0))continue;seen.add(k0);
   if(!rrLocalEdges.has(t.network))rrLocalEdges.set(t.network,new Map());const m=rrLocalEdges.get(t.network),r=getTrainPath(t);
   for(const [name,point] of [[t.route[0]?.[0],r[0]],[t.route.at(-1)?.[0],r.at(-1)]]){
    const crossing=rrLocalPlatformCrossings.get(name);
@@ -3714,11 +3719,17 @@ function drawLocalColours(){
     const t1=fw(cap([(p2[0]-p0[0])/6,(p2[1]-p0[1])/6])),t2=fw(cap([(p3[0]-p1[0])/6,(p3[1]-p1[1])/6]));
     d+='C'+f(p1[0]+t1[0])+' '+f(p1[1]+t1[1])+' '+f(p2[0]-t2[0])+' '+f(p2[1]-t2[1])+' '+f(p2[0])+' '+f(p2[1])}}
   byCol.set(c,d)}
+ const cores=[];
  for(const [c,d] of byCol){
-  const path=se('path',{d,class:'local-colour',stroke:rrVisibleServiceAccent(c)});
-  path.style.strokeWidth=String(widths.get(c));
+  // a hollow line: the selected route's core (2.5 of a 5.5 line) between two 1.2 px rings (owner 2026-12-19 chose B of
+  // 0.8 / 1.0 / 1.2 px rings, "try slightly thicker strokes")
+  const hollow=c.endsWith(RR_LOCAL_HOLLOW),core=widths.get(c)*2.5/RR_ROUTE_WIDTH,w=hollow?core+2*RR_LOCAL_HOLLOW_RING:widths.get(c);
+  const path=se('path',{d,class:'local-colour',stroke:rrVisibleServiceAccent(hollow?c.slice(0,-RR_LOCAL_HOLLOW.length):c)});
+  path.style.strokeWidth=String(w);
   g.append(path);
+  if(hollow){const p=se('path',{d,class:'local-colour-core'});p.style.strokeWidth=String(core);cores.push(p)}
  }
+ g.append(...cores);   // after every stroke, so crossing lines never cover a hollow line's core
 }
 // Choosing a station brings it into view, close enough to see its neighbours (about 50 km across the map's shorter side);
 // a map already zoomed in further stays at its zoom.

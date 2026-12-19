@@ -1466,6 +1466,19 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
    const t=tg.getBoundingClientRect(),c=container.getBoundingClientRect();if(t.height&&Math.abs(t.top-c.bottom-12)>.5)bad('phone map window not 12 px above the Timetable button',(t.top-c.bottom).toFixed(1)+' px');
    rrSetPhoneView(false,false);const tb=document.querySelector('.board-tabs.main-tabs')?.getBoundingClientRect();rrSetPhoneView(true,false);if(tb?.height&&Math.abs(container.getBoundingClientRect().top-tb.top)>.5)bad('phone map window top not on the Stations / Journeys toggle top',(container.getBoundingClientRect().top-tb.top).toFixed(1)+' px');   // owner 2026-12-18
    rrSetPhoneView(pm,false);if(dO)app.classList.add('detail-open');out.counts['phone map window checked']=1}}
+ // (runs after the phone map checks: it opens and closes the phone map, which earlier checks measure closed)
+ // an outlined Local line is hollow on the network map too, not only its badge and selected route (its line-ends diagram and
+ // calling list stay solid: owner 2026-12-19 "no need hollow for this and calling list") (owner 2026-12-19 "why hollow
+ // n line still shown as solid line on map?"): its network page draws it as its own lane with a core
+ {const st0=currentStation,pm=app.classList.contains('phone-map'),phone=matchMedia('(max-width:750px)').matches;let nh=0;
+  try{for(const [net,ls] of Object.entries(RR_LOCAL_OUTLINES)){fillLocalSystem(net);if(phone)rrSetPhoneView(true,false);   // the network page, as a visitor opens it
+    const g=$('localColours');for(let k=0;k<30&&!g.querySelector('.local-colour');k++)await new Promise(q=>setTimeout(q,100));
+    const cores=[...g.querySelectorAll('.local-colour-core')].map(c=>c.getAttribute('d'));
+    for(const L of ls){nh++;const t=TRAINS.find(x=>x.type==='Local'&&x.network===net&&rrLocalKey(x)===L);if(!t){bad('outlined Local line has no trains',net+' '+L);continue}
+     const ink=rrVisibleServiceAccent(rrMapColor(t));
+     if(![...g.querySelectorAll('.local-colour')].some(e=>e.getAttribute('stroke')===ink&&cores.includes(e.getAttribute('d'))))bad('outlined Local line drawn solid on the network map',net+' '+L)}}}
+  finally{if(phone)rrSetPhoneView(pm,false);setCurrentStation(st0)}
+  out.counts['hollow Local lines checked']=nh}
  // ring lines (user 2026-11-22, option D): a ring train is shown as "via <next major station>" with an Inner / Outer circle badge
  // (icon + name, like Fast; French "Intérieure / Extérieure"); "clockwise" / "Sens horaire" is never the passenger label
  {const st0=currentStation,loc0=rrActiveLocale;let nr=0;const rings=TRAINS.filter(t=>t.ring);
