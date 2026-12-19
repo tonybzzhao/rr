@@ -1479,6 +1479,20 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
      if(![...g.querySelectorAll('.local-colour')].some(e=>e.getAttribute('stroke')===ink&&cores.includes(e.getAttribute('d'))))bad('outlined Local line drawn solid on the network map',net+' '+L)}}}
   finally{if(phone)rrSetPhoneView(pm,false);setCurrentStation(st0)}
   out.counts['hollow Local lines checked']=nh}
+ // every branch of a Local line is on its route page and network page (owner 2026-12-19 "no branch info in here" / "check all
+ // newly branched lines"): since R41 branches share the line's code, so pages must find them from the routes
+ {const st0=currentStation,norm=x=>x.replace(/[\u00AD\u200B]/g,'').replace(/\s+/g,' ').trim(),groups=new Map();let nb=0;
+  for(const t of TRAINS)if(t.type==='Local'&&!t.ring){const k=t.network+'|'+rrLocalLetter(t);(groups.get(k)||groups.set(k,[]).get(k)).push(t)}
+  try{for(const [k,ts] of groups){const net=ts[0].network,name=net+' '+rrLocalLetter(ts[0]);nb++;
+    const inner=new Set(ts.flatMap(t=>t.route.slice(1,-1).map(r=>r[0]))),ends=[...new Set(ts.flatMap(t=>[t.route[0][0],t.route.at(-1)[0]]))].filter(n=>!inner.has(n));
+    fillRouteInfo('Local',net,ts[0].line);
+    const card=[...$('detailsBody').querySelectorAll('.rr-card')].find(c=>c.querySelector('h3')?.textContent==='Route'),shown=new Set([...(card?.querySelectorAll('[data-station]')||[])].map(e=>e.dataset.station));
+    const lost=[...new Set(ts.flatMap(t=>t.route.map(r=>r[0])))].filter(n=>!shown.has(n));if(lost.length)bad('Local route page misses stations of a branch',name+': '+lost.join(', '));
+    const re=new Set([...$('detailsBody').querySelectorAll('.route-hero .le-side li')].map(e=>norm(e.textContent))),lostR=ends.filter(n=>!re.has(norm(n)));if(lostR.length)bad('Local route page misses a branch end',name+': '+lostR.join(', '));
+    fillLocalSystem(net);const row=document.querySelector(`.system-line[data-line="${CSS.escape(String(ts[0].line))}"]`);
+    const ne=new Set([...(row?.querySelectorAll('.le-side li')||[])].map(e=>norm(e.textContent))),lostN=ends.filter(n=>!ne.has(norm(n)));if(lostN.length)bad('Local network page misses a branch end',name+': '+lostN.join(', '))}}
+  finally{setCurrentStation(st0)}
+  out.counts['Local line branches checked']=nb}
  // ring lines (user 2026-11-22, option D): a ring train is shown as "via <next major station>" with an Inner / Outer circle badge
  // (icon + name, like Fast; French "Intérieure / Extérieure"); "clockwise" / "Sens horaire" is never the passenger label
  {const st0=currentStation,loc0=rrActiveLocale;let nr=0;const rings=TRAINS.filter(t=>t.ring);
