@@ -1402,6 +1402,30 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
    for(const [n] of trains){setCurrentStation(n);const r=document.querySelector('#board .trainrow:has(.time-delayed:not(.rr-plat-delayed))');if(r){r.click();clocks(detail)}}
    out.counts['delayed-time spacings checked']=nsp;
    if(ratios.length){const lo=Math.min(...ratios.map(x=>x[0])),hi=Math.max(...ratios.map(x=>x[0]));if(hi-lo>.004||hi>=1)bad('old / new delayed time not one fixed ratio',ratios.filter(x=>Math.abs(x[0]-lo)>.004).slice(0,3).map(x=>x[1]+' '+x[0].toFixed(3)).join(', ')+' vs '+lo.toFixed(3))}}
+  // changed platforms follow the same clock rule everywhere (owner 2026-12-19 "B: same as time", "make sure adopted globally"):
+  // sized at their context's --clock-new (board and train details as the board's times; journey legs and route departures as their
+  // small times), old / new the clock ratio, --clock-gap-x apart, --clock-pad box sides, 1.55 x tall; in a right-aligned column the
+  // new number's last digit on the column edge like a plain one. Today's data may hold no change, so the check marks every other one.
+  {const keep=window.rrPlatformChangedFrom,st0=currentStation,rs=getComputedStyle(document.documentElement),gx=parseFloat(rs.getPropertyValue('--clock-gap-x')),padK=parseFloat(rs.getPropertyValue('--clock-pad')),seen={};let k=0;const pick=new Map();
+   const right=e=>{const v=[...e.querySelectorAll('.pl-long,.pl-short')].find(x=>x.getClientRects().length)||e,t=v.querySelector('.retime-text')||v,g=document.createRange();g.selectNodeContents(t);return g.getBoundingClientRect().right};
+   const chk=(sel,lab,aligned)=>{const cells=[...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length),plain=cells.filter(e=>!e.querySelector('.rr-plat-delayed')).map(right);
+    for(const cell of cells){const c=[...cell.querySelectorAll('.rr-plat-delayed')].find(x=>x.getClientRects().length);if(!c)continue;seen[lab]=(seen[lab]||0)+1;
+     const o=c.querySelector('.scheduled-time'),bx=c.querySelector('.retime-box'),nw=parseFloat(getComputedStyle(bx).fontSize),od=parseFloat(getComputedStyle(o).fontSize),cn=parseFloat(getComputedStyle(c).getPropertyValue('--clock-new')),O=o.getBoundingClientRect(),B=bx.getBoundingClientRect();
+     if(Math.abs(nw-cn)>.5)bad('changed platform not at its context clock size',lab+' '+nw+' vs '+cn+' px');
+     if(Math.abs(od/nw-12/14)>.004)bad('changed platform old / new not the clock ratio',lab+' '+(od/nw).toFixed(3));
+     if(Math.abs(parseFloat(getComputedStyle(bx).paddingLeft)/nw-padK)>.01)bad('changed platform box padding not --clock-pad',lab+' '+getComputedStyle(bx).paddingLeft);
+     if(Math.abs((B.left-O.right)/nw-gx)>.02)bad('changed platform gap not --clock-gap-x',lab+' '+((B.left-O.right)/nw).toFixed(3));
+     if(Math.abs(B.height/nw-1.55)>.06)bad('changed platform box not 1.55 x its size',lab+' '+(B.height/nw).toFixed(2));
+     if(aligned&&plain.length&&Math.abs(right(cell)-plain[0])>1)bad('changed platform digits off the platform column edge',lab+' '+(right(cell)-plain[0]).toFixed(1)+' px')}};
+   try{window.rrPlatformChangedFrom=(t,s)=>{if(!t.platforms?.[s]||String(t.platforms[s])==='7')return '';if(!pick.has(t.id))pick.set(t.id,(k++)%2===0);return pick.get(t.id)?'7':''};
+    for(const n of LABELS.slice(0,40)){setViewMode('departures');setCurrentStation(n);chk('#board .trainrow .platform','board',true);
+     const row=upcoming(n).find(t=>!t.bus&&t.platforms?.[n]&&rrPlatformChangedFrom(t,n));if(row&&!seen['train details']){chooseTrain(row);chk('#detailsBody .infoval','train details',false)}
+     if(!seen['route departures'])for(const t of upcoming(n).filter(t=>!t.bus&&t.platforms?.[n]).slice(0,4)){fillRouteInfo(t.type,t.network,t.line,n);chk('.route-dep-plat','route departures',true);if(seen['route departures'])break}
+     if(seen.board&&seen['train details']&&seen['route departures'])break}
+    for(const [a,b] of [[LABELS[0],LABELS[1]],[...rrPlans.keys()].slice(0,2)]){const j=a&&b&&findJourneys(a,b,false)[0];if(!j)continue;setViewMode('journeys');chooseJourney(j);
+     document.querySelectorAll('#detailsBody .jt-calls-toggle').forEach(x=>x.click());chk('#detailsBody .jt-plat','journey legs',true)}}
+   finally{window.rrPlatformChangedFrom=keep;setViewMode('departures');setCurrentStation(st0)}
+   for(const w of ['board','train details','journey legs','route departures'])if(!seen[w])bad('changed platform not checked',w);out.counts['changed platforms checked']=Object.values(seen).reduce((a,b)=>a+b,0)}
   // one place styles a changed value (owner 2026-12-18 "organize CSS to prevent overrides and hard coding"): no rule that styles a
   // delayed time or changed platform (or what is inside it) uses !important or a hard-coded font size
   {const subj=/\.(time-delayed|retime-box|scheduled-time|rr-plat-delayed)\b/,strip=x=>x.replace(/:(has|not|is|where)\((?:[^()]|\([^()]*\))*\)/g,'');
@@ -1513,6 +1537,24 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
    const f=fasts.find(t=>t.type==='Local');if(f){fillRouteInfo('Local',f.network,f.line,f.route[0][0]);const e=[...document.querySelectorAll('.rr-firstlast-destination')].find(e=>e.offsetParent&&e.querySelector('.rr-fast-tag'));check('first / last '+f.network+' '+f.line,e,e?.querySelector('.rr-fast-tag'),e)}}
   finally{setViewMode('departures');setCurrentStation(st0)}
   if(nb<6)bad('badge-under-name check found too few badges',nb+' (want boards, train details, journey legs, first / last)');out.counts['badges under a name checked']=nb}
+ // a platform at a station with a station map is a link to that platform on the map, in train details and on journey legs; the number
+ // itself is the link, with no icon (owner 2026-12-19 "keep current, but add link in train details", "clickable, not extra icon");
+ // elsewhere it stays a plain number
+ {const st0=currentStation;let nl=0;
+  try{for(const n of [...rrPlans.keys()]){setViewMode('departures');setCurrentStation(n);const row=upcoming(n).find(t=>!t.bus&&t.platforms?.[n]);if(!row)continue;chooseTrain(row);
+    const f=String(row.platforms[n]),a=document.querySelector('#detailsBody .infoval .plat-map-link');
+    if(!rrPlanFaceAnchor(n,f)){if(a)bad('platform link to a platform the station map lacks',n+' '+f);continue}
+    if(!a){bad('train details platform not a station map link',n+' '+f);continue}nl++;
+    if(a.dataset.faceMap!==f||decodeURIComponent(a.dataset.planStation)!==n)bad('platform link to the wrong platform',n+' '+f+' -> '+a.dataset.planStation+' '+a.dataset.faceMap);
+    if(a.querySelector('svg,img'))bad('platform link carries an icon',n);
+    a.click();if(!rrPlanMode||rrPlanHere!==n||rrPlanFocus?.face!==f)bad('platform link does not open the station map at its platform',n+' '+f);rrPlanExit()}
+   const plain=LABELS.find(n=>!rrPlans.has(n)&&upcoming(n).some(t=>!t.bus&&t.platforms?.[n]));if(plain){setViewMode('departures');setCurrentStation(plain);chooseTrain(upcoming(plain).find(t=>!t.bus&&t.platforms?.[plain]));if(document.querySelector('#detailsBody .plat-map-link'))bad('platform link at a station without a station map',plain)}
+   const [p1,p2]=[...rrPlans.keys()],j=p1&&p2&&findJourneys(p1,p2,false)[0];
+   if(j){setViewMode('journeys');chooseJourney(j);const ends=[j.legs[0].from,j.legs.at(-1).to],got=[...document.querySelectorAll('#detailsBody .jt-plat .plat-map-link')].map(a=>decodeURIComponent(a.dataset.planStation));
+    for(const e of ends)if(rrPlans.has(e)&&!got.includes(e))bad('journey leg platform not a station map link',p1+' to '+p2+': '+e);nl+=got.length;
+    if(got.some(e=>!rrPlans.has(e)))bad('journey leg platform link at a station without a station map',got.join(', '))}}
+  finally{if(rrPlanMode)rrPlanExit();setViewMode('departures');setCurrentStation(st0)}
+  if(!nl)bad('platform map links: none checked','');out.counts['platform map links checked']=nl}
  // ring lines (user 2026-11-22, option D): a ring train is shown as "via <next major station>" with an Inner / Outer circle badge
  // (icon + name, like Fast; French "Intérieure / Extérieure"); "clockwise" / "Sens horaire" is never the passenger label
  {const st0=currentStation,loc0=rrActiveLocale;let nr=0;const rings=TRAINS.filter(t=>t.ring);

@@ -972,7 +972,7 @@ function rrPlanLocList(name,fac,hours){
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('[data-fac-map]');if(b){e.preventDefault();rrOpenStationPlan(rrFacStation,{fac:b.dataset.facMap});return}
  {const c=e.target.closest?.('[data-conn-map]');if(c){e.preventDefault();rrOpenStationPlan(rrFacStation||currentStation,{conn:c.dataset.connMap});return}}
- {const c=e.target.closest?.('[data-face-map]');if(c){e.preventDefault();rrOpenStationPlan(currentStation,{face:c.dataset.faceMap});return}}
+ {const c=e.target.closest?.('[data-face-map]');if(c){e.preventDefault();e.stopPropagation();rrOpenStationPlan(c.dataset.planStation?decodeURIComponent(c.dataset.planStation):currentStation,{face:c.dataset.faceMap});return}}   // a platform link names its station (train details, journey legs)
  {const c=e.target.closest?.('[data-door-map]');if(c){e.preventDefault();rrOpenStationPlan(currentStation,{door:+c.dataset.doorMap});return}}
 // a facility with opening hours: one tap opens its hours AND shows it on the map beside them (owner 2026-12-17: "both map
 // action + show hours card"); on a phone the map would cover the hours, so there the panel keeps its map link

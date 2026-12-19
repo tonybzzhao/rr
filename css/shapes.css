@@ -640,9 +640,10 @@ body,.app{background:var(--rr-canvas)}
 .fac-dot.fault{background:var(--status-cancelled)}
 .fac-dot.partial{background:var(--status-expected)}
 .fac-status.fault{color:var(--status-expected)}
-/* Offset changed platforms by the badge padding so the final digit stays in the platform column. */
-.rr-plat-delayed{justify-content:flex-end;position:relative;inset-inline-start:7px}
-.route-dep-plat .rr-plat-delayed{inset-inline-start:6px}
+/* In a right-aligned platform column a changed platform is offset by the box padding so the final digit stays on the column's
+   edge; in train details (left-aligned) it starts where any other value starts. */
+.rr-plat-delayed{justify-content:flex-end;position:relative}
+:is(.trainrow .platform,.jt-plat,.route-dep-plat) .rr-plat-delayed{inset-inline-start:calc(var(--clock-new) * .36)}
 
 /* RR Local: red track and key; filter and trip focus treat it like the other systems */
 .rail.local{stroke:var(--rail-local);stroke-width:2.8}
@@ -780,13 +781,10 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 }
 :is(.depart-time,.journey-arrival,.route-dep-plat,.trainrow .platform) .time-delayed{justify-content:flex-end}
 
-/* Changed platforms keep their row's size; the old number sits a tier below in each context. */
-.rr-plat-delayed .retime-box{font-size:inherit}
-.trainrow .platform .rr-plat-delayed .scheduled-time{font-size:var(--fs-body)}
-.infoval .rr-plat-delayed .scheduled-time{font-size:var(--fs-small)}
-.route-dep-plat .rr-plat-delayed .scheduled-time,.jt-plat .rr-plat-delayed .scheduled-time{font-size:var(--fs-caption)}
-.jt-plat .rr-plat-delayed{column-gap:4px}
-.route-dep .rr-plat-delayed .retime-box{padding:2px 4px;margin-left:-4px}
+/* Changed platforms follow the changed-time rule below, everywhere (owner 2026-12-19 "B: same as time", "make sure adopted
+   globally"): the pair is sized from its context's --clock-new like a clock - board and train details the body size, as the
+   board's times; journey legs and route / station-map departures the small size, as their small times. */
+:is(.jt-plat,.route-dep-plat){--clock-new:var(--fs-small)}
 .route-dep .time-delayed .retime-box{line-height:1.15}
 
 /* Delayed clocks (owner 2026-12-18 "delayed time should not [be] as big as regular time ... old/new time proportion should
@@ -803,21 +801,21 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    clock looks the same at every size. Two lines: the old figures' baseline to the box is --clock-gap-y. One line: old and box
    --clock-gap-x apart. The box: --clock-pad either side of the figures and 1.55 x its size tall. */
 :root{--clock-gap-y:.4;--clock-gap-x:.3;--clock-pad:.36em}   /* two-line gap: owner chose .4 from previews .2-.63 (2026-12-18) */
-.time-delayed:not(.rr-plat-delayed){gap:calc(var(--clock-new) * var(--clock-gap-y)) calc(var(--clock-new) * var(--clock-gap-x))}
-.time-delayed:not(.rr-plat-delayed) .scheduled-time{font-size:calc(var(--clock-new) * var(--clock-ratio));line-height:1.15}
-.time-delayed:not(.rr-plat-delayed) .retime-box{font-size:var(--clock-new);align-items:center;padding:0 var(--clock-pad);
+.time-delayed{gap:calc(var(--clock-new) * var(--clock-gap-y)) calc(var(--clock-new) * var(--clock-gap-x))}
+.time-delayed .scheduled-time{font-size:calc(var(--clock-new) * var(--clock-ratio));line-height:1.15}
+.time-delayed .retime-box{font-size:var(--clock-new);align-items:center;padding:0 var(--clock-pad);
  min-height:1.55em}
-.time-delayed:not(.rr-plat-delayed) .time-value{align-items:center}
-.time-delayed:not(.rr-plat-delayed) .day-offset{position:static;line-height:1}
-.row-time .time-delayed:not(.rr-plat-delayed) .retime-box{border-radius:5px}
+.time-delayed .time-value{align-items:center}
+.time-delayed .day-offset{position:static;line-height:1}
+:is(.row-time,.trainrow .platform) .time-delayed .retime-box{border-radius:5px}
 
 /* The board's time column, the journey timeline and route departures stack the new time under the old one; the box hangs
    in the gutter, so both rows of digits stay on the clock axis. */
-:is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed){flex-flow:column nowrap;align-items:flex-start}
-:is(.row-time,.jt-time,.route-dep-time) .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:calc(-1 * var(--clock-pad))}
+:is(.row-time,.jt-time,.route-dep-time) .time-delayed{flex-flow:column nowrap;align-items:flex-start}
+:is(.row-time,.jt-time,.route-dep-time) .time-delayed .retime-box{margin-left:calc(-1 * var(--clock-pad))}
 /* two lines: the old time's line ends at its figures' baseline, so --clock-gap-y is the whole gap down to the box */
 @supports (text-box:trim-both cap alphabetic){
- :is(.row-time,.jt-time,.route-dep-time,.journey-summary-time strong) .time-delayed:not(.rr-plat-delayed) .scheduled-time .time-primary{
+ :is(.row-time,.jt-time,.route-dep-time,.journey-summary-time strong) .time-delayed .scheduled-time .time-primary{
   text-box-trim:trim-end;text-box-edge:cap alphabetic}
 }
 .route-dep .time-delayed{line-height:1.15}
@@ -842,9 +840,9 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 /* narrow board (time / train / platform over the destination): old and new time on one line, on the platform number's
    centreline (owner 2026-12-18 "delayed time and old time can stay in one line") */
 @media (min-width:751px) and (max-width:1260px){
- .trainrow .row-time .time-delayed:not(.rr-plat-delayed){display:flex;flex-flow:row nowrap;align-items:center;height:22px}
- .trainrow .row-time .time-delayed:not(.rr-plat-delayed) .retime-box{margin-left:0}
- .trainrow .row-time .time-delayed:not(.rr-plat-delayed) .scheduled-time .time-primary{text-box-trim:none}
+ .trainrow .row-time .time-delayed{display:flex;flex-flow:row nowrap;align-items:center;height:22px}
+ .trainrow .row-time .time-delayed .retime-box{margin-left:0}
+ .trainrow .row-time .time-delayed .scheduled-time .time-primary{text-box-trim:none}
 }
 
 /* calling-at lists with a changed time: the time column makes room for old and new side by side (all rows alike) */
@@ -2178,3 +2176,6 @@ input[type=search]::-webkit-search-cancel-button{display:none}
   .trainrow{--rr-board-time:max-content}
   .trainrow>.row-time{padding-right:7.5px}
 }
+
+/* a platform number that opens the station map (owner 2026-12-19 "clickable, not extra icon"): plain text, underlined on hover like a station link */
+.plat-map-link{white-space:nowrap}
