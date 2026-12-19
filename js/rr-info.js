@@ -365,6 +365,7 @@ detail.addEventListener('click',e=>{const b=e.target.closest('.station-link');if
 const S=new Map(STATIONS.map(s=>[s.name,s]));
 let rrFocusSystem=null;   // the network whose page is open (Local or Regio): only it stands out on the map (user 2026-11-21)
 let rrLocalSystem=null;   // the Local network whose page was opened; stays on the map (phones show the map without the panel) until something else is chosen
+let rrRouteEnds={line:null,names:[]};   // the termini of every branch of the line on its route page, named on the map
 let currentStation=null, selectedTrain=null, selectedRouteLine=null, rrRouteMinor=new Set(), selectedPath=[], selectedNames=[], routeColor=C.Max, manualTrace=false;   // selectedRouteLine: route details shows a whole line
 let zoom=1, panX=0, panY=0, fit=1, offX=0, offY=0, W=0, H=0, rrDrawnTheme=null;   // rrDrawnTheme: the data-theme the map was last drawn in
 let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
@@ -1835,12 +1836,15 @@ function rrLocalFirstLast(trains,from){
 function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrFocusSystem=null;
  // Lanes: RX and RS for a Regio line; every branch of a Local letter line (A1, A2…); otherwise the line itself.
  // (Havenbolme S-lines are separate lines, not branches.)
- const branchOf=l=>String(l).replace(/\d+/g,''),branched=type==='Local'&&net!==rrReviewNames.city('Havenbolme');
- const trains=TRAINS.filter(t=>t.type===type&&t.network===net&&(branched?branchOf(t.line)===branchOf(line):t.line===line));if(!trains.length)return;
+ const branchOf=l=>String(l).replace(/\d+/g,''),branched=type==='Local',sLines=net===rrReviewNames.city('Havenbolme');
+ // (a Havenbolme S-line is a line of its own, but may branch like any other)
+ const trains=TRAINS.filter(t=>t.type===type&&t.network===net&&(branched&&!sLines?branchOf(t.line)===branchOf(line):t.line===line));if(!trains.length)return;
  if(trains.some(t=>t.ring))return rrRingRoute(type,net,line,from);
- const keyOf=t=>type==='Regio'?t.pattern:t.line;
- let lanes=type==='Regio'?['AX','RX','RS'].filter(p=>trains.some(t=>t.pattern===p)):[...new Set(trains.map(t=>t.line))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
- const dir1=k=>trains.filter(t=>keyOf(t)===k&&t.dir===1).sort((a,b)=>b.route.length-a.route.length)[0];
+ const branches=branched?rrLocalBranches(trains):[],branchKey=new Map();
+ for(const t of trains){const st=t.route.map(r=>r[0]),i=branches.findIndex(b=>st.every(n=>b.route.some(r=>r[0]===n)));branchKey.set(t,'b'+Math.max(i,0))}
+ const keyOf=t=>type==='Regio'?t.pattern:branched?branchKey.get(t):t.line;
+ let lanes=type==='Regio'?['AX','RX','RS'].filter(p=>trains.some(t=>t.pattern===p)):[...new Set(trains.map(keyOf))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ const dir1=k=>branched?branches[+k.slice(1)]:trains.filter(t=>keyOf(t)===k&&t.dir===1).sort((a,b)=>b.route.length-a.route.length)[0];
  lanes=lanes.filter(k=>dir1(k));
  const runs=Object.fromEntries(lanes.map(k=>[k,dir1(k).route.map(r=>r[0])])),stopsOf=Object.fromEntries(lanes.map(k=>[k,new Set(runs[k])]));
  // one station list for all lanes: the longest lane, then each other lane's own stations where they belong;
@@ -1892,7 +1896,7 @@ function fillRouteInfo(type,net,line,from=currentStation){rrLocalSystem=null;rrF
   const paths=lanes.map(k=>getTrainPath(dir1(k)));
   selectedLegPaths=paths.map(path=>({path,color:routeColor}));selectedPath=selectedLegPaths.flatMap(leg=>leg.path)}
  else selectedPath=getTrainPath(full);
- selectedNames=all;selectedRouteLine=full;
+ selectedNames=all;selectedRouteLine=full;rrRouteEnds={line:full,names:ends.flat()};
  rrRouteMinor=type==='Regio'&&stopsOf.RX&&stopsOf.RS?new Set(runs.RS.filter(n=>!stopsOf.RX.has(n))):new Set();
  drawBoard();drawRoute();drawMap();
  detail.scrollTop=0;app.classList.add('detail-open');requestAnimationFrame(()=>{resize();focusRoute()});rrSyncHash();
@@ -2773,7 +2777,7 @@ function rrTripFocus(){
   for(const {from,to} of selectedJourney.walks||[]){changes.add(from);changes.add(to)}
  }else{
   const t=selectedTrain||selectedRouteLine,r=t.route;
-  if(!selectedTrain){key.set(r[0][0],'');key.set(r[r.length-1][0],'')}   // a whole line: termini named, no times
+  if(!selectedTrain){for(const n of rrRouteEnds.line===t?rrRouteEnds.names:[r[0][0],r[r.length-1][0]])key.set(n,'')}   // a whole line: termini named (every branch's), no times
   else{key.set(r[0][0],tm(t,0));key.set(r[r.length-1][0],tm(t,r.length-1))}
   const h=r.findIndex(x=>x[0]===currentStation);if(h>=0&&selectedTrain)key.set(currentStation,tm(t,h));
  }
@@ -3455,6 +3459,14 @@ let rrLocalEdges=null;
 const RR_LOCAL_HOLLOW='~hollow';   // lane-key suffix of a hollow (outlined) Local line
 const RR_LOCAL_HOLLOW_RING=1.2;   // px, each side of a hollow Local line's core
 const rrLocalOverviewTermini=new Map();
+// The branches of a Local line: its longest routes that no other route covers, each by a train facing the line's way (dir 1)
+// where there is one. Since R41 every branch of a letter has the line's own code (N to Linwan and N to Longyang), so branches
+// come from the routes, never from the code (owner 2026-12-19: "no branch info in here").
+function rrLocalBranches(ts){
+ const set=new Map(ts.map(t=>[t,new Set(t.route.map(r=>r[0]))])),covers=(a,b)=>[...set.get(b)].every(n=>set.get(a).has(n)),out=[];
+ for(const t of [...ts].sort((x,y)=>y.route.length-x.route.length||(x.dir===1?0:1)-(y.dir===1?0:1)))
+  if(!out.some(b=>covers(b,t)))out.push(ts.find(u=>u.dir===1&&covers(u,t)&&covers(t,u))||t);
+ return out}
 function rrLocalLetter(t){return t.network===rrReviewNames.city('Havenbolme')?t.line:String(t.line).replace(/\d+/g,'')}   // passengers see the letter only (S-lines are lines of their own)
 function rrLocalNetworkEdges(){   // network -> Map('a_b' (a<b) -> line colours on that track, in letter order)
  if(rrLocalEdges)return rrLocalEdges;rrLocalEdges=new Map();const seen=new Set();
@@ -3758,7 +3770,7 @@ function fillLocalSystem(net,from=currentStation,type='Local'){
    const badges=net===rrReviewNames.city('Havenbolme')?['cw','ccw'].map(direction=>ts.find(t=>t.ring===direction)).filter(Boolean):[ts[0]];
    return `<button type="button" class="system-line" data-line="${badges[0].line}" title="Route details"><span class="system-line-badges">${badges.map(t_=>rrBadge(t_)).join('')}</span><span class="system-line-ends ring-facts">Ring line</span><svg class="rr-arrow-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><use href="#rr-ui-chevron-right"></use></svg></button>`;
   }
-  const runs=branches.map(b=>ts.filter(t=>(regio?t.pattern:t.line)===b&&t.dir===1).sort((x,y)=>y.route.length-x.route.length)[0]||ts.find(t=>t.line===b)).map(t=>t.route.map(r=>r[0]));
+  const runs=(regio?branches.map(b=>ts.filter(t=>t.pattern===b&&t.dir===1).sort((x,y)=>y.route.length-x.route.length)[0]||ts.find(t=>t.pattern===b)):rrLocalBranches(ts)).map(t=>t.route.map(r=>r[0]));
   // ends as on the route page: every branch faces the longest one's way; a branch ending part-way along another is not an end
   runs.sort((x,y)=>y.length-x.length);for(let i=1;i<runs.length;i++){const ix=runs[i].map(n=>runs[0].indexOf(n)).filter(j=>j>=0);if(ix.length>1&&ix[0]>ix.at(-1))runs[i]=[...runs[i]].reverse()}
   const inner=new Set(runs.flatMap(r=>r.slice(1,-1))),side=f=>{const e=[...new Set(runs.map(f))],o=e.filter(n=>!inner.has(n));return o.length?o:e};
