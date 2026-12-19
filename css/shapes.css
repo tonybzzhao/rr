@@ -844,6 +844,21 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
  .trainrow .row-time .time-delayed .retime-box{margin-left:0}
  .trainrow .row-time .time-delayed .scheduled-time .time-primary{text-box-trim:none}
 }
+/* One-line pairs - a changed time or platform with old and new side by side: the two values' figures share one centreline
+   (owner 2026-12-19 "do old new platform number (if horizontal) share a centreline like delay time?" - "Yes, fix both").
+   Each value's box is trimmed to its figures (cap height to baseline; this face's figures are cap height) and the pair is
+   centred on them, so the smaller old value no longer sits up to 0.9 px off the new one. Stacked pairs (board, journey
+   timeline, route departures) keep their two-line rule; the narrow board, which puts its pair on one line, joins this one;
+   the journey card's one-line pair is trimmed in its own block below. */
+@supports (text-box:trim-both cap alphabetic){
+ .time-delayed:not(:is(.row-time,.jt-time,.route-dep-time) .time-delayed){align-items:center}
+ .rr-plat-delayed>.scheduled-time{display:block}
+ .time-delayed:not(:is(.row-time,.jt-time,.route-dep-time) .time-delayed) :is(.time-primary,.retime-text),
+ .rr-plat-delayed>.scheduled-time{text-box:trim-both cap alphabetic}
+ @media (min-width:751px) and (max-width:1260px){
+  .trainrow .row-time .time-delayed .time-primary,.trainrow .row-time .time-delayed .scheduled-time .time-primary{text-box:trim-both cap alphabetic}
+ }
+}
 
 /* calling-at lists with a changed time: the time column makes room for old and new side by side (all rows alike) */
 .stop-list.has-disruptions .stop{grid-template-columns:22px 104px minmax(0,1fr)!important}
@@ -1606,7 +1621,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
   margin-top:calc(2.5px - var(--fs-display) * .34);
   & strong .time-delayed{flex-flow:row nowrap;align-items:center}   /* one line: the shared --clock-gap-x */
   & strong .scheduled-time{display:inline-flex;align-items:center}
-  & strong .scheduled-time .time-primary{text-box-trim:none}
+  & strong .scheduled-time .time-primary{text-box:trim-both cap alphabetic}   /* figures share the new time's centreline (owner 2026-12-19) */
  }
 }
 
@@ -2012,7 +2027,9 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .trainrow .row-time .time-primary,.board .trainrow>.platform{line-height:22px!important}
 /* the destination's first line on the time's and platform's 22 px line; a wrapped name tighter (20 px lines, 1 px above and
    below: one line is 22 tall, centred like the time) - owner 2026-12-18 "time/station name/platform one line" */
-.trainrow .dest{line-height:20px!important;padding-block:1px}
+.trainrow .dest{line-height:18px!important;padding-block:2px}
+/* wrapped names 18 px apart (owner 2026-12-19 "give options for tighter destination line spacing" - A, 18 px): one line keeps its
+   22 px box (2 px above and below) and its last baseline, so the time, platform and the 5 px gap to via lines and badges hold */
 .trainrow>span:nth-child(3){padding-top:0!important}
 /* a fact without a badge (a street the way out leads to) starts at the card's edge, no empty icon column (owner 2026-12-17) */
 
