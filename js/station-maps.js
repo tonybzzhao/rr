@@ -717,7 +717,8 @@ function rrPlanLocs(name,fac){const p=rrPlans.get(name);return fac==='Lift'||fac
 function rrPlanLocOut(name,fac,i){if(!(fac in RR_PLAN_STATUS_RATE))return false;if(i===0&&rrStationFault(name)?.facility===fac)return true;return rrHash(RR_DAY_KEY+'|loc|'+name+'|'+fac+'|'+i)%100<RR_PLAN_STATUS_RATE[fac]}
 function rrPlanAvail(name,fac){if(!(fac in RR_PLAN_STATUS_RATE))return null;const L=rrPlanLocs(name,fac);if(!L.length)return null;return {n:L.length,out:L.filter((_,i)=>rrPlanLocOut(name,fac,i)).length}}
 // facility names by count (English singular, plural; French singular, plural); uncountables are not listed and keep their name
-ICONS['Shop']='shopping';ICONS['Food to go']='food-drink';ICONS['Ferry']??='ferry';
+ICONS['Shop']='shopping';ICONS['Food to go']='food-to-go';   // owner's pictogram, RR Info/Pictograms/food-to-go.svg (2026-12-19)
+ICONS['Ferry']??='ferry';
 const RR_PLAN_NUMBER=Object.fromEntries([['Shop','Shops','Boutique','Boutiques'],['Food to go','Food to go','Vente à emporter','Vente à emporter'],['Toilet','Toilets','Toilettes','Toilettes'],['Accessible toilet','Accessible toilets','Toilettes accessibles','Toilettes accessibles'],
  ['Changing place','Changing places','Toilettes adaptées avec banc','Toilettes adaptées avec banc'],['Ticket machine','Ticket machines','Distributeur de billets','Distributeurs de billets'],
  ['Lift','Lifts','Ascenseur','Ascenseurs'],['Escalator','Escalators','Escalier mécanique','Escaliers mécaniques'],['Café','Cafés','Café','Cafés'],['Restaurant','Restaurants','Restaurant','Restaurants'],
