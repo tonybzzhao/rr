@@ -744,8 +744,12 @@ function rrClearButton(input,onClear){
  const box=input?.parentElement;if(!box||box.querySelector(':scope>.input-clear'))return;
  const b=document.createElement('button');b.type='button';b.className='input-clear';b.setAttribute('aria-label','Clear');b.title='Clear';
  b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="10"/><path d="M6.5 6.5l7 7M13.5 6.5l-7 7"/></svg>';
- b.addEventListener('pointerdown',e=>e.preventDefault());   // keeps the box focused (and its picker open)
- b.addEventListener('click',()=>{input.value='';onClear?.();input.dispatchEvent(new Event('input',{bubbles:true}));input.focus({preventScroll:true})});
+ const clear=()=>{input.value='';onClear?.();input.dispatchEvent(new Event('input',{bubbles:true}));input.focus({preventScroll:true})};
+ // on the press itself (owner 2026-12-18 "clear button not working in station info card"): on an iPhone the box loses focus as
+ // the finger lands, the cross (shown only while the box is in use) goes, and the later click found nothing; a keyboard press
+ // (Enter, Space: a click with no pointer) still clears
+ b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();clear()});
+ b.addEventListener('click',e=>{if(!e.detail)clear()});
  box.append(b);   // its label in French through the page's translation (the side controls' observer, or its caller's)
 }
 // Searchable selectors with listbox navigation; original selects remain the source of truth.

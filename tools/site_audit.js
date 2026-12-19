@@ -185,6 +185,11 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
    if(!b[0].querySelector('svg circle'))bad('clear button not a filled circle',i.id||i.className);
    const was=i.value,shown=()=>getComputedStyle(b[0]).display!=='none';i.focus({preventScroll:true});i.value='';if(shown())bad('clear button shown on an empty box',i.id||i.className);
    i.value=i.type==='number'?'5':'x';if(i.matches(':focus'))nu++;if(!shown()&&i.matches(':focus'))bad('clear button hidden on a box in use with text',i.id||i.className);
+   // a phone tap (owner 2026-12-18 "clear button not working in station info card"): the press clears, before the box loses focus
+   {const sel=i.id&&i.id.endsWith('Input')?$(i.id.slice(0,-5)):null,sv=sel?.value;b[0].dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch',button:0,isPrimary:true}));i.blur();
+    if(i.value!=='')bad('clear button: a tap does not empty its box',i.id||i.className);if(sel&&sel.id!=='stationSelect'&&sel.value)bad('clear button: a tap keeps the station chosen',i.id);
+    if(sel&&sv!=null){rrSelectValue(sel,sv);pickerViews.get(sel.id)?.sync()}}
+   i.focus({preventScroll:true});i.value='x';
    i.blur();if(shown())bad('clear button shown on a box not in use',i.id||i.className);i.value=was;i.dispatchEvent(new Event('change'))}
   pickerViews.forEach(v=>v.shut());
   {const cv=document.createElement('canvas').getContext('2d'),labels=RR_STATION_NAMES.map(n=>rrPlaceLabel(n));   // every station name whole in the station boxes when chosen
