@@ -3060,7 +3060,7 @@ function drawMap(){rrShowFerries();
   const mark=!crossing&&lm&&(!localNet||lm.net===localNet)?lm:null;
   const vis={...s,sx:x,sy:y,split:split!=null};(split==null?visible:rrSplitDots).push(vis);
   const selected=selectedSet.has(s.name),current=s.name===currentStation,important=RR_MAP_LABELS.has(s.name);
-  const radius=selected?RR_CALL_RADIUS:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});
+  const radius=selected?RR_CALL_RADIUS:(important?4.7:(s.regio?2.2:3.2)),g=se('g',{'data-station':s.name});if(split!=null)g.dataset.point=split;   // a split station's further dot: its platform's point
   const colors=selectedJourney?legStationColors.get(s.name)||[]:[];
   const activeColors=selected&&selectedPath.length?(colors.length?colors:[passedTrainColor&&!current&&passedStationNames.has(s.name)?RR_UI_CSS_COLOR('--passed'):routeColor]):[];
   const transferMarker=selected&&selectedPath.length?interchangeMarkers.get(s.name):null;

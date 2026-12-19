@@ -881,7 +881,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
      a=new DOMPoint(0,-k).matrixTransform(m),z=new DOMPoint(0,k).matrixTransform(m);return{x1:a.x,y1:a.y,x2:z.x,y2:z.y,r:w/2+sw}}
    const c=g.querySelector('.mapnode'),x=+c.getAttribute('cx'),y=+c.getAttribute('cy'),bb=e.getBBox();return{x1:x,y1:y,x2:x,y2:y,r:Math.max(bb.width,bb.height)/2+sw}});
   const look=lab=>{nv++;const sc=fit*zoom,marks=new Map();
-   for(const g of layer.querySelectorAll('g[data-station]'))marks.set(g.dataset.station,marksOf(g));
+   for(const g of layer.querySelectorAll('g[data-station]'))marks.set(g.dataset.station,[...(marks.get(g.dataset.station)||[]),...marksOf(g)]);   // a split station: all its dots
    const segs=[];for(const [a,b] of (selectedPath.length>1?selectedPath.slice(1).map((q,i)=>[selectedPath[i],q]):E)){const x1=P[a][0]*sc+offX,y1=P[a][1]*sc+offY,x2=P[b][0]*sc+offX,y2=P[b][1]*sc+offY;
     if(Math.max(x1,x2)<0||Math.min(x1,x2)>W||Math.max(y1,y2)<0||Math.min(y1,y2)>H)continue;segs.push([x1,y1,x2,y2])}
    const names=[...labels.querySelectorAll('.station-label')].map(g=>{const t=g.querySelector('text'),bb=t.getBBox(),n=t.querySelectorAll('tspan').length||1,fs=parseFloat(t.style.fontSize)||15.625;
@@ -952,7 +952,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   for(const [cx,cy] of centres){resize();zoom=rrMaxZoom();const sc=fit*zoom;panX=W/2-cx*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-cy*sc-((H-graphHeight*sc)/2-minY*sc);updateWorld();
    const named=new Set([...labels.querySelectorAll('.station-label')].map(g=>g.getAttribute('aria-label').replace(/^Show departures at /,'')));
    for(const g of layer.querySelectorAll('g[data-station]')){const c=g.querySelector('.mapnode'),x=+c.getAttribute('cx'),y=+c.getAttribute('cy'),st=S.get(g.dataset.station);
-    const [px,py]=P[st.point];nmk++;if(Math.hypot(x-(px*sc+offX),y-(py*sc+offY))>0.5)off('station marker off its line','"'+g.dataset.station+'"');
+    const [px,py]=P[g.dataset.point??st.point];nmk++;   // a split station's further dot sits on its platform's pointif(Math.hypot(x-(px*sc+offX),y-(py*sc+offY))>0.5)off('station marker off its line','"'+g.dataset.station+'"');
     const mb=container.getBoundingClientRect(),ovs=[...container.querySelectorAll('.map-legend,.zoom-control')].map(e=>{const b=e.getBoundingClientRect();return{x:b.left-mb.left,y:b.top-mb.top,w:b.width,h:b.height}}).filter(r=>r.w>0&&r.h>0);
     const sideRoom=Math.max(40,nameW(g.dataset.station)+20);   // a name never leaves the map: a station nearer the side than its name is wide may wait for a pan (2026-11-23)
     if(x<sideRoom||y<40||x>W-sideRoom||y>H-40||ovs.some(p=>x>=p.x-8&&x<=p.x+p.w+8&&y>=p.y-8&&y<=p.y+p.h+8))continue;nz++;   /* as the map: not at the edge or under its legend / controls */ if(!named.has(g.dataset.station))off('station without its name at the deepest zoom','"'+g.dataset.station+'"')}}
