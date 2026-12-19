@@ -167,7 +167,10 @@
   const big=p.pois.filter(q=>q.unit!=null).length>=RR_PLAN_SEARCH_MIN.units||new Set(p.pois.filter(q=>q.unit==null).map(q=>q.fac)).size>=RR_PLAN_SEARCH_MIN.kinds,inp=fac.querySelector('.fac-search-input');
   if(big!==!!inp){bad(big?'big station without its search':'search at a small station',name);continue}if(!inp)continue;ns++;
   const find=t=>{inp.value=t;inp.dispatchEvent(new Event('input'));return [...fac.querySelectorAll('.fac-search-results .fac-loc')]};
-  if(rrPlanPhone()&&parseFloat(getComputedStyle(inp).fontSize)<16)bad('station search field under 16 px on a phone (iOS zooms)',name);
+  {const m=$('stationSelectInput'),A=[m,m.closest('.picker-control'),m.parentElement.querySelector('.picker-search-icon')],B=[inp,inp.closest('.picker-control'),inp.parentElement.querySelector('.picker-search-icon')];   // one search box look (owner 2026-12-18 "use unified search box appearance")
+   for(const [k,props] of [[0,['fontSize','fontWeight','color','paddingLeft','fontFamily']],[1,['height','borderTopWidth','borderTopColor','borderRadius','boxShadow']],[2,['width','left','fill']]])
+    for(const pr of props){const a=getComputedStyle(A[k])[pr],b=getComputedStyle(B[k])[pr];if(a!==b&&!(pr==='height'&&A[k].getBoundingClientRect().height===0))bad('station search box not the main search box\'s look',name+' '+pr+': '+b+' vs '+a)}
+   {const g=getComputedStyle(B[1]).backgroundColor;if(g===getComputedStyle(fac).backgroundColor||g!==getComputedStyle(fac.querySelector('.plan-dir-open')).backgroundColor)bad('station search box not filled as the card\'s controls (unseen on its card)',name+' '+g)}}
   for(const q of p.pois.filter(q=>q.vendor)){const r=find(q.vendor);if(!r.some(b=>b.querySelector('b')?.textContent===q.vendor))bad('shop or café not found by its name',name+' '+q.vendor);
    for(const b of r)if(!b.querySelector('.plan-lv-chip'))bad('search result without its level',name+' '+b.textContent.trim())}
   {const cafes=p.pois.filter(q=>q.fac==='Café'&&q.vendor).map(q=>q.vendor),got=find('coffee').map(b=>b.querySelector('b')?.textContent);for(const v of cafes)if(!got.includes(v))bad('café not found by "coffee"',name+' '+v)}
