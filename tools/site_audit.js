@@ -53,6 +53,33 @@
   let w=0;for(let i=0;i<n;i++){const f=(i+.5)/n;if(isWet(x1+(x2-x1)*f,y1+(y2-y1)*f))w+=L/n}wetSeg.set(k,w);return w};   // map units over lake / sea
  // stations
  for(const s of STATIONS){if(!Number.isInteger(s.pt))bad('station without its own map point',s.name);else if(!deg.get(s.pt))bad('station point on no drawn line',s.name)}
+ // route map (HQ 2026-12-18, the owner's Mapleriver screenshot: Southden and Fordmarsh floated off their lines, lines ended at no
+ // station): the dots as drawMap places them, per filter (all / Mainline / Regio / Local): each station's dot sits on the line of a
+ // train of that filter that calls there, every further dot on drawn track, and every line starts and ends at one of its end
+ // station's dots, under its own filter and under all
+ {const BIT={mainline:1,regio:2,local:4},sysOf=t=>t.type==='Local'?'local':t.type==='Regio'?'regio':'mainline';
+  const dots=(s,f)=>{const b=BIT[f],e=s.endpoints||[];const d=(e.find(([pt,m])=>b?m&b:pt===s.point)??e[0])?.[0]??s.point;
+   return [d,...e.filter(([pt,m])=>(!b||m&b)&&pt!==d).map(([pt])=>pt)]};   // the dot, then a split station's further dots
+  const on=new Map();let n=0;
+  for(const t of TRAINS){if(t.bus)continue;const r=getTrainPath(t);if(!r.length)continue;const f=sysOf(t);
+   for(const [nm] of t.route){if(!on.has(nm))on.set(nm,{all:new Set(),mainline:new Set(),regio:new Set(),local:new Set()});const o=on.get(nm);for(const p of r){o[f].add(p);o.all.add(p)}}
+   for(const [end,p] of [[t.route[0][0],r[0]],[t.route.at(-1)[0],r.at(-1)]]){const s=S.get(end);if(!s)continue;
+    for(const g of [f,'all'])if(!dots(s,g).includes(p))bad('route map: line ends away from its end station\'s dot',t.type+' '+(t.line||t.pattern||'')+' at '+end+' ('+g+')')}}
+  for(const s of STATIONS){const o=on.get(s.name);if(!o)continue;
+   for(const f of ['all','mainline','regio','local']){if(f!=='all'&&!o[f].size)continue;n++;const [d,...more]=dots(s,f);
+    if(!deg.get(d))bad('route map: station dot on no drawn track',s.name+' ('+f+')');else if(!o[f].has(d))bad('route map: station dot off the lines of its trains',s.name+' ('+f+')');
+    for(const p of more)if(!deg.get(p))bad('route map: station dot on no drawn track',s.name+' split ('+f+')')}}
+  out.counts['route map station dots checked']=n}
+ // Local line colours (owner 2026-12-19 "fix color holistically"; Tokyo method): lines that meet - on shared track, drawn side by
+ // side, or at a station - must look different, at the national floor the colour plan reaches (tools/local_colours.mjs): ΔE2000
+ // (lower of the two themes) at least the floor on shared track, 80 % of it side by side, half of it at a shared station; every
+ // Local colour is a palette token (so it has its light and dark values)
+ {const was=window.RR_COLOUR_OPTS;window.RR_COLOUR_OPTS={check:true};const r=await eval(await (await fetch('tools/local_colours.js?'+Date.now())).text());window.RR_COLOUR_OPTS=was;
+  const F=typeof RR_LOCAL_COLOUR_FLOOR==='number'?RR_LOCAL_COLOUR_FLOOR:0,need={track:1,side:.8,station:.5};
+  if(!F)bad('Local colours: no colour floor set (run tools/local_colours.mjs --apply)','RR_LOCAL_COLOUR_FLOOR');
+  for(const p of r.pairs){if(!p.outlineSeparated&&p.de<F*need[p.kind]-1e-9)bad('Local colours: lines that meet look alike',`${p.network} ${p.a}/${p.b} ${p.kind} ΔE ${p.de} < ${+(F*need[p.kind]).toFixed(1)}`);
+   p.tokens.forEach((t,i)=>{if(!t)bad('Local colours: line colour is not a palette token',`${p.network} ${[p.a,p.b][i]} ${p.colours[i]}`)})}
+  out.counts['Local colour pairs checked']=r.pairs.length}
  // trains and line views
  const crossings=new Set();
  const checkPath=(label,r,stops,ends,full,train)=>{
@@ -320,7 +347,10 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
 // destination in the details; the calling list shows only where it calls (user 2026-11-21: no run-through stations); never a new code
 {const st0=currentStation;let nf=0;const fs=TRAINS.filter(t=>t.fast);
   for(const t of fs){const a=TRAINS.find(x=>x.type==='Local'&&!x.fast&&x.network===t.network&&x.line===t.line&&x.dir===t.dir);if(!a||rrTrainLabel(a)!==rrTrainLabel(t))bad('fast Local train not under its line letter',t.id);
-   if(a){const an=a.route.map(r=>r[0]);let k=0;for(const [n] of t.route){k=an.indexOf(n,k);if(k<0)break;k++}if(k<0||t.route.length>=a.route.length)bad('fast Local train: its stops are not a shorter subset of the all-stations train',t.id)}}
+   // a line with branches (R41 letters, owner 2026-12-19 "independent line or one with spurs") has an all-stations train per branch:
+   // the fast train's stops must be a shorter subset of one of them
+   const sub=x=>{const an=x.route.map(r=>r[0]);let k=0;for(const [n] of t.route){k=an.indexOf(n,k);if(k<0)return false;k++}return t.route.length<x.route.length};
+   if(a&&!TRAINS.some(x=>x.type==='Local'&&!x.fast&&x.network===t.network&&x.line===t.line&&x.dir===t.dir&&sub(x)))bad('fast Local train: its stops are not a shorter subset of the all-stations train',t.id)}
   for(const t of fs.slice(0,6)){viewMode='departures';setCurrentStation(t.route[0][0]);const j=departures.findIndex(x=>x.id===t.id),rows=[...board.querySelectorAll('.trainrow')];
    if(j>=0&&rows[j]){nf++;if(!rows[j].querySelector('.rr-fast-tag'))bad('fast train without "Fast" on the board',t.id)}
    openAuditedTrain(t,false);if(!detail.querySelector('.service-dest .rr-fast-tag'))bad('fast train without "Fast" by its destination',t.id);
@@ -500,7 +530,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     if(!t||!b||!d)continue;const rt=r.querySelector('.row-time');if(rt.scrollWidth>rt.clientWidth+1)bad('board time wider than its column',n);
     const tr=Math.max(...[...rt.querySelectorAll('*')].map(e=>e.getBoundingClientRect().right));if(!window.__gaps)window.__gaps=[b.left-tr];if(b.left-tr>16)bad('board gap from time to train badge over 16 px',n+' '+Math.round(b.left-tr)+' px');const narrow_=Math.abs(d.top-rt.getBoundingClientRect().top)>=4;if(narrow_&&Math.abs(b.left-tr-window.__gaps[0])>1)bad('board gap from time to train badge not the same on every row',n+' '+(b.left-tr).toFixed(1)+' vs '+window.__gaps[0].toFixed(1)+' px');   // one fixed gap (owner 2026-12-18)
     if(hd&&!(Math.abs(d.top-rt.getBoundingClientRect().top)>=4&&rt.querySelector('.time-delayed:not(.rr-plat-delayed)'))&&Math.abs(hd.getBoundingClientRect().left-b.left)>1)bad('board header Train not over the train badges',n);   // narrow board: a delayed pair pushes its badge on (owner 2026-12-18 fixed gap)
-    for(const [a,z,w,lo] of [[d,v,'destination to Fast / via',2],[v||d,st,'line above to status',3]])if(a&&z){const g=z.top-a.bottom;if(g<lo-.5||g>6)bad('board line gap '+w+' not '+lo+'-6 px',n+' '+Math.round(g)+' px')}   // to/via 2 px (owner 2026-12-18)
+    for(const [a,z,w,lo,hi] of [[d,v,'destination to Fast / via',0,0],[v||d,st,'line above to status',3,6]])if(a&&z){const g=z.top-a.bottom;if(g<lo-.5||g>hi+.5)bad('board line gap '+w+' not '+lo+'-'+hi+' px',n+' '+Math.round(g)+' px')}   // to/via boxes touch: 5 px of blank under a descender (owner 2026-12-19 "do 5 px"; was 2 px, 2026-12-18)
     {const mid=e=>{const w_=document.createTreeWalker(e,NodeFilter.SHOW_TEXT,{acceptNode:x=>x.textContent.trim()?1:3}),x=w_.nextNode();if(!x)return null;const g=document.createRange();g.selectNodeContents(x);const q=g.getClientRects()[0];return q?(q.top+q.bottom)/2:null};
      const pl=r.querySelector(':scope>.platform'),y0=pl&&mid(pl);   // time (or old and new time), destination's first line and platform on one centreline (owner 2026-12-18)
      const dRow=Math.abs(d.top-rt.getBoundingClientRect().top)<4;   // the destination is on the time's row only in the wide layouts
@@ -864,7 +894,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
      a=new DOMPoint(0,-k).matrixTransform(m),z=new DOMPoint(0,k).matrixTransform(m);return{x1:a.x,y1:a.y,x2:z.x,y2:z.y,r:w/2+sw}}
    const c=g.querySelector('.mapnode'),x=+c.getAttribute('cx'),y=+c.getAttribute('cy'),bb=e.getBBox();return{x1:x,y1:y,x2:x,y2:y,r:Math.max(bb.width,bb.height)/2+sw}});
   const look=lab=>{nv++;const sc=fit*zoom,marks=new Map();
-   for(const g of layer.querySelectorAll('g[data-station]'))marks.set(g.dataset.station,marksOf(g));
+   for(const g of layer.querySelectorAll('g[data-station]'))marks.set(g.dataset.station,[...(marks.get(g.dataset.station)||[]),...marksOf(g)]);   // a split station: all its dots
    const segs=[];for(const [a,b] of (selectedPath.length>1?selectedPath.slice(1).map((q,i)=>[selectedPath[i],q]):E)){const x1=P[a][0]*sc+offX,y1=P[a][1]*sc+offY,x2=P[b][0]*sc+offX,y2=P[b][1]*sc+offY;
     if(Math.max(x1,x2)<0||Math.min(x1,x2)>W||Math.max(y1,y2)<0||Math.min(y1,y2)>H)continue;segs.push([x1,y1,x2,y2])}
    const names=[...labels.querySelectorAll('.station-label')].map(g=>{const t=g.querySelector('text'),bb=t.getBBox(),n=t.querySelectorAll('tspan').length||1,fs=parseFloat(t.style.fontSize)||15.625;
@@ -935,7 +965,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   for(const [cx,cy] of centres){resize();zoom=rrMaxZoom();const sc=fit*zoom;panX=W/2-cx*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-cy*sc-((H-graphHeight*sc)/2-minY*sc);updateWorld();
    const named=new Set([...labels.querySelectorAll('.station-label')].map(g=>g.getAttribute('aria-label').replace(/^Show departures at /,'')));
    for(const g of layer.querySelectorAll('g[data-station]')){const c=g.querySelector('.mapnode'),x=+c.getAttribute('cx'),y=+c.getAttribute('cy'),st=S.get(g.dataset.station);
-    const [px,py]=P[st.point];nmk++;if(Math.hypot(x-(px*sc+offX),y-(py*sc+offY))>0.5)off('station marker off its line','"'+g.dataset.station+'"');
+    const [px,py]=P[g.dataset.point??st.point];nmk++;   // a split station's further dot sits on its platform's pointif(Math.hypot(x-(px*sc+offX),y-(py*sc+offY))>0.5)off('station marker off its line','"'+g.dataset.station+'"');
     const mb=container.getBoundingClientRect(),ovs=[...container.querySelectorAll('.map-legend,.zoom-control')].map(e=>{const b=e.getBoundingClientRect();return{x:b.left-mb.left,y:b.top-mb.top,w:b.width,h:b.height}}).filter(r=>r.w>0&&r.h>0);
     const sideRoom=Math.max(40,nameW(g.dataset.station)+20);   // a name never leaves the map: a station nearer the side than its name is wide may wait for a pan (2026-11-23)
     if(x<sideRoom||y<40||x>W-sideRoom||y>H-40||ovs.some(p=>x>=p.x-8&&x<=p.x+p.w+8&&y>=p.y-8&&y<=p.y+p.h+8))continue;nz++;   /* as the map: not at the edge or under its legend / controls */ if(!named.has(g.dataset.station))off('station without its name at the deepest zoom','"'+g.dataset.station+'"')}}
