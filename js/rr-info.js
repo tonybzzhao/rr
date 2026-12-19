@@ -2677,6 +2677,16 @@ function rrMarkShape(g,x,y){let r=0,m=null;
    if(!m||w/2+sw>m.r)m={x1:x+k*Math.sin(a),y1:y-k*Math.cos(a),x2:x-k*Math.sin(a),y2:y+k*Math.cos(a),r:w/2+sw}}
   else r=Math.max(r,(e.tagName==='circle'?+e.getAttribute('r'):+(/A ([\d.]+)/.exec(e.getAttribute('d'))?.[1]||0))+sw)}
  return m&&m.r>=r?m:{x1:x,y1:y,x2:x,y2:y,r:Math.max(r,m?.r||0)}}
+// A dot or capsule mark as the discs that sweep it: [cx, cy, r] for a dot, both end discs for a capsule (rotated rect).
+function rrMarkDiscs(e){if(e.tagName==='circle')return [[+e.getAttribute('cx'),+e.getAttribute('cy'),+e.getAttribute('r')]];
+ const w=+e.getAttribute('width'),h=+e.getAttribute('height'),k=Math.max(0,(h-w)/2),m=/translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(e.getAttribute('transform')||''),
+  a=+(/rotate\(([-\d.e]+)/.exec(e.getAttribute('transform')||'')?.[1]||0)*Math.PI/180,cx=+(m?.[1]||0)+(+e.getAttribute('x')+w/2),cy=+(m?.[2]||0)+(+e.getAttribute('y')+h/2);
+ return [[cx-k*Math.sin(a),cy+k*Math.cos(a),w/2],[cx+k*Math.sin(a),cy-k*Math.cos(a),w/2]]}
+// Convex hull of points (monotone chain), anticlockwise.
+function rrHull(p){p=[...p].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const x=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+ for(const q of p){while(lo.length>1&&x(lo.at(-2),lo.at(-1),q)<=0)lo.pop();lo.push(q)}
+ for(const q of p.reverse()){while(up.length>1&&x(up.at(-2),up.at(-1),q)<=0)up.pop();up.push(q)}
+ return lo.slice(0,-1).concat(up.slice(0,-1))}
 // Gap in px from a box to a mark outline (negative: the box covers the mark).
 function rrMarkGap(b,m){const rd=(x,y)=>Math.hypot(Math.max(b.x-x,0,x-b.x-b.w),Math.max(b.y-y,0,y-b.y-b.h));
  if(m.x1===m.x2&&m.y1===m.y2)return rd(m.x1,m.y1)-m.r;
@@ -3119,6 +3129,22 @@ function drawMap(){rrShowFerries();
   hit.addEventListener('blur',()=>tooltip.style.display='none');
   if(tripRole==='hub')g.querySelectorAll('circle:not(.mapnode)').forEach(c=>{c.setAttribute('stroke',RR_UI_CSS_COLOR('--hub-faded'));c.setAttribute('fill',RR_UI_CSS_COLOR('--surface'))});   // solid faded ring, not transparency
   g.append(hit);layer.append(g);vis.g=g;vis.m=rrMarkShape(g,x,y);
+  // A split station's marks join into one pill across its platforms (owner 2026-12-19 chose C of two dots / dots and bar / pill):
+  // one rounded outline around both marks (two dots give a pill; a Local capsule and a dot one rounded shape), in the station's
+  // own colours; both ends still open the station
+  if(split==null){main.g=g;main.vis=vis}
+  else if(main?.g){
+   const shapes=[main.g,g].map(h=>h.querySelector(':scope>:is(circle,rect):not(.mapnode)'));
+   if(shapes.every(Boolean)){
+    const [m0]=shapes,discs=shapes.flatMap(rrMarkDiscs),pts=[];
+    for(const [cx,cy,r] of discs)for(let i=0;i<48;i++)pts.push([cx+r*Math.cos(i*Math.PI/24),cy+r*Math.sin(i*Math.PI/24)]);
+    const pill=se('path',{d:'M'+rrHull(pts).map(p=>p.map(v=>v.toFixed(2)).join(' ')).join('L')+'Z',class:'split-pill','pointer-events':'none',
+     fill:m0.getAttribute('fill'),stroke:m0.getAttribute('stroke')||'none','stroke-width':m0.getAttribute('stroke-width')||0,'stroke-linejoin':'round'});
+    for(const e of shapes)e.remove();
+    main.g.insertBefore(pill,main.g.querySelector('.mapnode'));
+    vis.m={x1:main.x,y1:main.y,x2:x,y2:y,r:Math.max(...discs.map(d=>d[2]))+(+m0.getAttribute('stroke-width')||0)/2};   // the join; each end keeps its own outline
+   }
+  }
   // Keep keyboard focus on the same station when the map redraws.
   if(split==null&&focusedStation===s.name){rrPendingMapFocus=s.name;requestAnimationFrame(()=>{if(hit.isConnected){hit.focus({preventScroll:true});if(document.activeElement===hit)rrPendingMapFocus=null}})}
   }
@@ -3348,7 +3374,7 @@ function drawMap(){rrShowFerries();
   }
   place(retry);
   if(missCost()>=was.cost){({placedGrid,named,plan,misses}=was);for(const v of visible)v.hidden=false;for(const v of was.hid)v.hidden=true;break}}
- for(const v of visible)if(v.hidden)v.g.remove();
+ for(const v of visible)if(v.hidden){v.g.remove();for(const d of rrSplitDots)if(d.name===v.name)d.g?.remove()}   // a split station's far end goes with it
  const regionNames = rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlayRects);
  if (regionNames?.result.childElementCount) labels.append(regionNames.result);
  for(const {name,chosen,important,mixedServiceInterchange,tripHub,fontSize} of plan){
