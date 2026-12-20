@@ -182,7 +182,7 @@ function rrDrawPlans(ks=1){
  const ppk=rrPlanPxPerKm(),on=rrPlanMode&&ppk>=RR_PLAN_SHOW_PX_PER_KM;
  map.classList.toggle('plan-on',on);container.classList.toggle('plan-mode',on);
  const cur=rrPlanCurrent();rrPlanControls(cur);
- if(!on){if(rrPlanCard&&rrPlanFocus?.tubeSite&&currentStation===rrPlanFocus.station)rrPlanPlaceCard();else rrPlanCloseCard();g.replaceChildren();delete g.dataset.key;return}
+ if(!on){rrPlanCloseCard();g.replaceChildren();delete g.dataset.key;return}
  const fade=Math.min(1,(ppk-RR_PLAN_SHOW_PX_PER_KM)/(RR_PLAN_SHOW_PX_PER_KM*.8));
  g.style.opacity=lab.style.opacity=fade.toFixed(3);
  const detail=ppk>=RR_PLAN_DETAIL_PX_PER_KM;

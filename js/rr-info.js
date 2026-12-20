@@ -448,25 +448,14 @@ function rrTubeClear(){
  if(rrPlanFocus?.conn==='metro'){rrPlanListSel=null;rrPlanDismissCard();if(rrTubeEntered&&rrPlanMode)rrPlanExit()}
  rrTubeEntered=false;
 }
+function rrTubeMapped(name){
+ return rrPlans.get(name)?.connections?.some(c=>c.mode==='metro');
+}
 function rrTubeLocate(name){
- if(currentStation!==name)return;
+ if(currentStation!==name||!rrTubeMapped(name))return;
  rrPlanListSel=null;
- if(rrPlans.get(name)?.connections?.some(c=>c.mode==='metro')){
-  rrTubeEntered=!rrPlanMode;
-  rrOpenStationPlan(name,{conn:'metro'});
-  return;
- }
- if(rrPlanPhone())app.classList.remove('detail-open');
- // Only the geographic transfer point is known where no internal plan is available.
- const [,,,[x,y],stop]=rrProposedMetro[S.get(name).station_id];
- rrStopZoomMotion();
- if(rrPlanMode)rrPlanExit();
- zoom=Math.min(rrMaxZoom(),36/(RR_UNITS_PER_KM*fit));
- const sc=fit*zoom;
- panX=(graphWidth/2+minX-x)*sc;panY=(graphHeight/2+minY-y)*sc;
- updateWorld();
- rrPlanFocus={station:name,conn:'metro',tubeSite:true};
- rrPlanShowCard(rrPlanCardHtml({badge:'<span class="plan-poi-chip"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#rr-picto-underground"/></svg></span>',title:stop||rrTubeSystem(name),...rrTubeLines(name),where:stop?rrTubeSystem(name):name}),[x,y]);
+ rrTubeEntered=!rrPlanMode;
+ rrOpenStationPlan(name,{conn:'metro'});
 }
 function rrTubeResume(){
  const open=detail.querySelector('.metro-connection[aria-expanded="true"]');
@@ -475,6 +464,7 @@ function rrTubeResume(){
 function rrTubeSelect(name,tile){
  rrPlanFacPanel(tile,rrTubeTimes(name));
  if(tile.getAttribute('aria-expanded')!=='true'){delete tile.dataset.tubeStation;rrTubeClear();return}
+ if(!rrTubeMapped(name))return;
  tile.dataset.tubeStation=name;
  if(!rrPlanPhone()||app.classList.contains('phone-map'))rrTubeLocate(name);
 }
