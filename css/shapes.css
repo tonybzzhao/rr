@@ -772,12 +772,14 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
  color:var(--text-faint);font-weight:500;text-decoration:line-through 1px var(--text-faint)}
 .time-delayed .retime-box{display:inline-flex;align-items:flex-start;justify-content:flex-start;flex:none;box-sizing:border-box;
  width:max-content;min-width:0;max-width:none;white-space:nowrap;padding:3px 5px;border:0;border-radius:4px;box-shadow:none;
- color:var(--ink-strong);background:color-mix(in srgb,var(--ink-strong) 7%,var(--rr-canvas));font-weight:700;line-height:1.1}
+ color:var(--ink-strong);background:color-mix(in srgb,var(--ink-strong) 7%,var(--rr-canvas));line-height:1.1}
+/* the new value keeps the weight of the plain times around it - the box marks it, not bold (owner 2026-12-19 "who told you to
+   bold new time?": 700 everywhere came in unasked with a727bd6) */
 .time-delayed .day-offset{color:var(--text-faint)}
 /* the new value sits optically in the middle of its box (user 2026-12-14): the line box is trimmed to the figures (cap height
    to baseline) and the trimmed space given back equally above and below */
 @supports (text-box:trim-both cap alphabetic){
- .retime-box .time-primary,.retime-box .retime-text{text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
+ .retime-box .time-primary,.retime-box .retime-text{text-box:trim-both cap alphabetic}   /* centred by the box (min-height + align-items), not by line-height padding */
 }
 :is(.depart-time,.journey-arrival,.route-dep-plat,.trainrow .platform) .time-delayed{justify-content:flex-end}
 
@@ -799,12 +801,14 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 /* Spacing (owner 2026-12-18 "bring new time closer to old time, establish a proportional vertical spacing rule for two-line
    delayed clocks & unify one-line horizontal spacing proportions"): every gap is a fixed share of the new time's size, so a
    clock looks the same at every size. Two lines: the old figures' baseline to the box is --clock-gap-y. One line: old and box
-   --clock-gap-x apart. The box: --clock-pad either side of the figures and 1.55 x its size tall. */
+   --clock-gap-x apart. The box: --clock-pad either side of the figures and 1.55 x its size tall - in every context, a fixed
+   proportion of the text size, never a line height or a row height (owner 2026-12-19 "who asked you to enlarge padding in new
+   time/new pl. number shape? do a fixed proportion that changes proportionately with text size!"). */
 :root{--clock-gap-y:.4;--clock-gap-x:.3;--clock-pad:.36em}   /* two-line gap: owner chose .4 from previews .2-.63 (2026-12-18) */
 .time-delayed{gap:calc(var(--clock-new) * var(--clock-gap-y)) calc(var(--clock-new) * var(--clock-gap-x))}
 .time-delayed .scheduled-time{font-size:calc(var(--clock-new) * var(--clock-ratio));line-height:1.15}
 .time-delayed .retime-box{font-size:var(--clock-new);align-items:center;padding:0 var(--clock-pad);
- min-height:1.55em}
+ min-height:1.55em;height:1.55em}
 .time-delayed .time-value{align-items:center}
 .time-delayed .day-offset{position:static;line-height:1}
 :is(.row-time,.trainrow .platform) .time-delayed .retime-box{border-radius:5px}
@@ -832,7 +836,8 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
 .journey-summary-time strong .time-delayed{display:flex;flex-flow:column nowrap;align-items:start}
 .journey-summary-time .journey-arrival strong .time-delayed{align-items:end}
 .journey-summary-time strong .scheduled-time{line-height:1.05}
-.journey-summary-time strong .time-delayed .retime-box{min-height:var(--clock-height);border-radius:5px}
+.journey-summary-time strong .time-delayed .retime-box{border-radius:5px}
+.journey-summary-time strong .time-delayed{margin-bottom:calc((var(--clock-height) - 1.55 * var(--clock-new)) / 2)}   /* the box keeps its 1.55 em proportion and sits on the arrow's and the plain time's centreline (owner 2026-12-19 "new time shape centreline - arrow - regular time") */
 /* station-map departures: the due time over the expected time, flush with the box, as the timetable (owner 2026-12-17) */
 .plan-dep .time-delayed .scheduled-time{position:static;line-height:11px}
 .plan-dep .time-delayed .retime-box{font-weight:var(--fw-regular)}
@@ -851,7 +856,8 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    timeline, route departures) keep their two-line rule; the narrow board, which puts its pair on one line, joins this one;
    the journey card's one-line pair is trimmed in its own block below. */
 @supports (text-box:trim-both cap alphabetic){
- .time-delayed:not(:is(.row-time,.jt-time,.route-dep-time) .time-delayed){align-items:center}
+ /* no align-items here: one-line pairs are centred by the base rule, and a stacked pair keeps its context's start / end edge -
+    old over new is never centred (owner 2026-12-19 "never centre-aligned old/new times!") */
  .rr-plat-delayed>.scheduled-time{display:block}
  .time-delayed:not(:is(.row-time,.jt-time,.route-dep-time) .time-delayed) :is(.time-primary,.retime-text),
  .rr-plat-delayed>.scheduled-time{text-box:trim-both cap alphabetic}
@@ -1014,7 +1020,7 @@ button.train-number.train-route-link:hover,button.service.rr-train-link:hover{te
    time. Retain the line height so wrapping and the card height stay stable. */
 .journey-times:has(.time-delayed) .journey-clock>.time-value{display:flex;align-items:center}
 @supports (text-box:trim-both cap alphabetic){
- .journey-times:has(.time-delayed) .time-primary{text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
+ .journey-times:has(.time-delayed) .time-primary:not(.retime-box *){text-box:trim-both cap alphabetic;padding-block:calc((1lh - 1cap) / 2)}
 }
 .journey-times:has(.time-delayed) .journey-clock:last-child{text-align:right}
 /* A prior-day caption occupies its own row beneath the clock. */
@@ -1594,7 +1600,13 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 
 /* A delay adds one shared row above the current clocks. Keep the arrow,
    departure and arrival on the same line when only one end has changed. */
-.journey-hero:has(.time-delayed){padding-top:calc(var(--inner-pad) + 4px)!important;container-type:inline-size}
+.journey-hero:has(.time-delayed){padding-top:var(--inner-pad)!important;container-type:inline-size}
+/* the first line of a changed card starts at the card's own inset, worked out from the type, never a fixed nudge (owner 2026-12-19
+   "journey card - when stacked - adjust top padding dynamic & correspondingly, too much space between old time and top border!"):
+   stacked, the old time is trimmed to its figures, so its cap top is the inset; on one line the box top is (below) */
+@supports (text-box:trim-both cap alphabetic){
+ .journey-summary-time strong .time-delayed .scheduled-time .time-primary{text-box-trim:trim-both}
+}
 .journey-summary-time:has(.time-delayed,.journey-departure-date){
  --clock-height:calc(var(--fs-display) * 1.34);
  grid-template-rows:auto auto auto auto;row-gap:0;
@@ -1613,12 +1625,14 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 }
 
 /* Show a single revision inline, original first. Keep the stacked
-   treatment for narrow splits, day offsets and two delayed endpoints. */
-@container (min-width:236px){
+   treatment for narrow splits, day offsets and two delayed endpoints.
+   Times stay on the type tiers (display, the new time hero); a card too narrow for them on one line - the new-time box would
+   come within 8 px of the arrow (measured: it touches below 270 px) - keeps the stacked old/new arrangement instead of
+   shrinking the type (owner 2026-12-19 "if new time box touch arrow - break to second line, adopt vertical old/new time arrangement"). */
+@container (min-width:284px){
  .journey-summary-time:has(.time-delayed):not(:has(.day-offset)):not(:has(>div:first-child .time-delayed):has(.journey-arrival .time-delayed)){
-  --fs-display:clamp(21px,8.9cqi,28px);
-  --clock-new:calc(var(--fs-display) * .75);   /* hero : display (21 : 28), so the new time stays a tier below as the card narrows */
-  margin-top:calc(2.5px - var(--fs-display) * .34);
+  --clock-new:var(--fs-hero);
+  margin-top:calc((1.55 * var(--clock-new) - var(--clock-height)) / 2);   /* the box's top on the card's inset: the box sits centred in the clock row */
   & strong .time-delayed{flex-flow:row nowrap;align-items:center}   /* one line: the shared --clock-gap-x */
   & strong .scheduled-time{display:inline-flex;align-items:center}
   & strong .scheduled-time .time-primary{text-box:trim-both cap alphabetic}   /* figures share the new time's centreline (owner 2026-12-19) */
@@ -2196,3 +2210,54 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 
 /* a platform number that opens the station map (owner 2026-12-19 "clickable, not extra icon"): plain text, underlined on hover like a station link */
 .plat-map-link{white-space:nowrap}
+
+/* Calling points in one format (owner 2026-12-19 "train details: all calling at now become time line station platform format like
+   journey folded stops, but keep current text size. slightly tighten spacing (not hard coded number, proportionate to text size)"
+   and "in journey details folded stops, keep current station name size, unify time-station name-platform number, use same spacing
+   logic as calling at"): time | line | station | platform, all at the row's text size, each row one line height (1.35) plus
+   --call-pad above and below - a proportion of the text, never a pixel height. */
+.stop-list,.jt-calls-list{--call-pad:.45em}
+/* one column set for the whole list (subgrid): the time column is as wide as its widest time, as in a journey's stops */
+#detailsBody .stop-list{display:grid!important;grid-template-columns:max-content 22px minmax(0,1fr) auto;column-gap:10px}
+#detailsBody .stop-list>.stop{grid-column:1/-1;grid-template-columns:subgrid!important;column-gap:10px!important;min-height:calc(1.35em + 2 * var(--call-pad))!important}
+.details-body .stop-list .stop>.stop-time{grid-column:1;grid-row:1}
+.details-body .stop-list .stop>.stop-marker:not(.stop-marker-cont){grid-column:2;grid-row:1;min-height:calc(1.35em + 2 * var(--call-pad))!important}
+.details-body .stop-list .stop>:is(.stop-name,.stop-fold-btn){grid-column:3;grid-row:1}
+.details-body .stop-list .stop>.jt-plat{grid-column:4;grid-row:1;align-self:center;color:inherit}
+.details-body .stop-list .stop>.stop-marker-cont{grid-column:2!important}
+.details-body .stop-list .stop>:is(.rr-checkin-hint,.rr-through-call,.rr-ferry-call){grid-column:3/-1!important}
+.details-body .stop-list .stop:not(.stop-continues)>:is(.stop-time,.stop-name){padding-block:var(--call-pad)!important;line-height:1.35!important}
+.details-body .stop.travelled>.jt-plat,.details-body .stop.travelled>.jt-plat *{color:var(--passed-ink)!important}
+:is(.stop-list .stop,.jt-calls-list .jt-call)>.jt-plat,:is(.stop-list .stop,.jt-calls-list .jt-call)>.jt-plat :is(.pl-short,.pl-long,.station-link){font-size:var(--fs-body)!important}
+.jt-calls-list .jt-call>.jt-time .time-primary:not(.time-delayed *),.jt-calls-list .jt-call>.jt-time{font-size:var(--fs-body)!important}
+.jt-calls-list .jt-call{min-height:calc(1.35em + 2 * var(--call-pad))!important}
+.jt-calls-list .jt-call>.jt-station{padding-block:var(--call-pad)!important;line-height:1.35!important}
+/* One centreline per calling point (owner 2026-12-19 "old time, new time shape, dot, station name (first line if there's a second
+   line), Pl and old pl. number and new pl. number shape share a centre line"): every item hangs from the row's top and puts its
+   figures' centre on --call-mid, the centre of the first line (half a one-line row), so a second line of a long name hangs below
+   without moving anything; the dot and the line's ends sit on the same point. */
+@property --call-mid{syntax:'<length>';inherits:true;initial-value:0px}   /* computed on the row, so every item measures from the row's text size */
+#detailsBody .stop-list>.stop{--call-mid:calc(var(--call-pad) + .675em)}
+#detailsBody .stop-list>.stop>.stop-marker:not(.stop-marker-cont){align-items:flex-start!important}
+#detailsBody .stop-list>.stop>.stop-marker>.stop-icon{margin-top:var(--call-mid)!important;translate:0 -50%}
+#detailsBody .stop-list>.stop>:is(.stop-name,.stop-fold-btn){align-self:start}
+#detailsBody .stop-list>.stop:first-child>.stop-marker:not(.stop-marker-cont)::before{top:var(--call-mid)!important}
+#detailsBody .stop-list>.stop:last-child>.stop-marker:not(.stop-marker-cont)::before{bottom:calc(100% - var(--call-mid))!important}
+#detailsBody .stop-list.is-en-route>.stop.current:not(:last-child)>.stop-marker:not(.stop-marker-cont)::before{background:linear-gradient(var(--route-travelled) var(--call-mid),var(--route) var(--call-mid))!important}
+@supports (text-box:trim-both cap alphabetic){
+ #detailsBody .stop-list>.stop>:is(.stop-time,.jt-plat){align-self:start;display:flex;align-items:center;height:calc(2 * var(--call-mid));padding-block:0!important}
+ #detailsBody .stop-list>.stop>.jt-plat{justify-content:flex-end}
+ #detailsBody .stop-list>.stop>.stop-time>.time-value{display:flex;align-items:baseline}
+ #detailsBody .stop-list>.stop :is(.stop-time .time-value>.time-primary){text-box:trim-both cap alphabetic}
+ /* the platform of a calling point (train details and a journey's stops): "Pl", the number or the old / new pair on one centreline;
+    the word keeps its own space (a no-break space inside its box) */
+ :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat{display:flex;align-items:center;justify-content:flex-end}
+ :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat>.plat-map-link{display:flex;align-items:center}
+ :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-long{display:inline-flex;align-items:center}
+ :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-short{display:none}
+ @container (max-width:330px){
+  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-long{display:none}
+  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-short{display:inline-flex;align-items:center}
+ }
+ :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat :is(.pl-word,.pl-num){text-box:trim-both cap alphabetic}
+}
