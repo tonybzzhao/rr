@@ -1039,7 +1039,12 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     const kids=[...c.children].filter(e=>!e.matches('.plan-card-close')),hd=c.querySelector(':scope>.plan-card-head'),secs=c.querySelectorAll(':scope>.plan-card-sec');
     if(!hd||kids[0]!==hd||kids.length>2||kids.slice(1).some(e=>!e.matches('.plan-card-sec')))bad('map card is neither archetype',st+' '+nm);
     if(!hd?.firstElementChild?.matches('.plan-poi-chip,.plan-face-chip,.plan-exit-chip,[class*="chip"]'))bad('map card without its badge',st+' '+nm);
-    if((hd?.querySelector('.plan-card-lines')?.children.length||0)>3)bad('map card head over three lines',st+' '+nm);
+    // Vendors have separate type and location rows. Opening status is the only optional fourth row.
+    {const lines=hd?.querySelector('.plan-card-lines');
+     if(lines?.querySelector(':scope>.plan-vendor-type')){
+      if(!lines.querySelector(':scope>strong:first-child + .plan-vendor-type + .plan-card-level:nth-child(3)')||lines.children.length>4||
+         (lines.children.length===4&&!lines.lastElementChild.matches('.plan-card-third:not(.plan-vendor-type)')))bad('map vendor header structure',st+' '+nm);
+     }else if(lines?.children.length>3)bad('map card head over three lines',st+' '+nm)}
     {const l_=hd?.querySelector('.plan-card-lines'),b_=hd?.firstElementChild;if(l_&&b_&&l_.children.length===1){const lr=l_.getBoundingClientRect(),br=b_.getBoundingClientRect();if(lr.height<br.height&&Math.abs((lr.top+lr.bottom)-(br.top+br.bottom))/2>.5)bad('one-line card head off the badge centreline',st+' '+nm)}}   // owner 2026-12-18
     for(const sc of secs)if(sc.children.length!==2||!sc.firstElementChild.matches('.plan-card-h'))bad('map card section not headline + one body',st+' '+nm);
     const dv=[...c.querySelectorAll('*')].filter(e=>{const k=getComputedStyle(e);return parseFloat(k.borderTopWidth)>0&&k.borderTopStyle!=='none'&&e.getBoundingClientRect().width>40}).length;
@@ -1152,7 +1157,8 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   for(const lang of ['en','fr'])if(!fragment.querySelector('[lang="'+lang+'"]')?.textContent.includes('JavaScript'))bad('missing no-script message',lang);
   if($('rrStartupReload')?.dataset.rrFr!=='Recharger')bad('French reload button missing','');
   out.counts['startup fallback translations checked']=3;
-  const left=new Map(),look=(t,lab)=>{t=t&&t.replace(/\u00ad/g,'');if(t)mix(t,lab);if(!t||!/[A-Za-z]{3}/.test(t)||rrFrenchText(t)!==t)return;let r=' '+t+' ';for(const n of sorted)if(r.includes(n))r=r.split(n).join(' ');
+  const left=new Map(),look=(t,lab)=>{t=t&&t.replace(/\u00ad/g,'');if(t)mix(t,lab);if(t==='Bureau de change')return; // French currency exchange counter
+   if(!t||!/[A-Za-z]{3}/.test(t)||rrFrenchText(t)!==t)return;let r=' '+t+' ';for(const n of sorted)if(r.includes(n))r=r.split(n).join(' ');
    const w=(r.match(/\p{L}[\p{L}'’-]{2,}/gu)||[]).filter(x=>!SAME.has(x.toLowerCase()));if(w.length&&!left.has(t))left.set(t,lab)};
   const sweep=lab=>{rrLocalizeSubtree(document.body);const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
    while(n=tw.nextNode()){const el=n.parentElement;if(!el||el.closest('script,style,svg,noscript')||el.dataset?.rrFr)continue;look((rrEnglishText.get(n)??n.nodeValue).replace(/\s+/g,' ').trim(),lab)}
@@ -1244,7 +1250,10 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     const last=n.at(-1),b0=[ink(last.querySelector('.jt-station'),'H'),...clockInk(last.querySelector('.jt-time'))].filter(Boolean);
     if(!t0.length||!b0.length||!h0.length){bad('Journey details: missing clock ink',lab);return}
     const top=Math.min(...t0.map(x=>x.cap))-T.top,bottom=T.bottom-Math.max(...b0.map(x=>x.base+x.desc/2)),heroTop=Math.min(...h0.map(x=>x.cap))-H.top;
-    if(Math.abs(top-bottom)>2||Math.abs(top-heroTop)>2)bad('Journey details: timeline card top and bottom gaps uneven',lab+': top '+top.toFixed(1)+', bottom '+bottom.toFixed(1)+', summary top '+heroTop.toFixed(1))
+    // A revised summary uses its own inset. Measure the first visible element, including the box for inline revisions.
+    const revised=hero.querySelector('.time-delayed'),inset=parseFloat(getComputedStyle(hero).getPropertyValue('--inner-pad'));
+    const firstEdge=revised?Math.min(heroTop,...[...hero.querySelectorAll('.retime-box')].map(el=>el.getBoundingClientRect().top-H.top)):heroTop;
+    if(Math.abs(top-bottom)>2||(revised?(!Number.isFinite(inset)||Math.abs(firstEdge-inset)>2):Math.abs(top-heroTop)>2))bad('Journey details: timeline card top and bottom gaps uneven',lab+': top '+top.toFixed(1)+', bottom '+bottom.toFixed(1)+', summary top '+heroTop.toFixed(1))
     /* time, dot, station name and platform share one centreline: the centre of the capitals on the first line (owner 2026-12-15) */
     const capMid=(el,ch)=>{const s=getComputedStyle(el);cv.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const m=cv.measureText(ch);const g=document.createRange();g.selectNodeContents(el);const l=[...g.getClientRects()].find(x=>x.height>0);return l?l.top+(l.height-(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent))/2+m.fontBoundingBoxAscent-m.actualBoundingBoxAscent/2:null};
     for(const r of n){const p=r.querySelector('.jt-plat'),pe=p&&([...p.querySelectorAll('.pl-long,.pl-short,span')].find(e=>e.offsetParent&&e.textContent.trim())||p),d=r.querySelector('.jt-dot')?.getBoundingClientRect();
@@ -1470,7 +1479,16 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     const st=[...rrPlans.keys()][1]||LABELS[0];setViewMode('departures');setCurrentStation(st);scan();
     const r=[...document.querySelectorAll('#board .trainrow')].find(r=>r.querySelector('.row-time .time-delayed')&&r.querySelector('.platform .rr-plat-delayed'))||[...document.querySelectorAll('#board .trainrow')].find(r=>r.querySelector('.row-time .time-delayed'));if(r){r.click();scan()}
     const [p1,p2]=[...rrPlans.keys()];for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,6)){setViewMode('journeys');chooseJourney(j);scan()}
-    setViewMode('departures');setCurrentStation(st);for(const t of upcoming(st).filter(t=>!t.bus&&t.platforms?.[st]).slice(0,4)){fillRouteInfo(t.type,t.network,t.line,st);scan();if(document.querySelector('.route-dep-plat .rr-plat-delayed'))break}}
+    setViewMode('departures');setCurrentStation(st);for(const t of upcoming(st).filter(t=>!t.bus&&t.platforms?.[st]).slice(0,4)){fillRouteInfo(t.type,t.network,t.line,st);scan();if(document.querySelector('.route-dep-plat .rr-plat-delayed'))break}
+    // The next four mainline departures may have no local or regional route panel.
+    if(!seen['platform in route-dep-plat']){
+     window.rrPlatformChangedFrom=(t,s)=>t.platforms?.[s]&&String(t.platforms[s])!=='7'?'7':'';
+     for(const city of ['Peiting Central','Mapleriver Central','Hiltsbury']){
+      setCurrentStation(city);
+      for(const t of upcoming(city).filter(t=>!t.bus&&t.platforms?.[city]&&['Local','Regio'].includes(t.type)).slice(0,8)){
+       fillRouteInfo(t.type,t.network,t.line,city);scan();if(seen['platform in route-dep-plat'])break}
+      if(seen['platform in route-dep-plat'])break}
+    }}
    finally{window.rrPlatformChangedFrom=keepP;for(const [t,s0] of marked)t.status=s0;rrDelayCache.clear?.();setViewMode('departures');setCurrentStation(st0)}
    // (the phone's train details stack the platform pair, so it is one line on wider screens only)
    for(const w of ['platform in platform',...(innerWidth>750?['platform in infoval']:[]),'platform in jt-plat','platform in route-dep-plat','time in depart-time'])if(!seen[w])bad('one-line changed value: a place went unmeasured',w);
