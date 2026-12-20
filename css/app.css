@@ -2423,6 +2423,8 @@ body{font-size:14px}
 :root[data-theme="dark"] .rr-oao-logo{background-image:var(--rr-oao-logo-dark)}
 #rrLogoShelf{position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;opacity:0}   /* operator logos fetched at page open (rrWarmOperatorLogos) */
 #rrLogoShelf i{display:block;width:1px;height:1px;background:center/contain no-repeat}
+#rrLogoShelf i:first-child{background-image:var(--rr-oao-logo-light)}   /* here, not inline: url() in the custom property resolves against this stylesheet (/rr/assets), an inline style against the page (the site root: 404) */
+#rrLogoShelf i:last-child{background-image:var(--rr-oao-logo-dark)}
 .station-mainline-services .rr-service-identity,.station-svc .rr-service-identity{   /* every Services row: one logo column, names in one line (owner 2026-12-17) */
  display:grid;grid-template-columns:1.45em minmax(0,1fr);text-align:start;width:100%;
 }
