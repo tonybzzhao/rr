@@ -1675,7 +1675,6 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .plan-track{fill:none;stroke:var(--ink-soft);stroke-width:1.4px;stroke-linecap:round}
 .plan-tunnel{stroke-dasharray:6 4}
 .plan-platform{fill:var(--surface);stroke:var(--stroke-strong);stroke-width:1px}
-.plan-platform.is-focus{fill:color-mix(in srgb,var(--ink-strong) 12%,var(--surface));stroke:var(--ink-strong);stroke-width:1.5px}   /* neutral, as every highlight on the map (owner 2026-12-18) */
 .plan-area{stroke:var(--stroke-strong);stroke-width:1px}
 .plan-open-edge{fill:none;stroke:var(--stroke-strong);stroke-width:2px;stroke-linejoin:round}   /* the outer half shows: the 1 px area outline, round the whole connected space */
 #planWorld .plan-open-fill{stroke:none}
@@ -1843,7 +1842,6 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 #planLabels .plan-poi svg,#planLabels .plan-conn svg,#planLabels .plan-link svg,#planLabels .plan-poi .fac-rr{color:var(--wayfind-on)}
 #planLabels .plan-entrance rect{fill:var(--wayout)}
 #planLabels .plan-entrance svg{color:var(--wayout-on)}
-#planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect{stroke:var(--ink-strong);stroke-width:2.5px}
 #planLabels .plan-poi:focus-visible rect,#planLabels .plan-conn:focus-visible rect,#planLabels .plan-face:focus-visible rect{stroke:var(--focus-ring);stroke-width:3px}
 #planLabels .plan-conn-label,#planLabels .plan-entrance-label{fill:var(--ink-strong);font-size:var(--fs-caption);font-weight:var(--fw-bold)}
 #planLabels .plan-entrance{cursor:pointer}
@@ -1866,7 +1864,6 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 #planLabels .plan-status{stroke:var(--surface);stroke-width:1.5px}
 #planLabels .plan-status.is-out{fill:var(--status-cancelled)}
 #planLabels .plan-status.is-ok{fill:var(--status-on-time)}
-#planLabels .plan-link.is-focus rect{stroke:var(--ink-strong);stroke-width:2.5px}
 .station-picto-grid .facility .fac-count.is-out{color:var(--status-cancelled)}
 .station-picto-grid .facility .fac-count.is-partial{color:var(--status-expected)}
 .plan-dir .plan-dir-faces+.rr-card-sub{border-top:1px solid var(--stroke);padding-top:14px!important;margin-top:14px!important}
@@ -1881,7 +1878,6 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 /* the marker in focus grows rather than taking an outline: one solid plate, as a sign (owner 2026-12-17) */
 /* (the growth itself is in station-maps.js, RR_PLAN_FOCUS_GROW: the whole marker scales, pictogram and number included;
    a platform's badges sit side by side in one sign, so the platform itself is highlighted instead) */
-#planLabels .plan-face.is-focus rect,#planLabels .plan-poi.is-focus rect,#planLabels .plan-conn.is-focus rect,#planLabels .plan-link.is-focus rect{stroke:none}
 /* Map and facilities (owner 2026-12-17 "uniform item UI design"): every item row in the card is the site's list row, the one
    Services and Onward travel use - a 24 px pictogram at the card's edge, the name 10 px after it, bold body text, a caption
    line under it, the status light at the row's end. Category chips (db.info) filter the facility groups. */
@@ -1960,7 +1956,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .plan-poi-chip.is-access,.plan-poi-chip.is-access>svg{color:var(--wayfind-on)!important}   /* the plate owns its glyph's white, whatever row it sits in (light mode drew it in the row's ink) */
 .plan-poi-chip.is-own{background:none;overflow:hidden;border-radius:calc(var(--badge-h)*6/22)}   /* a statutory green sign keeps its own plate, cut to the badges' corner (owner 2026-12-18) */.plan-poi-chip.is-own svg{width:100%;height:100%}
 .plan-poi-chip.is-rr{background:var(--rr)}
-.plan-poi-chip.is-rr svg{width:calc(var(--badge-h)*17.5/22);height:calc(var(--badge-h)*8.1/22);color:var(--wayfind-on)}   /* as the map plate: mark 17.5 of 22, the pictograms' 80 % frame (owner 2026-12-18 'too small') */
+.plan-poi-chip.is-rr svg{width:calc(var(--badge-h)*var(--plate-span)/22);height:calc(var(--badge-h)*var(--plate-span)/22);color:var(--wayfind-on)}   /* as the map plate: use the shared logo span */
 .plan-lv-chip{background:var(--rr-tray);color:var(--ink)}
 .plan-exit-chip{display:inline-flex;gap:calc(var(--badge-h)*2/22);padding:0 calc(var(--badge-h)*3/22);background:var(--wayout);color:var(--wayout-on)}
 .plan-exit-chip svg{width:calc(var(--badge-h)*18/22);height:calc(var(--badge-h)*18/22)}
@@ -2030,7 +2026,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .station-picto-grid .fac-plate.is-sec{color:var(--plate-sec-on)!important}
 .station-picto-grid .fac-plate.is-access{color:var(--wayfind-on)!important}
 .station-picto-grid .fac-plate>svg{color:inherit!important;width:calc(var(--badge-h)*18/22)!important;height:calc(var(--badge-h)*18/22)!important}
-.station-picto-grid .fac-plate.is-rr>svg{color:var(--wayfind-on)!important;width:calc(var(--badge-h)*17.5/22)!important;height:calc(var(--badge-h)*8.1/22)!important}
+.station-picto-grid .fac-plate.is-rr>svg{color:var(--wayfind-on)!important;width:calc(var(--badge-h)*var(--plate-span)/22)!important;height:calc(var(--badge-h)*var(--plate-span)/22)!important}
 .station-picto-grid .fac-plate.is-own>svg{width:100%!important;height:100%!important}
 .station-picto-grid .facility .fac-plate.is-access svg,.station-picto-grid.fac-located .facility .fac-plate.is-access svg,.station-picto-grid .facility .fac-access svg,.station-picto-grid.fac-located .facility .fac-access svg{width:calc(var(--row-icon)*36/40)!important;height:calc(var(--row-icon)*36/40)!important}
 /* departure cards (owner 2026-12-17): time, destination and platform share one 22 px line box - the train badge's height - so
@@ -2146,18 +2142,19 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 /* a shop or food unit is its business's marker: tappable, and outlined when its card is open (owner 2026-12-17) */
 #planWorld .plan-biz{cursor:pointer;pointer-events:auto}
 #planWorld .plan-biz:hover,#planWorld .plan-biz:focus-visible{stroke:var(--ink-strong);stroke-width:2px;outline:none}
-#planWorld .plan-biz.is-focus{fill:color-mix(in srgb,var(--ink-strong) 12%,var(--surface));stroke:var(--ink-strong);stroke-width:2px}
 /* a divider only ever sits between two blocks (owner 2026-12-18 "fix redundant dividers"): the first block of a panel has none */
 .fac-detail>:is(.fac-locs,.fac-hours,.fac-vendors):first-child{margin-top:0;padding-top:0;border-top:0}
 
-/* the exit card's "Leads to" list stacks as every list (owner 2026-12-18 "same stack spacing rule for no-icon items"): each row the
-   badge's height whether or not it has a pictogram, two lines when a name wraps, 10 px between rows */
-.plan-card-sec>.plan-exit-to{row-gap:10px}
-.plan-card-sec>.plan-exit-to li{min-height:var(--badge-s-h);align-items:center}
-/* row types (owner 2026-12-18): compact - no icon, the row is its one text line (16 px); standard and wide carry an icon.
-   Every type keeps the stack's one 10 px gap, so a list of mixed rows spaces evenly from edge to edge */
-.plan-card-sec>.plan-exit-to li:not(:has(>.plan-poi-chip)){min-height:0;line-height:16px}
+/* Exit cards. Group adjacent text lines on the 6px caption rhythm.
+   A badge starts a standard row. Allow the full 10px at either edge. */
+.plan-card-sec>.plan-exit-to{row-gap:0}
+.plan-card-sec>.plan-exit-to li{min-height:0;line-height:16px;align-items:center}
+.plan-card-sec>.plan-exit-to li.has-badge{min-height:var(--badge-s-h)}
+.plan-card-sec>.plan-exit-to li+li{margin-block-start:6px}
+.plan-card-sec>.plan-exit-to li.has-badge+li,
+.plan-card-sec>.plan-exit-to li+li.has-badge{margin-block-start:calc(2 * var(--row-pad,5px))}
 .plan-card-sec>.plan-exit-to li>.plan-poi-chip{--badge-h:var(--badge-s-h);flex:none}
+.plan-card-sec>.plan-exit-to li>span:last-child{min-width:0;overflow-wrap:anywhere}
 
 /* a business's badge in its facility's list (owner 2026-12-18): the list's row icon size and gap, as every row with an icon */
 .fac-detail .fac-vendor{grid-template-columns:var(--row-icon) minmax(0,1fr);column-gap:var(--row-icon-gap)}
@@ -2188,7 +2185,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .trainrow .row-via{line-height:14px;padding-block:1px}
 /* one icon, wherever it is shown (owner 2026-12-18 "make sure list icons sync map icons ... same appearance, size"): the map's
    proportions - pictogram 20 of the plate's 22, corner 6 of 22 - in every list row, onward row, card and vendor badge; RR
-   Services (17.5) and the signs with their own plate keep theirs, as on the map; a list icon is 24 px, a map marker's size at
+   Services and the signs with their own plate keep theirs, as on the map; a list icon is 24 px, a map marker's size at
    its normal zoom */
 .plan-poi-chip:not(.is-rr):not(.is-own)>svg,.station-conn-icon.plan-poi-chip:not(.is-rr):not(.is-own)>svg{width:calc(var(--badge-h)*20/22);height:calc(var(--badge-h)*20/22)}
 .station-picto-grid.fac-located .facility .plan-poi-chip{--badge-h:var(--row-icon)}
@@ -2265,3 +2262,144 @@ input[type=search]::-webkit-search-cancel-button{display:none}
  #detailsBody .stop-list>.stop>.jt-plat .pl-short{display:inline-flex!important;align-items:center}
  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat :is(.pl-word,.pl-num){text-box:trim-both cap alphabetic}
 }
+
+#planWorld .native-core { fill:color-mix(in srgb,var(--ink) 19%,var(--surface));stroke:var(--stroke-strong);stroke-width:.65px;pointer-events:none }
+#planWorld .native-tread,#planWorld .native-gate,#planWorld .native-column,#planWorld .native-stripe {fill:var(--stroke-strong);stroke:none}
+#planWorld .native-grove {fill:color-mix(in srgb,var(--rr) 20%,var(--map-land));stroke:none}
+#planWorld .native-mews {fill:var(--surface);stroke:none}
+#planWorld .native-towers { fill:color-mix(in srgb,var(--ink) 10%,transparent);stroke:none }
+#planWorld .native-median,#planWorld .native-trees { fill:color-mix(in srgb,var(--rr) 20%,var(--map-land));stroke:none }
+#planWorld .native-walks { fill:var(--surface);stroke:none;pointer-events:none }
+
+.map-container .plan-scale.plan-no-credit{bottom:var(--rr-gutter);left:var(--rr-gutter)}
+#planWorld .native-tramrail {fill:var(--stroke-strong)}
+#planWorld .native-quay,#planWorld .native-tramstop {fill:var(--surface);stroke:var(--stroke-strong);stroke-width:.7px;vector-effect:non-scaling-stroke}
+#planWorld .native-walk{fill:var(--surface)}
+#planWorld .native-landing{fill:var(--wayfind)}
+#planWorld [class*="native-"]{pointer-events:none}
+#planWorld .native-stripe {fill:color-mix(in srgb,#5196aa 56%,transparent)}
+/* Structural columns in the active hall */
+#planWorld .native-column{fill:color-mix(in srgb,var(--ink) 8%,transparent);stroke:color-mix(in srgb,var(--ink) 27%,transparent);stroke-width:.85px;vector-effect:non-scaling-stroke}
+#planWorld :is(.native-masonry,.native-pavilion,.native-glazing,.native-post,.native-awning){pointer-events:none}
+#planWorld .native-masonry{fill:color-mix(in srgb,#ae8051 71%,var(--ink));fill-rule:evenodd}
+#planWorld .native-pavilion{fill:color-mix(in srgb,#cc934f 16%,transparent)}
+#planWorld .native-post{fill:color-mix(in srgb,#ae8051 60%,var(--ink))}
+#planWorld .native-glazing,#planWorld .native-awning{fill:color-mix(in srgb,#5196aa 73%,var(--surface));fill-rule:evenodd}
+/* The same square artwork frame on signs, in details and throughout the directory.
+   Use the viewBox, never the legacy padding of the standalone RR logo. */
+body :is(#detail,.station-picto-grid,.plan-card,.fac-detail-icon,.fac-search-results,.station-facilities) .plan-poi-chip[style*="plate-span"]>svg{
+ width:calc(var(--badge-h)*var(--plate-span)/22)!important;height:calc(var(--badge-h)*var(--plate-span)/22)!important;
+ padding:0!important; margin:0!important;max-width:none;max-height:none;display:block;flex:none}
+body .plan-poi-chip.is-rr>svg.fac-rr,#planLabels .plan-poi.is-rr>svg.fac-rr{color:var(--wayfind-on)!important;padding:0!important}
+#planLabels .plan-poi>rect:first-child{rx:6px;ry:6px}
+
+#planWorld .plan-bridge-casing{stroke:color-mix(in srgb,var(--ink) 30%,var(--map-land))}
+#planLabels .plan-road-letter {pointer-events:none}
+#planLabels .plan-road-letter circle {fill:var(--wayfind);stroke:var(--wayfind-on);stroke-width:1}
+#planLabels .plan-road-letter text {stroke:none;fill:var(--wayfind-on);font-weight:700;font-size:12px}
+
+#map.plan-on :is(#stationLayer,#labelLayer,#localColours,#trainFerryPaths,.rail){display:none}
+#map.plan-on #planWorld{opacity:1!important}
+
+#planWorld .plan-surr-park{fill:color-mix(in srgb,var(--rr) 15%,var(--map-land))}
+#planWorld .plan-surr-building{fill:color-mix(in srgb,var(--ink) 12%,var(--map-land))}
+#planWorld .native-walks{stroke:color-mix(in srgb,var(--ink) 13%,var(--surface));stroke-width:.5px;vector-effect:non-scaling-stroke;paint-order:stroke fill;fill:var(--surface)}
+#planWorld .native-square{fill:color-mix(in srgb,var(--ink) 6%,var(--surface));stroke:none}
+#planWorld .native-drive{fill:color-mix(in srgb,var(--ink) 9%,var(--surface));stroke:none}
+#planWorld .native-crossing{fill:color-mix(in srgb,var(--ink) 24%,var(--surface));stroke:none}
+#planWorld .native-promenade{fill:var(--surface);stroke:none}
+
+#planWorld .native-ribbon{fill:color-mix(in srgb,#6594a9 64%,var(--surface));fill-rule:evenodd}
+#planWorld .native-aisle{fill:color-mix(in srgb,var(--surface) 22%,transparent)}
+#planWorld :is(.native-aisle,.native-ribbon,.native-seating,.native-planter){stroke:none}
+#planWorld .native-desk{fill:color-mix(in srgb,#6594a9 52%,var(--surface));stroke:var(--stroke-strong);stroke-width:.8px;vector-effect:non-scaling-stroke}
+#planWorld .native-seating{fill:color-mix(in srgb,var(--ink) 32%,transparent)}
+#planWorld .native-planter{fill:color-mix(in srgb,var(--rr) 27%,var(--map-land))}
+#planWorld .native-roadpaint{fill:color-mix(in srgb,var(--ink) 42%,var(--surface));stroke:none}
+
+#planWorld .plan-surr {
+ --district:#f1efe9;--street:#fff;--lane:#fcfbf8;--kerb:#d7d4ca;--paving:#e6e3da;
+ --facade:#e0ded7;--edge:#cecac1;--upper:#d0cfc7;--garden:#d6e7d9;--walk:#faf7ef;
+ --jetty:#e6e0d1;--stone:#b9af9e;--inlet:#cfe4ef;--mark:#c5c0b5
+}
+:root[data-theme="dark"] #planWorld .plan-surr {
+ --district:#25272a;--street:#47494d;--lane:#3d4043;--kerb:#525559;--paving:#303336;
+ --facade:#323538;--edge:#404346;--upper:#42464a;--garden:#203d32;--walk:#3b3c3b;
+ --jetty:#59564e;--stone:#817c70;--inlet:#122632;--mark:#818481
+}
+#planWorld .plan-surr .plan-surr-ground{fill:var(--district)}
+#planWorld .plan-surr .plan-water:not(.plan-surr-stream){fill:var(--inlet)}
+#planWorld .plan-surr .plan-surr-stream{stroke:var(--inlet)}
+#planWorld .plan-surr .plan-surr-park{fill:var(--garden)}
+#planWorld .plan-surr .plan-surr-building{fill:var(--facade);stroke:var(--edge);stroke-width:.68px;vector-effect:non-scaling-stroke}
+#planWorld .plan-surr .plan-street-casing{stroke:var(--kerb)}
+#planWorld .plan-surr .plan-street{stroke:var(--street)}
+#planWorld .plan-surr .plan-street-small{stroke:var(--lane)}
+#planWorld .plan-surr :is(.native-mews,.native-walks){fill:var(--walk)}
+#planWorld .plan-surr :is(.native-pavement,.native-esplanade){fill:var(--paving);stroke:none}
+#planWorld .plan-surr .native-pier{fill:var(--jetty);stroke:var(--stone);stroke-width:.85px;vector-effect:non-scaling-stroke}
+#planWorld .plan-surr :is(.native-pontoon,.native-quayedge){fill:var(--stone)}
+#planWorld .plan-surr .native-beacon{fill:var(--walk)}
+#planWorld .plan-surr .native-crosswalk{fill:var(--mark)}
+#planWorld .plan-surr .native-roof{fill:var(--upper);opacity:.56}
+#planWorld .plan-surr .native-towers{fill:var(--upper)}
+#planWorld .plan-surr .native-median{fill:color-mix(in srgb,var(--rr) 24%,var(--garden))}
+#planLabels .plan-place[data-road]{fill:#615f5a;stroke:#fffefa;stroke-width:3px;font-weight:500}
+:root[data-theme="dark"] #planLabels .plan-place[data-road]{fill:#e2e2df;stroke:#333639}
+
+#planWorld .plan-surr .native-quaywalk{fill:var(--walk)}
+#planWorld :is(.plan-forecourt,.native-square){fill:#eee9df;stroke:none}
+#planWorld .native-courtbed{fill:#cfdfd0;stroke:none}
+#planWorld .native-walks,#planWorld .native-promenade{fill:#fffdf8;stroke:#dad4ca;stroke-width:.6px;vector-effect:non-scaling-stroke;paint-order:stroke fill}
+#planWorld .native-drive{fill:#dedbd4}
+:root[data-theme="dark"] #planWorld :is(.plan-forecourt,.native-square){fill:#323131}
+:root[data-theme="dark"] #planWorld .native-courtbed{fill:#243f34}
+:root[data-theme="dark"] #planWorld :is(.native-walks,.native-promenade){fill:#474542;stroke:#514f4a}
+:root[data-theme="dark"] #planWorld .native-drive{fill:#414448}
+#planLabels .plan-place[data-rank="main"]{font-weight:600}
+#planLabels .plan-place[data-rank="local"]{font-weight:400}
+/* Indoor contrast is independent of the street. Keep sign colours and the neutral focus. */
+#planWorld .plan {
+ --inside-floor:#f7efdf; --inside-open:#fffbf2; --inside-wall:#968a7b; --inside-edge:#c9beae;
+ --inside-room:#e8e4de; --inside-shop:#d8e3ed; --inside-food:#d4e8df; --inside-service:#e6dff0;
+ --inside-trim:#7c98a4; --inside-riser:#b7b3aa; --inside-step:#706e68; --inside-band:#c89f41;
+}
+:root[data-theme="dark"] #planWorld .plan {
+ --inside-floor:#39342e; --inside-open:#454037; --inside-wall:#998e7c; --inside-edge:#6e665c;
+ --inside-room:#343534; --inside-shop:#293e50; --inside-food:#234339; --inside-service:#41394f;
+ --inside-trim:#82a7b8; --inside-riser:#605d56; --inside-step:#c4bbae; --inside-band:#d3ac5a;
+}
+#planWorld .plan :is(.plan-building,.plan-concourse,.plan-underpass,.plan-footbridge,.plan-mezzanine){fill:var(--inside-floor)}
+#planWorld .plan .plan-open-edge{stroke:var(--inside-wall);stroke-width:2.3px}
+#planWorld .plan .plan-room{fill:var(--inside-room);stroke:var(--inside-edge)}
+#planWorld .plan .plan-biz:not(:hover):not(:focus-visible){stroke:var(--inside-edge);stroke-width:.85px;stroke-linejoin:round}
+#planWorld .plan .plan-unit-shop{fill:var(--inside-shop)}
+#planWorld .plan .plan-unit-food{fill:var(--inside-food)}
+#planWorld .plan .plan-unit-service{fill:var(--inside-service)}
+#planWorld .plan :is(.inside-floor,.inside-vestibule,.inside-door){fill:var(--inside-open);stroke:none}
+#planWorld .plan .inside-wall{fill:var(--inside-wall);opacity:.72}
+#planWorld .plan .inside-glass{fill:var(--inside-trim)}
+#planWorld .plan .inside-counter{fill:var(--inside-wall);opacity:.46}
+#planWorld .plan .inside-inlay{fill:var(--inside-edge);opacity:.5}
+#planWorld .plan .inside-safety{fill:var(--inside-band);opacity:.78}
+#planWorld .plan .native-well{fill:var(--inside-riser);stroke:var(--inside-step);stroke-width:.8px}
+#planWorld .plan :is(.native-tread,.native-gate,.inside-balustrade){fill:var(--inside-step);stroke:none}
+#planWorld .plan .inside-liftwell{fill:var(--inside-open);stroke:var(--inside-step);stroke-width:.55px;vector-effect:non-scaling-stroke}
+#planWorld .plan .native-aisle{fill:var(--inside-open);opacity:.38}
+#planWorld .plan .native-seating{fill:var(--inside-step);opacity:.71}
+#planWorld .plan .native-column{fill:var(--inside-edge);stroke:var(--inside-wall)}
+#planWorld .plan .native-ribbon{fill:var(--inside-trim);opacity:.77}
+/* Quiet context for the underground interchange. */
+#planWorld .plan .plan-veil{fill:#625f58;fill-opacity:.57}
+:root[data-theme="dark"] #planWorld .plan .plan-veil{fill:#090b0c;fill-opacity:.64}
+#planWorld .plan-surr .native-skylight{fill:#b7c9cc}
+:root[data-theme="dark"] #planWorld .plan-surr .native-skylight{fill:#526166}
+#planWorld .plan-surr .native-masonryBlock{fill:#d8cbbc;stroke:#c1b6a6;stroke-width:.65px;vector-effect:non-scaling-stroke}
+#planWorld .plan-surr .native-ridge{fill:#c1b09f}
+:root[data-theme="dark"] #planWorld .plan-surr .native-masonryBlock{fill:#443e39;stroke:#574f46}
+:root[data-theme="dark"] #planWorld .plan-surr .native-ridge{fill:#594f46}
+#planWorld .plan-surr .native-carriageway{fill:var(--street);stroke:var(--kerb);stroke-linejoin:round;stroke-width:.95px;vector-effect:non-scaling-stroke}
+
+.station-link.rr-bus-map-link{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.17em;white-space:normal;overflow-wrap:anywhere}
+
+.plan-levels button{flex-shrink:0}
