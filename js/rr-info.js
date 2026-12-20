@@ -405,7 +405,7 @@ function rrEarlierLabel(open,n){
  const a=open?['Hide earlier','Masquer les','stops','arrêts']:[n+' earlier',n+' arrêts','stops','précédents'];
  return `<span data-rr-fr="${a[1]}">${a[0]}</span> <span class="rr-fold-tail"><span data-rr-fr="${a[3]}">${a[2]}</span>${RR_DISCLOSURE_CHEVRON}</span>`;
 }
-function rrIndoorView(){return typeof rrPlanPxPerKm==='function'&&rrPlanPxPerKm()>=RR_PLAN_SHOW_PX_PER_KM}
+function rrIndoorView(){return typeof rrPlanPxPerKm==='function'&&rrPlanMode&&rrPlanPxPerKm()>=RR_PLAN_SHOW_PX_PER_KM}
 function rrTubeRow(name){
  const link=rrProposedMetro[S.get(name)?.station_id];if(!link)return '';
  const [city,system,lines,,stop]=link,n=lines.length,place=stop?stop+' · ':'';
