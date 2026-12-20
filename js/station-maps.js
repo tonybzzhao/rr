@@ -509,9 +509,11 @@ const rrPlanInk=(()=>{const c=document.createElement('canvas').getContext('2d'),
   v={x:+((m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2).toFixed(2),y:+((m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2).toFixed(2)};seen.set(k,v);return v}})();
 const rrPlanFs=tok=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue(tok))||11;
 function rrPlanBadgeText(parent,t,cx,cy,size,cls,ls=0){const o=rrPlanInk(t,size,ls);const e=se('text',{x:cx+o.x,y:cy+o.y,...(cls?{class:cls}:{}),...(ls?{'letter-spacing':ls}:{})});e.textContent=t;parent.append(e);return e}
-// the level chip with the level's name - or, for one place of a facility found in several, where that place is (its `where`)
-function rrPlanLevelLine(l,p,where){const nm=p?.level_names?.[l]?.[0]||(l===0?'Street level':'');
- return `<span class="plan-card-level"><span>${where?rrPlanFr(where[0],where[1]):rrPlanT(nm)}</span>${rrPlanLevelBadge(l)}</span>`}   // text, then its level (owner 2026-12-17 "unify: text then level badge")
+// Only a visible location takes a slot before the level badges.
+function rrPlanLevelLine(l,p,where){
+ const multi=Array.isArray(l);
+ const nm=where?rrPlanFr(...where):multi?'':rrPlanT(p?.level_names?.[l]?.[0]||(l===0?'Street level':''));
+ return `<span class="plan-card-level">${nm?.trim()?`<span>${nm}</span>`:''}${multi?rrPlanLevelBadges(l):rrPlanLevelBadge(l)}</span>`}
 // a way out's name: "Way out 5" at a large station (numbered), "Way out, Station Road" (aria) at a small one (owner 2026-12-17)
 const rrPlanExitName=q=>q.exit!=null?rrPlanFr(`Way out ${q.exit}`,`Sortie ${q.exit}`):q.street?rrPlanFr(`Way out, ${q.street}`,`Sortie, ${q.street}`):rrPlanFr('Way out','Sortie');
 // the card's title: the number at a large station; at a small one just "Way out", its street on the line under (owner 2026-12-17)
@@ -806,7 +808,7 @@ function rrPlanPoiCard(name,poi){
  const at=rrPlanLocs(name,fac).indexOf(poi),st=hours?rrOpenStatus(hours):null,out=rrPlanLocOut(name,fac,at);
  rrPlanFocus={station:name,fac:fac,at};   // this place alone is highlighted
  rrPlanShowCard(rrPlanCardHtml({badge:poi.vendor?rrPlanVendorBadge(poi,fac):rrPlanChip(fac),title:poi.vendor||rrPlanT(pictoLabel(fac)),
-  where:poi.vendor?`<span class="plan-card-third plan-vendor-type">${poi.kind?rrPlanFr(...poi.kind):rrPlanT(pictoLabel(fac))}</span>${rrPlanLevelLine(poi.level,rrPlans.get(name),poi.where)}`:poi.levels?`<span class="plan-card-level"><span>${poi.where?rrPlanFr(poi.where[0],poi.where[1]):''}</span>${rrPlanLevelBadges(poi.levels)}</span>`:rrPlanLevelLine(poi.level,rrPlans.get(name),poi.where),
+  where:poi.vendor?`<span class="plan-card-third plan-vendor-type">${poi.kind?rrPlanFr(...poi.kind):rrPlanT(pictoLabel(fac))}</span>${rrPlanLevelLine(poi.level,rrPlans.get(name),poi.where)}`:rrPlanLevelLine(poi.levels??poi.level,rrPlans.get(name),poi.where),
   third:out?rrPlanOutLine():st?rrPlanOpenLine(hours):'',h:!out&&st?rrPlanFr('Opening hours','Horaires d’ouverture'):'',body:!out&&st?rrPlanHoursBody(hours):''}),[poi.x,poi.y]);
  rrDrawPlans();
 }
