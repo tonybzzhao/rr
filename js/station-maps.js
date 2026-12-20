@@ -55,9 +55,7 @@ function rrPlanAt(px,py){
  return null;
 }
 const rrPlanAtCentre=()=>rrPlanAt(W/2,H/2);
-/* Plan mode: the deeper zoom exists only after entering a station plan - "Station map", or zooming in past the network's
-   deepest zoom over a mapped station. Leaving the plan (the close button, or panning off it) ends it, so the
-   rest of the map keeps the network's own deepest zoom and every check of it is unchanged. */
+// Only explicit station actions open a district. Zoom stays within the active map.
 let rrPlanMode=false;
 const rrNetMaxZoom=rrMaxZoom;
 rrMaxZoom=function(){return rrPlanMode?Math.max(rrNetMaxZoom(),RR_PLAN_PX_PER_KM/(RR_UNITS_PER_KM*(fit||1))):rrNetMaxZoom()};
@@ -67,14 +65,9 @@ rrMaxZoom=function(){return rrPlanMode?Math.max(rrNetMaxZoom(),RR_PLAN_PX_PER_KM
 function rrPlanMinFactor(factor,from=zoom){
  const at=rrPlanMode&&factor<1&&(rrPlanHere||rrPlanAtCentre()),zf=at&&rrPlanZoomLimit(at);
  return zf?Math.max(factor,Math.min(1,zf/from)):factor}
-/* Phones keep the route map and the station map apart (owner 2026-12-18 "you can still zoom in out from route map to station map"):
-   a station map opens only from its station's button and closes only with ✕; zooming never crosses between the two. */
-const rrPlanZoomEntry=()=>rrPlans.size&&!matchMedia('(max-width:750px)').matches;
 {const base=rrSetMapScale;rrSetMapScale=function(factor,px=W/2,py=H/2,...rest){
- if(!rrPlanMode&&rrPlanZoomEntry()&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(px,py))rrPlanMode=true;
  return base(rrPlanMinFactor(factor),px,py,...rest)}}
 {const base=rrAnimateZoom;rrAnimateZoom=function(factor,x=W/2,y=H/2){
- if(!rrPlanMode&&rrPlanZoomEntry()&&factor>1&&zoom>=rrNetMaxZoom()*.98&&rrPlanAt(x,y))rrPlanMode=true;
  factor=rrPlanMinFactor(factor,rrZoomMotion?.target??zoom);
  if(factor===1&&!rrZoomMotion)return;
  return base(factor,x,y)}}
@@ -114,7 +107,8 @@ function rrPlanFrameStation(name){
  if(!rrPlanMode&&(selectedPath.length||rrLocalSystemPoints().length)){rrStopZoomMotion();return focusRoute()}return base(...a)}}
 $('zoomFit')&&($('zoomFit').onclick=()=>fitMap());
 function rrPlanExit(){
- const name=rrPlanAtCentre();rrPlanMode=false;rrPlanFocus=null;rrPlanCloseCard();
+ rrStopZoomMotion();
+ const name=rrPlanHere||rrPlanAtCentre();rrPlanMode=false;rrPlanFocus=null;rrPlanCloseCard();
  const p=name&&rrPlans.get(name),c=p?p.anchor:null;zoom=rrNetMaxZoom();
  if(c){const sc=fit*zoom;panX=W/2-c[0]*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-c[1]*sc-((H-graphHeight*sc)/2-minY*sc)}
  updateWorld()}
@@ -126,7 +120,7 @@ let rrPlanDropped=[],rrPlanDrawn=new Set(),rrPlanStrain=0,rrPlanKs=new Map();   
 // choosing another station leaves the station map (its frame is locked to its own station): the network view then moves
 // to the chosen station as usual
 {const base=setCurrentStation;setCurrentStation=function(name,...rest){
- if(rrPlanMode&&rrPlanHere&&name!==rrPlanHere){rrPlanMode=false;rrPlanHere=null;rrPlanFocus=null;rrPlanCloseCard()}
+ if(rrPlanMode&&rrPlanHere&&name!==rrPlanHere){rrStopZoomMotion();rrPlanMode=false;rrPlanHere=null;rrPlanFocus=null;rrPlanCloseCard()}
  return base(name,...rest)}}
 function rrPlanClampPan(name){
  const p=rrPlans.get(name),f=p?.surroundings?.patch||p?.window;if(!f)return;
@@ -162,7 +156,7 @@ function rrPlanEnsureLayers(){
 }
 function rrPlanCurrent(){
  // the plan nearest the view centre, if the zoom shows plans at all
- if(rrPlanPxPerKm()<RR_PLAN_SHOW_PX_PER_KM)return null;
+ if(!rrPlanMode||rrPlanPxPerKm()<RR_PLAN_SHOW_PX_PER_KM)return null;
  let best=null,bd=Infinity;
  for(const [name,p] of rrPlansInView()){const s=rrProjectScreenPoint(...p.anchor),d=Math.hypot(s.x-W/2,s.y-H/2);if(d<bd){bd=d;best=[name,p]}}
  return best;
@@ -185,7 +179,7 @@ function rrDrawPlans(ks=1){
  // so panning and zooming only change that transform. Rebuilding them on every redraw (each wheel step, each pause in a drag)
  // made the browser re-parse and re-rasterise ~600 paths and ~100 kB of path data each time. They are rebuilt only when what
  // they show changes: the stations in view, a level, the surroundings arriving, or the platform in focus.
- const ppk=rrPlanPxPerKm(),on=ppk>=RR_PLAN_SHOW_PX_PER_KM;
+ const ppk=rrPlanPxPerKm(),on=rrPlanMode&&ppk>=RR_PLAN_SHOW_PX_PER_KM;
  map.classList.toggle('plan-on',on);container.classList.toggle('plan-mode',on);
  const cur=rrPlanCurrent();rrPlanControls(cur);
  if(!on){if(rrPlanCard&&rrPlanFocus?.tubeSite&&currentStation===rrPlanFocus.station)rrPlanPlaceCard();else rrPlanCloseCard();g.replaceChildren();delete g.dataset.key;return}
@@ -836,7 +830,7 @@ function rrPlanPoiCard(name,poi){
 }
 // fly the main map to a plan (optionally a platform or facility) at a readable scale
 function rrOpenStationPlan(name,{face=null,fac=null,at:loc=null,sections=null,conn=null,door=null,level:want=null,all=false,reviewPoint=null,busStop=null}={}){
- const p=rrPlans.get(name);if(!p)return false;rrPlanSurroundings(p);
+ const p=rrPlans.get(name);if(!p)return false;rrStopZoomMotion();rrPlanSurroundings(p);
  {const m={'Cycle parking':'cycle','Car park':'car'}[fac];if(m&&p.connections?.some(c=>c.mode===m)){conn=m;fac=null}}   // parking is a facility in the list, a connection on the map
  if(all&&fac&&rrPlanLocs(name,fac).length>1){const L=rrPlanLocs(name,fac),cur=rrPlanLevel.get(name);
   rrPlanMode=true;rrPlanHere=name;rrPlanLevel.set(name,L.some(q=>(q.level??q.levels?.[0])===cur||q.levels?.includes(cur))?cur:(L[0].level??Math.max(...L[0].levels)));
