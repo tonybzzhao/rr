@@ -2253,11 +2253,15 @@ input[type=search]::-webkit-search-cancel-button{display:none}
     the word keeps its own space (a no-break space inside its box) */
  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat{display:flex;align-items:center;justify-content:flex-end}
  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat>.plat-map-link{display:flex;align-items:center}
- :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-long{display:inline-flex;align-items:center}
- :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-short{display:none}
+ .jt-calls-list>.jt-call>.jt-plat .pl-long{display:inline-flex;align-items:center}
+ .jt-calls-list>.jt-call>.jt-plat .pl-short{display:none}
  @container (max-width:330px){
-  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-long{display:none}
-  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat .pl-short{display:inline-flex;align-items:center}
+  .jt-calls-list>.jt-call>.jt-plat .pl-long{display:none}
+  .jt-calls-list>.jt-call>.jt-plat .pl-short{display:inline-flex;align-items:center}
  }
+ /* train details' Calling at: "Pl" on every row at every width - the column says it is a platform (owner 2026-12-20 "do you think all
+    use platform a bit clutter? what about in train details, all use pl") */
+ #detailsBody .stop-list>.stop>.jt-plat .pl-long{display:none!important}
+ #detailsBody .stop-list>.stop>.jt-plat .pl-short{display:inline-flex!important;align-items:center}
  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat :is(.pl-word,.pl-num){text-box:trim-both cap alphabetic}
 }

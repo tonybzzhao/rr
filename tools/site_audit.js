@@ -1485,6 +1485,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     const tp=T.querySelector('.time-primary:not(.time-delayed *)'),fT=tp?getComputedStyle(tp).fontSize:getComputedStyle(N).fontSize,   /* a changed time has its own sizes (the time rule) */
      fN=getComputedStyle(N).fontSize,fP=getComputedStyle(P.querySelector('.pl-short,.pl-long')||P).fontSize;
     if(fT!==fN||fN!==fP)bad('calling point: time, station and platform not one size',lab+' '+fT+' / '+fN+' / '+fP);
+    if(lab==='calling at'&&P.querySelector('.pl-long')?.getClientRects().length)bad('Calling at shows "Platform": every row uses "Pl" (owner 2026-12-20)',N.textContent.trim());
     // one centreline (owner 2026-12-19 "old time, new time shape, dot, station name (first line if there's a second line), Pl and old pl.
     // number and new pl. number shape share a centre line"): figures trimmed to their caps are measured by their boxes, the name by its first line
     if(CSS.supports('text-box','trim-both cap alphabetic')){const D=x(r.querySelector('.stop-icon,.jt-tick')),mid=(D.top+D.bottom)/2,cv=document.createElement('canvas').getContext('2d');
