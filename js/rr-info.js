@@ -5609,7 +5609,7 @@ let rrLocaleObserver=null;
 function rrWarmOperatorLogos(){
  if(document.getElementById('rrLogoShelf'))return;
  const shelf=document.createElement('div');shelf.id='rrLogoShelf';shelf.setAttribute('aria-hidden','true');
- shelf.innerHTML=[...RR_OPEN_ACCESS.keys()].map(c=>`<span data-rr-operator="${c}"><i style="background-image:var(--rr-oao-logo-light)"></i><i style="background-image:var(--rr-oao-logo-dark)"></i></span>`).join('');
+ shelf.innerHTML=[...RR_OPEN_ACCESS.keys()].map(c=>`<span data-rr-operator="${c}"><i></i><i></i></span>`).join('');
  document.body.append(shelf);
 }
 function rrRefreshBrand(code){

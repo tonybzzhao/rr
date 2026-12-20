@@ -1700,5 +1700,9 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   for(const loc of ['en','fr']){rrApplyLocale(loc);for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);rrLocalizeSubtree(document.body);check(loc+' station '+n)}
    const t=TRAINS.find(x=>x.ring)||TRAINS[0];setCurrentStation(t.route[1][0]);openAuditedTrain(t);rrLocalizeSubtree(document.body);check(loc+' train')}
   rrApplyLocale(loc0);setCurrentStation(st0||LABELS[0]);out.counts['line breaks checked']=nw}
+ // an inline style never takes a url() from a custom property: there "../assets" resolves against the page, not the stylesheet that
+ // declared it, and on the live site (served under /rr/) points at the site root - the operator-logo shelf 404'd that way from #324
+ // until 2026-12-20; on a root-served copy it looks fine, so the rule is checked, not the request
+ {let n=0;const root=getComputedStyle(document.documentElement);for(const e of document.querySelectorAll('[style*="var(--"]')){for(const m of e.getAttribute('style').matchAll(/var\(\s*(--[\w-]+)/g)){n++;const v=getComputedStyle(e).getPropertyValue(m[1])||root.getPropertyValue(m[1]);if(/url\(/.test(v))bad('inline style takes a url() from a custom property (resolves against the page)',(e.id||e.className||e.tagName)+' '+m[1])}}out.counts['inline custom-property urls checked']=n}
  const fails=Object.keys(out.counts).filter(k=>!/checked$/.test(k));out.ok=!fails.length;return out;
 })()
