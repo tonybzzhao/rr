@@ -2403,3 +2403,88 @@ body .plan-poi-chip.is-rr>svg.fac-rr,#planLabels .plan-poi.is-rr>svg.fac-rr{colo
 .station-link.rr-bus-map-link{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.17em;white-space:normal;overflow-wrap:anywhere}
 
 .plan-levels button{flex-shrink:0}
+
+/* The button spans the unused platform cell. Keep the final word with its arrow. */
+#detailsBody .stop-list>.stop-fold>.stop-fold-btn{grid-column:3/-1;align-self:center;line-height:1.2;text-wrap:balance}
+.stop-list .stop-fold .stop-fold-btn>.rr-fold-tail{display:inline-block;position:relative;padding-inline-end:23px;white-space:nowrap;vertical-align:baseline}
+.stop-list .stop-fold .rr-fold-tail svg{margin:0;position:absolute;right:0;top:calc(50% - 9px)}
+
+.station-onward button.metro-connection{
+ display:block;box-sizing:border-box;width:100%;padding:0 var(--fac-inset);margin:0;border:0;border-radius:var(--rr-radius-control);
+ background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer
+}
+.station-onward button.metro-connection[aria-expanded="true"]{background:var(--surface)}
+.station-onward button.metro-connection:focus-visible{outline:2px solid var(--ui);outline-offset:0}
+.station-onward .tube-detail{margin:8px 0;padding:12px 14px}
+.tube-detail .rr-firstlast{table-layout:fixed}
+.tube-detail .rr-firstlast thead th:not(:first-child){width:48px}
+.tube-detail tbody th[colspan]{text-align:left;padding:10px 0 4px;line-height:18px;font-size:13px}
+.tube-detail tbody+tbody th[colspan]{border-top:1px solid var(--stroke-soft)}
+.tube-detail .rr-firstlast .route-firstlast th{overflow-wrap:anywhere}
+.tube-detail .rr-firstlast .route-firstlast>*{padding-block:2px}
+.tube-detail .rr-firstlast tbody:not(:last-child) tr:last-child>*{padding-bottom:10px}
+.tube-detail .rr-firstlast tbody:last-child tr:last-child>*{padding-bottom:0}
+.tube-detail .rr-firstlast .route-firstlast>*,.tube-detail .time-value,.tube-detail .time-primary{font-size:13px!important;line-height:18px!important;font-weight:var(--fw-regular)!important}
+.tube-chip{display:flex;align-items:center;font-size:13px;line-height:18px;font-weight:var(--fw-bold);gap:7px}
+.tube-chip::before{content:"";display:block;flex:none;width:14px;height:4px;background:var(--line-ink);border-radius:2px}
+#metroContext{opacity:.23;pointer-events:none}
+#map.plan-on #world>:not(#planWorld){display:none!important}
+#map.plan-on{background:var(--map-land)}
+.app:has(#mapContainer.plan-mode){--rr-fold-duration:0ms!important}
+#planWorld .plan-surr.coarse :is(.native-roof,.native-ridge,.native-skylight,.native-crosswalk),#planWorld .plan-surr.off-grade .bank-pier{display:none}
+
+.stop-list .stop-fold-btn:hover .rr-fold-tail>span{text-decoration:underline;text-underline-offset:3px}
+#shoreShape{stroke-width:1.05px;pointer-events:none}
+
+[data-theme="dark"] #metroContext path[stroke-linejoin]{stroke:color-mix(in srgb,var(--line-ink) 65%,white)}
+[data-theme="dark"] .tube-chip::before{background:color-mix(in srgb,var(--line-ink) 72%,white)}
+
+
+.plan-card-sec .tube-lines .tube-chip{font-size:var(--fs-small);line-height:16px;font-weight:var(--fw-regular)}
+/* Separate controls from the divider. The keyboard ring stays in the row. */
+.app.no-station .station-actions-left,.station-actions-left button[hidden]{display:none!important}
+.station-actions-left{margin:12px 0 -9px;border-top:1px solid var(--stroke-soft);padding-top:3px}
+.station-actions-left :is(#stationInfoLeft,#stationMapLeft){
+  margin:0!important;border:0;padding:0!important;min-height:32px;gap:8px;justify-content:flex-start;
+  border-radius:var(--rr-radius-control)
+}
+.station-actions-left .station-fac-link:focus-visible{outline:2px solid var(--ui);outline-offset:0}
+#stationMapLeft .rr-station-fac-text{font-size:var(--fs-body)!important;font-weight:var(--fw-regular)!important;text-align:left}
+#stationMapLeft .rr-action-icon{width:20px;height:20px;flex-basis:20px}
+
+/* Measure gaps from visible items. The service rows and pictograms have their own insets. */
+#detailsBody .rr-card:is(.station-facilities,:has(.station-svc-group)){
+ --section-gap:12px;--item-gap:8px;--divider-gap:12px
+}
+#detailsBody .rr-card:is(.station-facilities,:has(.station-svc-group))>.rr-card-title{margin-block:0 var(--section-gap)!important}
+#detailsBody .rr-card:is(.station-facilities,:has(.station-svc-group))>.rr-card-sub{
+ margin-block:0!important;padding:0!important;line-height:16px
+}
+#detailsBody .rr-card:is(.station-facilities,:has(.station-svc-group))>:is(.station-picto-grid,.station-services){
+ margin-block:calc(var(--item-gap) - var(--row-pad,5px)) 0!important
+}
+#detailsBody .rr-card>.station-svc-group+.station-services{margin-top:0!important}
+#detailsBody .rr-card:is(.station-facilities,:has(.station-svc-group))>:is(.station-services,.station-picto-grid,.plan-dir-faces)+.rr-card-sub{
+ border-top:1px solid var(--stroke);margin-top:calc(var(--divider-gap) - var(--row-pad,5px))!important;padding-top:var(--divider-gap)!important
+}
+#detailsBody .rr-card>.station-services:not(.station-onward)+.station-svc-group{margin-top:4px!important}
+#detailsBody .station-facilities>.plan-dir-faces{margin-block:var(--item-gap) 0}
+#detailsBody .station-facilities>.plan-dir-filter{margin:var(--divider-gap) 0 0;padding-top:var(--divider-gap)}
+#detailsBody .station-facilities>.fac-search{margin-top:var(--divider-gap)}
+#detailsBody .station-facilities>.fac-search+.plan-dir-filter{border:0;padding-top:0}
+#detailsBody .station-facilities.plan-dir>.rr-card-sub:is(.is-first-shown,.plan-dir-filter+.rr-card-sub,.plan-dir-open+.rr-card-sub){
+ margin-top:var(--section-gap)!important;border-top:0!important;padding-top:0!important
+}
+
+#planWorld .plan-bank path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+#planWorld .plan-bank .bank-tube{vector-effect:none;stroke:color-mix(in srgb,var(--map-land) 85%,var(--ink));stroke-width:.0135}
+#planWorld .plan-bank .bank-stop{stroke:var(--ink);stroke-width:2px}
+#planWorld .bank-reserve{fill:color-mix(in srgb,var(--ink) 10%,var(--map-land));fill-rule:evenodd}
+#planWorld .bank-pier{fill:var(--inside-edge)}
+#planWorld .plan-bank .bank-floor{fill:color-mix(in srgb,var(--map-land) 92%,var(--ink));stroke:none;fill-rule:evenodd}
+#planWorld .plan-bank .bank-edge{stroke:var(--inside-edge);stroke-width:1px}
+#planWorld .plan-bank .bank-bed{vector-effect:none;stroke:color-mix(in srgb,var(--ink-soft) 21%,var(--map-land));stroke-width:.0071}
+#planWorld .plan-bank .bank-rail{stroke:color-mix(in srgb,var(--ink-soft) 79%,var(--map-land));stroke-width:1.2px}
+#planWorld .plan-bank .bank-rail.is-close{vector-effect:none;stroke-width:.00397}
+#planWorld .plan-bank .bank-gauge{vector-effect:none;stroke:color-mix(in srgb,var(--ink-soft) 19%,var(--map-land));stroke-width:.0025}
+#planWorld .plan .native-tread{stroke:none;fill:var(--inside-step)}
