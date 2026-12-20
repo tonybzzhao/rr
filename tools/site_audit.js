@@ -1214,7 +1214,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   // a long station name wraps below its first line; the time sits level with that first line (owner 2026-12-15)
   const firstLineMid=e=>{const g=document.createRange();g.selectNodeContents(e);const l=[...g.getClientRects()].find(x=>x.height>0);return l?l.top+l.height/2:mid(e)};
   const openAt=(n,ord,d)=>{const h=STATION_HOURS[rrStationTier(n)]?.['RR Services'];if(!h)return false;const dd=(d.getUTCDay()+Math.floor(ord/1440))%7,m=((ord%1440)+1440)%1440,t=dd===0?h.sun:dd===6?h.sat:h.wk;return !!t&&m>=t[0]&&m<t[1]};
-  const lineOK=(st,id)=>{const tm=st.querySelector('.stop-time'),nm=st.querySelector('.stop-name');if(Math.abs(mid(tm)-mid(nm))>2)bad('City check-in stop: time and name out of line',id);
+  const lineOK=(st,id)=>{const tm=st.querySelector('.stop-time'),nm=st.querySelector('.stop-name');if(Math.abs(mid(tm)-firstLineMid(nm))>2)bad('City check-in stop: time and name out of line',id);
    const m=st.querySelector('.stop-marker:not(.stop-marker-cont)').getBoundingClientRect(),c=st.querySelector('.stop-marker-cont'),cb=getComputedStyle(c,'::before'),cr=c.getBoundingClientRect(),sr=st.getBoundingClientRect();
    const route=getComputedStyle(st.closest('.stop-list')).getPropertyValue('--route').trim(),probe=document.createElement('i');probe.style.color=route;document.body.append(probe);const rc=getComputedStyle(probe).color;probe.remove();
    if(Math.abs(cr.top-m.bottom)>1||Math.abs(cr.bottom-sr.bottom)>1||parseFloat(cb.top)!==0||![0,-1].includes(parseFloat(cb.bottom)))bad('City check-in stop: route line broken beside the note',id);
@@ -1444,10 +1444,27 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:x=>x.textContent.trim()?1:3}),t=w.nextNode();if(!t)return null;const g=document.createRange();g.selectNodeContents(t);const q=g.getClientRects()[0],ps=getComputedStyle(t.parentElement);
     cv.font=`${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;return q.bottom-cv.measureText(t.textContent.trim()).fontBoundingBoxDescent-cv.measureText('1').actualBoundingBoxAscent/2};
    const val=c=>[c.querySelector('.scheduled-time .time-primary')||c.querySelector('.scheduled-time'),c.querySelector('.retime-box .time-primary')||c.querySelector('.retime-box .retime-text')];
-   const scan=()=>{for(const c of document.querySelectorAll('.time-delayed')){if(!c.getClientRects().length||getComputedStyle(c).flexDirection!=='row')continue;const [o,n]=val(c);if(!o||!n)continue;{const O=o.getBoundingClientRect(),N=n.getBoundingClientRect();if(O.bottom<=N.top||N.bottom<=O.top)continue}   // a pair wrapped onto two lines (a narrow panel) is not one line
+   const scan=()=>{for(const c of document.querySelectorAll('.time-delayed')){if(!c.getClientRects().length)continue;const [o,n]=val(c);if(!o||!n)continue;
+     {const O=c.querySelector('.scheduled-time').getBoundingClientRect(),B=c.querySelector('.retime-box'),N=B.getBoundingClientRect();
+      {const fs=parseFloat(getComputedStyle(B).fontSize),f=B.querySelector('.time-primary')||B.querySelector('.retime-text'),r=document.createRange();r.selectNodeContents(B);const rs=[...r.getClientRects()].filter(x=>x.width>0&&x.width<B.getBoundingClientRect().width-1),q=rs.length&&{left:Math.min(...rs.map(x=>x.left)),right:Math.max(...rs.map(x=>x.right))};   /* everything in the box: the figures and any day mark */   // the box: a fixed proportion of its text (owner 2026-12-19)
+       {const cx=c.parentElement.closest('.row-time,.platform,.jt-time,.route-dep-time,.journey-summary-time strong,.journey-clock,.stop-time,.depart-time,.jt-plat,.route-dep-plat,.plan-dep .route-dep-time');   // the new value: its context's weight, never bold on its own (owner 2026-12-19)
+        const key=cx&&[...cx.classList][0],pl=key&&[...document.querySelectorAll((cx.matches('.journey-summary-time strong')?'.journey-summary-time ':'')+(cx.tagName==='STRONG'?'strong':'.'+key))].find(e=>e!==cx&&e.getClientRects().length&&!e.querySelector('.time-delayed,.time-cancelled')&&e.textContent.trim());
+        if(pl){seen['new-value weight']=(seen['new-value weight']||0)+1;const pw=getComputedStyle(pl.querySelector('.time-primary')||pl).fontWeight,nw=getComputedStyle(f||B).fontWeight;if(pw!==nw)bad('new value not the weight of the plain times beside it',key+' new '+nw+' plain '+pw)}}
+       seen['box proportion']=(seen['box proportion']||0)+1;if(q&&(Math.abs((q.left-N.left)/fs-.36)>.012||Math.abs((N.right-q.right)/fs-.36)>.012||Math.abs(N.height/fs-1.55)>.02))bad('new-value box not 0.36 em either side and 1.55 em tall',((q.left-N.left)/fs).toFixed(3)+' / '+((N.right-q.right)/fs).toFixed(3)+' / '+(N.height/fs).toFixed(3)+' em at '+fs+' px in '+(c.parentElement.closest('[class]')?.className.split(' ')[0]||'?'))}
+      {const ar=c.closest('.journey-summary-time')?.querySelector('.arrow');if(ar){const A=(ar.querySelector('svg')||ar).getBoundingClientRect();seen['journey card centreline']=(seen['journey card centreline']||0)+1;   // new-time box - arrow - plain time on one centreline (owner 2026-12-19)
+        const d=(N.top+N.bottom)/2-(A.top+A.bottom)/2;if(Math.abs(d)>.5)bad('journey card: new-time box off the arrow centreline',d.toFixed(2)+' px');
+        if(O.bottom<=N.top+.5){const fs=parseFloat(getComputedStyle(B).fontSize),g=N.top-(fig(o)!=null?o.getBoundingClientRect().bottom:O.bottom);if(Math.abs(g-.4*fs)>.6)bad('journey card: stacked old-to-new gap not 0.4 x the new size',g.toFixed(2)+' / '+(.4*fs).toFixed(2))}}}
+      if(O.bottom<=N.top+.5){   // stacked, old over new: on the column's start or end edge (the box's, or its figures' inside the padding), never centred
+       const bs=getComputedStyle(B),dl=O.left-N.left,dr=N.right-O.right,pl=parseFloat(bs.paddingLeft),pr=parseFloat(bs.paddingRight);
+       const lab2=c.parentElement.closest('.row-time,.platform,.jt-time,.route-dep-time,.journey-summary-time,.journey-clock,.stop-time,.depart-time,.jt-plat,.route-dep-plat,.infoval')?.className.split(' ')[0]||'?';seen['stacked '+lab2]=(seen['stacked '+lab2]||0)+1;
+       if(Math.min(Math.abs(dl),Math.abs(dl-pl))>1&&Math.min(Math.abs(dr),Math.abs(dr-pr))>1)bad('stacked old/new time not on an edge (never centred)',lab2+' left '+dl.toFixed(1)+' right '+dr.toFixed(1));continue}
+      if(N.bottom<=O.top)continue}   // the new value wrapped under: not one line
      const a=fig(o),b=fig(n);if(a==null||b==null)continue;
      const lab=(c.classList.contains('rr-plat-delayed')?'platform in ':'time in ')+(c.parentElement.closest('.row-time,.platform,.infoval,.jt-plat,.route-dep-plat,.stop-time,.depart-time,.jt-meta,.journey-summary-time,.journey-arrival,.journey-clock')?.className.split(' ')[0]||'?');seen[lab]=(seen[lab]||0)+1;
-     if(Math.abs(b-a)>.25)bad('one-line changed value: old and new figures off one centreline',lab+' '+(b-a).toFixed(2)+' px')}};
+     if(Math.abs(b-a)>.25)bad('one-line changed value: old and new figures off one centreline',lab+' '+(b-a).toFixed(2)+' px');
+     // the journey card: one line only while the new-time box clears the arrow by 8 px, else the stacked old/new (owner 2026-12-19)
+     const hs=c.closest('.journey-summary-time'),ar=hs?.querySelector('.arrow');if(ar&&c.closest('.journey-summary-time>div:first-child')){seen['journey card arrow']=(seen['journey card arrow']||0)+1;
+      const g=ar.getBoundingClientRect().left-n.closest('.retime-box').getBoundingClientRect().right;if(g<7.5)bad('journey card: new-time box within 8 px of the arrow (should stack)',g.toFixed(1)+' px')}}};
    try{window.rrPlatformChangedFrom=(t,s)=>{if(!t.platforms?.[s]||String(t.platforms[s])==='7')return '';if(!pick.has(t.id))pick.set(t.id,(k++)%2===0);return pick.get(t.id)?'7':''};
     TRAINS.forEach((t,i)=>{if(i%3===0&&!t.bus&&!delayMinutes(t.status)&&!/cancel/i.test(t.status||'')){marked.push([t,t.status]);t.status='Expected +6 min'}});rrDelayCache.clear?.();
     const st=[...rrPlans.keys()][1]||LABELS[0];setViewMode('departures');setCurrentStation(st);scan();
@@ -1458,6 +1475,38 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
    // (the phone's train details stack the platform pair, so it is one line on wider screens only)
    for(const w of ['platform in platform',...(innerWidth>750?['platform in infoval']:[]),'platform in jt-plat','platform in route-dep-plat','time in depart-time'])if(!seen[w])bad('one-line changed value: a place went unmeasured',w);
    out.counts['one-line changed values checked']=Object.values(seen).reduce((a,b)=>a+b,0)}
+  // calling points in one format (owner 2026-12-19 "all calling at now become time line station platform format like journey folded stops
+  // ... slightly tighten spacing (not hard coded number, proportionate to text size)" and journey stops "unify time-station name-platform
+  // number, use same spacing logic"): time | line | station | platform, one text size, each plain row 1.35 + 2 x 0.45 of that size tall
+  {const st0=currentStation,marked=[];let n=0;
+   const row=(r,lab,[ti,li,na,pl])=>{if(!r.getClientRects().length)return;const T=r.querySelector(ti),L=r.querySelector(li),N=r.querySelector(na),P=r.querySelector(pl);
+    if(!T||!L||!N||!P){bad('calling point: time, line, station or platform missing',lab+' '+r.textContent.trim().slice(0,40));return}n++;
+    const x=e=>e.getBoundingClientRect();if(!(x(T).left<x(L).left&&x(L).left<x(N).left&&x(N).left<x(P).left))bad('calling point not in time | line | station | platform order',lab+' '+N.textContent.trim());
+    const tp=T.querySelector('.time-primary:not(.time-delayed *)'),fT=tp?getComputedStyle(tp).fontSize:getComputedStyle(N).fontSize,   /* a changed time has its own sizes (the time rule) */
+     fN=getComputedStyle(N).fontSize,fP=getComputedStyle(P.querySelector('.pl-short,.pl-long')||P).fontSize;
+    if(fT!==fN||fN!==fP)bad('calling point: time, station and platform not one size',lab+' '+fT+' / '+fN+' / '+fP);
+    // one centreline (owner 2026-12-19 "old time, new time shape, dot, station name (first line if there's a second line), Pl and old pl.
+    // number and new pl. number shape share a centre line"): figures trimmed to their caps are measured by their boxes, the name by its first line
+    if(CSS.supports('text-box','trim-both cap alphabetic')){const D=x(r.querySelector('.stop-icon,.jt-tick')),mid=(D.top+D.bottom)/2,cv=document.createElement('canvas').getContext('2d');
+     const figs=[...r.querySelectorAll(':is(.stop-time,.jt-plat) .time-primary,.jt-plat :is(.pl-word,.pl-num,.retime-text,.scheduled-time)')].filter(e=>e.getClientRects().length&&getComputedStyle(e).textBoxTrim==='trim-both'&&!e.closest('.time-delayed')?.matches('.jt-time .time-delayed'));
+     for(const e of figs){const b=x(e),c=(b.top+b.bottom)/2;if(Math.abs(c-mid)>.25)bad('calling point: figures off the dot\'s centreline',lab+' '+(e.className||'?')+' '+(c-mid).toFixed(2)+' px')}
+     {const g=document.createRange();g.selectNodeContents(N);const q=[...g.getClientRects()].find(z=>z.width>0),ns=getComputedStyle(N);cv.font=`${ns.fontWeight} ${ns.fontSize} ${ns.fontFamily}`;const m=cv.measureText('H'),c=q.bottom-m.fontBoundingBoxDescent-m.actualBoundingBoxAscent/2;if(Math.abs(c-mid)>.25)bad('calling point: station name\'s first line off the dot\'s centreline',lab+' '+(c-mid).toFixed(2)+' px')}}
+    const g=document.createRange();g.selectNodeContents(N);const lines=new Set([...g.getClientRects()].filter(q=>q.width>0).map(q=>Math.round(q.top))).size;
+    if(!r.querySelector('.time-delayed:not(.rr-plat-delayed)')&&lines===1){const fs=parseFloat(getComputedStyle(r).fontSize),want=(1.35+.9)*fs;if(Math.abs(x(r).height-want)>.6)bad('calling point row not 2.25 x its text size',lab+' '+x(r).height.toFixed(1)+' / '+want.toFixed(1))}};
+   const keepP=window.rrPlatformChangedFrom;let pk=0;const pmap=new Map();
+   try{window.rrPlatformChangedFrom=(t,s)=>{if(!t.platforms?.[s]||String(t.platforms[s])==='7')return '';if(!pmap.has(t.id+s))pmap.set(t.id+s,(pk++)%3===0);return pmap.get(t.id+s)?'7':''};   // some changed values to measure (restored after)
+    TRAINS.forEach((t,i)=>{if(i%3===0&&!t.bus&&!delayMinutes(t.status)&&!/cancel/i.test(t.status||'')){marked.push([t,t.status]);t.status='Expected +6 min'}});rrDelayCache.clear?.();
+    setViewMode('departures');setCurrentStation(LABELS.find(s=>upcoming(s).length>3)||st0);
+    for(const tr of [...document.querySelectorAll('#board .trainrow')].slice(0,3)){tr.click();for(const r of document.querySelectorAll('#detailsBody .stop-list>.stop:not(.stop-fold,.stop-continues,.stop-folded,.has-checkin):not(:has(>.rr-ferry-call,>.rr-through-call))'))row(r,'calling at',['.stop-time','.stop-marker','.stop-name','.jt-plat'])}
+    const [p1,p2]=[...rrPlans.keys()];for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,3)){setViewMode('journeys');chooseJourney(j);document.querySelectorAll('.jt-calls-toggle[aria-expanded="false"]').forEach(b=>b.click());for(const r of document.querySelectorAll('.jt-calls-list>.jt-call'))row(r,'journey stops',['.jt-time','.jt-spine','.jt-station','.jt-plat'])}
+    // a changed journey card starts at the card's own inset: the box (one line) or the old time's figures (stacked), from the type (owner 2026-12-19)
+    if(CSS.supports('text-box','trim-both cap alphabetic')){
+     let m=0;for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,8)){setViewMode('journeys');chooseJourney(j);const h=[...document.querySelectorAll('.journey-summary-time')].find(e=>e.getClientRects().length&&e.querySelector('.time-delayed'));if(!h)continue;m++;
+      const H=h.closest('.journey-hero').getBoundingClientRect(),inset=h.querySelector('.station').getBoundingClientRect().left-H.left,tops=[...h.querySelectorAll('.retime-box'),...h.querySelectorAll('.time-delayed .scheduled-time .time-primary')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect().top-H.top);
+      const first=Math.min(...tops);if(Math.abs(first-inset)>.6)bad('changed journey card: first line not at the card inset',first.toFixed(1)+' / '+inset.toFixed(1))}
+     if(!m)bad('changed journey card: none found to measure','')}}
+   finally{window.rrPlatformChangedFrom=keepP;for(const [t,s0] of marked)t.status=s0;rrDelayCache.clear?.();setViewMode('departures');setCurrentStation(st0)}
+   if(!n)bad('calling points: none measured','');out.counts['calling points checked']=n}
   // one place styles a changed value (owner 2026-12-18 "organize CSS to prevent overrides and hard coding"): no rule that styles a
   // delayed time or changed platform (or what is inside it) uses !important or a hard-coded font size
   {const subj=/\.(time-delayed|retime-box|scheduled-time|rr-plat-delayed)\b/,strip=x=>x.replace(/:(has|not|is|where)\((?:[^()]|\([^()]*\))*\)/g,'');
