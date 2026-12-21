@@ -216,7 +216,18 @@ function rrDrawPlans(ks=1){
    for(const key of ['pavement','esplanade','quaywalk','quayedge','pier','pontoon','beacon'])if(sr[key])add(sg,'path',{d:sr[key],class:'native-'+key});
    if(sr.square)add(sg,'path',{d:sr.square,class:'native-square'});if(sr.parks)add(sg,'path',{d:sr.parks,class:'plan-surr-park'});
    if(sr.buildings)add(sg,'path',{d:sr.buildings,class:'plan-surr-building'});
-   if(sr.carriageway)add(sg,'path',{d:sr.carriageway,class:'native-carriageway','fill-rule':'evenodd'});
+   if(sr.carriageway){
+    add(sg,'path',{d:sr.carriageway,class:'native-carriageway','fill-rule':'evenodd'});
+    if(sr.streetStyle){
+     sg.classList.add('hierarchy');
+     for(const key of ['bankWall','bankWalk'])if(sr[key])add(sg,'path',{d:sr[key],class:'native-'+key});
+     for(const role of ['Distributor road','Quayside','Main road','Primary route']){
+      const groups=new Map();
+      for(const t of sr.streets)if(t.role===role)groups.set(t.w,(groups.get(t.w)||'')+t.d);
+      for(const [width,d] of groups)add(sg,'path',{d,class:role==='Main road'||role==='Primary route'?'street-main':'street-feeder','stroke-width':width*.88});
+     }
+    }
+   }
    else{
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street-casing','stroke-width':t.w+.0035});
    for(const t of sr.streets)add(sg,'path',{d:t.d,class:'plan-street plan-street-'+(t.w<.02025?'small':t.class),'stroke-width':t.w});
@@ -442,8 +453,10 @@ function rrDrawPlans(ks=1){
    const style=getComputedStyle(ruler),size=parseFloat(style.fontSize),ctx=document.createElement('canvas').getContext('2d');
    ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
    ruler.remove();
-   for(const road of [...p.roadLabels].sort((a,b)=>b.width_m-a.width_m)){
+   for(const road of [...p.roadLabels].sort((a,b)=>(a.rank??1)-(b.rank??1)||b.width_m-a.width_m)){
+    if(road.rank>=3&&ppk<1550||road.rank===2&&ppk<1080)continue;
     const w=ctx.measureText(road.name).width+12,h=size+6,options=[];
+    const junctions=(road.junctions||[]).map(([x,y,m])=>({...S_(x,y),gap:m*ppk/1000}));
     for(const line of road.paths){
      const pts=line.map(([x,y])=>S_(x,y)),dist=[0];
      for(let i=1;i<pts.length;i++)dist.push(dist[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
@@ -467,12 +480,13 @@ function rrDrawPlans(ks=1){
       const a=at(t-w/2),b=at(t+w/2),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
       if(x<0||y<0||x>W||y>H)continue;
       const r=Math.atan2(b.y-a.y,b.x-a.x),c=Math.cos(r),sn=Math.sin(r);
+      if(junctions.some(j=>Math.abs((j.x-x)*c+(j.y-y)*sn)<w/2+j.gap&&Math.abs((j.x-x)*sn-(j.y-y)*c)<h/2+j.gap))continue;
       if(pts.some((q,i)=>dist[i]>t-w/2&&dist[i]<t+w/2&&Math.abs((q.x-x)*sn-(q.y-y)*c)>2.25))continue;
       options.push({x,y,angle:(r*180/Math.PI+270)%180-90,width:w*Math.abs(c)+h*Math.abs(sn),height:w*Math.abs(sn)+h*Math.abs(c),score:Math.hypot(x-W/2,y-H/2)});
      }
     }
     const spot=options.sort((a,b)=>a.score-b.score).find(q=>fits(q.x,q.y,q.width,q.height));
-    if(spot)add(lab,'text',{'data-rank':road.width_m>=18?'main':road.width_m<10?'local':'street',x:0,y:0,transform:`translate(${spot.x} ${spot.y}) rotate(${spot.angle})`,class:'plan-place','data-road':road.id,'text-anchor':'middle','dominant-baseline':'central'}).textContent=road.name;
+    if(spot)add(lab,'text',{'data-rank':(road.rank??2)<=1?'main':road.rank>=3?'local':'street',x:0,y:0,transform:`translate(${spot.x} ${spot.y}) rotate(${spot.angle})`,class:'plan-place','data-road':road.id,'text-anchor':'middle','dominant-baseline':'central'}).textContent=road.name;
    }
   }
 
@@ -1184,7 +1198,7 @@ document.addEventListener('click',e=>{
 // Local review links. Normal RR Info startup remains unchanged.
 setTimeout(()=>{
  const query=new URLSearchParams(location.search), key=query.get('pilot');
- const st={mapleriver:'Mapleriver Central',peiting:'Peiting Central',vindelle:'Vindelle-Central',havenbolme:'Havenbolme Hbf',comberet:'Comberet',rivelle:'Port-Rivelle'}[key];
+ const st={amptonside:'Amptonside Central',yenchia:'Yenchia Main',mapleriver:'Mapleriver Central',peiting:'Peiting Central',vindelle:'Vindelle-Central',havenbolme:'Havenbolme Hbf',comberet:'Comberet',rivelle:'Port-Rivelle'}[key];
  if(!rrPlans.has(st))return;setCurrentStation(st);
  if(query.has('fr'))rrSetLanguage('fr');
  if(query.has('dark'))document.documentElement.dataset.theme='dark';

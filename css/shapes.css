@@ -2488,3 +2488,16 @@ body .plan-poi-chip.is-rr>svg.fac-rr,#planLabels .plan-poi.is-rr>svg.fac-rr{colo
 #planWorld .plan-bank .bank-rail.is-close{vector-effect:none;stroke-width:.00397}
 #planWorld .plan-bank .bank-gauge{vector-effect:none;stroke:color-mix(in srgb,var(--ink-soft) 19%,var(--map-land));stroke-width:.0025}
 #planWorld .plan .native-tread{stroke:none;fill:var(--inside-step)}
+
+/* Station districts. Carriageway paint sits inside the common street kerb.
+   The pedestrian deck and quay footways use a warm, quieter surface. */
+#planWorld .plan-surr.hierarchy .native-carriageway{fill:var(--lane);stroke-width:.85px}
+#planWorld .plan-surr.hierarchy .street-main,
+#planWorld .plan-surr.hierarchy .street-feeder{fill:none;stroke-linejoin:round;stroke:var(--street)}
+#planWorld .plan-surr.hierarchy .street-feeder{opacity:.55}
+#planWorld .plan-surr.hierarchy .native-bankWall{fill:color-mix(in srgb,var(--edge) 75%,var(--inlet));stroke:none}
+#planWorld .plan-surr.hierarchy .native-bankWalk{fill:var(--walk);stroke:none}
+#planWorld .plan-surr.hierarchy .native-median{fill:color-mix(in srgb,var(--edge) 32%,var(--garden));stroke:var(--kerb);stroke-width:.5px;vector-effect:non-scaling-stroke}
+#planWorld .plan:has(.hierarchy) .native-walks{fill:#f6f0e2;stroke:#d7cdb8;stroke-width:.7px}
+:root[data-theme="dark"] #planWorld .plan:has(.hierarchy) .native-walks{fill:#494740;stroke:#625d52}
+#planWorld .plan-surr.hierarchy.coarse .native-median{stroke:none}
