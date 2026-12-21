@@ -275,7 +275,16 @@ function rrDrawPlans(ks=1){
     const el=add(pg,'path',{d:a.d,class:`plan-area plan-${a.kind}${q?' plan-biz':''}${fq?' is-focus':''}`});
     if(q){mark(el,q);el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label',q.vendor);
      const open=e=>{e.stopPropagation();rrPlanToggle(rrPlanPoiSel(name,q),()=>rrPlanPoiCard(name,q))};el.addEventListener('click',open);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(e)}})}})}
-  if(lv===0&&sr?.source==='native')for(const kind of ['walks'])add(pg,'path',{d:sr[kind],class:'native-'+kind});
+  if(lv===0&&sr?.source==='native'){
+   if(sr.walks)add(pg,'path',{d:sr.walks,class:'native-walks'});
+   // Outdoor crossings share the street map. The near and far lifts have no indoor floor numbers.
+   if(sr.footbridge){
+    const layer=add(pg,'g',{class:'plan-surr hierarchy plan-crossing'});
+    for(const [key,kind] of [['quayWalk','pavement'],['quayRoad','carriageway'],['footbridge','pier'],['cycleTrack','quayedge'],['bridgeCore','skylight']]){
+     if(sr[key])add(layer,'path',{d:sr[key],class:'native-'+kind,'fill-rule':'evenodd'});
+    }
+   }
+  }
   for(const l of p.lines.filter(here))if(!p.surfaceDrawing&&!(lv===1&&sr?.rail?.approach!=null))add(pg,'path',{d:l.d,class:'plan-line'});
   for(const pl of p.platforms.filter(here)){const el=add(pg,'path',{d:pl.d,class:'plan-platform'+(rrPlanFocus?.station===name&&pl.faces.includes(rrPlanFocus.face)?' is-focus':'')});el.dataset.faces=pl.faces.join(' ')}
   if(!p.trackDrawing){
