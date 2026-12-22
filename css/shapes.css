@@ -2434,7 +2434,6 @@ body .plan-poi-chip.is-rr>svg.fac-rr,#planLabels .plan-poi.is-rr>svg.fac-rr{colo
 #planWorld .plan-surr.coarse :is(.native-roof,.native-ridge,.native-skylight,.native-crosswalk),#planWorld .plan-surr.off-grade .bank-pier{display:none}
 
 .stop-list .stop-fold-btn:hover .rr-fold-tail>span{text-decoration:underline;text-underline-offset:3px}
-#shoreShape{stroke-width:1.05px;pointer-events:none}
 
 [data-theme="dark"] #metroContext path[stroke-linejoin]{stroke:color-mix(in srgb,var(--line-ink) 65%,white)}
 [data-theme="dark"] .tube-chip::before{background:color-mix(in srgb,var(--line-ink) 72%,white)}

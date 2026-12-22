@@ -80,6 +80,17 @@
   for(const p of r.pairs){if(!p.outlineSeparated&&p.de<F*need[p.kind]-1e-9)bad('Local colours: lines that meet look alike',`${p.network} ${p.a}/${p.b} ${p.kind} ΔE ${p.de} < ${+(F*need[p.kind]).toFixed(1)}`);
    p.tokens.forEach((t,i)=>{if(!t)bad('Local colours: line colour is not a palette token',`${p.network} ${[p.a,p.b][i]} ${p.colours[i]}`)})}
   out.counts['Local colour pairs checked']=r.pairs.length}
+ // rivers (new national rivers, 2026-12-22): water never stops on dry land. Every river line ends on another river, in a lake or
+ // estuary, or in the sea, within 20 m; every line has its own width
+ {const R=GRAPH.rivers||[],T=.045,C=4,grid=new Map(),cell=(x,y)=>Math.floor(x/C)+'_'+Math.floor(y/C),near=(x,y,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,f=L?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L)):0;return Math.hypot(x-ax-f*dx,y-ay-f*dy)<=T};
+  const put=(p,q,o)=>{for(let i=Math.floor((Math.min(p[0],q[0])-T)/C);i<=Math.floor((Math.max(p[0],q[0])+T)/C);i++)for(let j=Math.floor((Math.min(p[1],q[1])-T)/C);j<=Math.floor((Math.max(p[1],q[1])+T)/C);j++){const k=i+'_'+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push([p,q,o])}};
+  R.forEach((l,i)=>{for(let k=1;k<l.length;k++)put(l[k-1],l[k],i)});for(const r of GRAPH.water||[])r.forEach((p,i)=>put(p,r[(i+1)%r.length],-1));
+  const wet=(GRAPH.water||[]).map(r=>({r,...rrBounds(r)}));
+  if((GRAPH.river_w||[]).length!==R.length)bad('rivers: a width missing',(GRAPH.river_w||[]).length+' widths for '+R.length+' rivers');
+  R.forEach((l,i)=>{const [x,y]=l.at(-1);if(l.length<2||!(GRAPH.river_w[i]>0)){bad('rivers: line without length or width',l[0]?.join());return}
+   if((grid.get(cell(x,y))||[]).some(([p,q,o])=>o!==i&&near(x,y,...p,...q))||!onLand(x,y)||wet.some(w=>x>=w.x0&&x<=w.x1&&y>=w.y0&&y<=w.y1&&inRing(x,y,w.r)))return;
+   bad('rivers: river stops on dry land',l.at(-1).join(', '))});
+  out.counts['river ends checked']=R.length}
  // trains and line views
  const crossings=new Set();
  const checkPath=(label,r,stops,ends,full,train)=>{
