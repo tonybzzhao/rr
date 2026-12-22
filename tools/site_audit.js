@@ -1755,6 +1755,37 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     else if(d&&t.boardRel>1200)bad('after midnight: tonight’s delay shown a day early',st+' '+t.id)}
    if(!late)bad('after midnight: no late overnight train found to check',RR_DAY_KEY)}
   finally{RR_NOW=now0;rrRefreshLiveStatus()}out.counts['trains over midnight checked']=n}
+ // journeys follow the boards over midnight: at 00:03, midday and 23:59 each leg has the time, status and platform its train shows on the
+ // board. Three of yesterday's trains are given a delay, a platform change and a cancellation, so every kind is read whatever the day.
+ {const now0=RR_NOW,view0=viewMode,st0=currentStation,q0=appliedJourneyQuery,res0=journeyResults,date=rrIsoDate(rrDay(0)),runs0=new Map(rrRoad.yesterdayRuns),off0=new Set(rrRoad.yesterday);let n=0,moved=null;
+  const search=(a,b)=>rrSearchJourneyResults({from:a,to:b,stopovers:[],options:rrJourneyOptions({maxChanges:0}),when:{mode:'depart',time:RR_NOW,date}});
+  const look=(t,st)=>[stopStatus(t,t.route.findIndex(r=>r[0]===st)),rrPlatformAt(t,st),rrPlatformChangedFrom(t,st)].join('|');
+  try{for(const at of [3,720,1439]){RR_NOW=at;rrRefreshLiveStatus();rrRoad.yesterdayRuns=new Map(runs0);rrRoad.yesterday=new Set(off0);const clock=at===3?'00:03':at===720?'12:00':'23:59',kinds=new Map();
+    if(at===3){for(const st of LABELS){if(kinds.size===3)break;for(const t of upcoming(st)){
+       if(kinds.size===3)break;if(t.bus||!t.roadDate||t.roadDate===RR_DAY_KEY||t.boardRel<5||runs0.has(t.id)||off0.has(t.id)||[...kinds.values()].some(k=>k.id===t.id)||!/^\d+$/.test(t.basePlatforms[st]||''))continue;
+       const kind=['delay','platform','cancel'][kinds.size],base=t.basePlatforms[st];kinds.set(kind,{id:t.id,st,to:t.route.at(-1)[0]});
+       if(kind==='cancel')rrRoad.yesterday.add(t.id);
+       else rrRoad.yesterdayRuns.set(t.id,{dailyDelay:kind==='delay'?25:0,platforms:kind==='platform'?{...t.basePlatforms,[st]:'97'}:t.basePlatforms,plat:t.basePlat,platformChanged:kind==='platform'?{[st]:base}:{}})}}
+     if(kinds.size!==3)bad('journeys after midnight: no overnight trains to test',[...kinds.keys()].join())}
+    const pairs=[...kinds].map(([kind,k])=>[k.st,k.to,kind,k.id]);
+    for(const st of LABELS.slice(0,24))for(const t of upcoming(st).filter(t=>!t.bus&&(t.dailyProblem||t.roadDate)).slice(0,2))pairs.push([st,t.route.at(-1)[0]]);
+    // a train that has already gone today, given a platform change today (none happen by themselves while every platform is reviewed)
+    if(at===720){let st,id;for(st of LABELS){id=upcoming(st).find(t=>t.tomorrow&&t.basePlatforms[st])?.id;if(id)break}const t=TRAINS.find(x=>x.id===id);
+     if(t){moved={t,platforms:t.platforms,platformChanged:t.platformChanged};t.platforms={...t.basePlatforms,[st]:'97'};t.platformChanged={[st]:t.basePlatforms[st]};pairs.push([st,t.route.at(-1)[0],'later',t.id])}
+     else bad('journeys: no departed train to test','12:00')}
+    for(const [a,b,kind,id] of pairs){const board=new Map(upcoming(a).map(t=>[t.id,t]));let seen=false;
+     for(const j of search(a,b)){const l=j.legs[0],row=board.get(l.train.id),t=rrJourneyDisplayTrain(l),ahead=l.day-rrDayNumber();if(l.train.bus)continue;n++;
+      if(ahead>0&&(delayMinutes(t.status)||rrPlatformChangedFrom(t,a)))bad('journey: today’s running shown on a later day',clock+' '+a+' '+t.id);
+      if(kind==='later'&&l.train.id===id&&ahead===1)seen=true;
+      const same=row&&row.route[row.hereIndex][0]===l.from&&(row.roadDate&&row.roadDate!==RR_DAY_KEY?-1:row.tomorrow?1:0)===ahead;if(!same)continue;
+      if(look(row,l.from)!==look(t,l.from)||row.status!=='Cancelled'&&row.boardRel+RR_NOW!==l.dep)bad('journey differs from the departure board',clock+' '+a+' '+t.id+': '+look(t,l.from)+', board '+look(row,l.from));
+      if(l.train.id!==id||ahead!==-1)continue;seen=true;if(kind==='cancel')continue;
+      setViewMode('journeys');chooseJourney(j);const e=detail.querySelector('.jt-node.jt-board');
+      if(kind==='delay'?!e?.querySelector('.time-delayed'):!e?.textContent.includes('97'))bad('journey details: overnight '+kind+' not shown',a+' '+t.id);
+      const open=rrOpenTrainAt(t.id,a);if(!open||look(open,a)!==look(t,a))bad('train details differ from the journey they open from',a+' '+t.id)}
+     if(kind&&seen!==(kind!=='cancel'))bad(kind==='cancel'?'journey offers a train cancelled yesterday':'overnight train missing from journeys',a+' '+id)}}}
+  finally{if(moved){moved.t.platforms=moved.platforms;moved.t.platformChanged=moved.platformChanged}rrRoad.yesterdayRuns=runs0;rrRoad.yesterday=off0;RR_NOW=now0;rrRefreshLiveStatus();appliedJourneyQuery=q0;journeyResults=res0;clear();setViewMode(view0);setCurrentStation(st0||LABELS[0])}
+  out.counts['journeys over midnight checked']=n}
  // post offices: every national hub has one; on a station map it is one unit with walls (never a marker on open floor), named in both languages
  {let n=0;for(const st of NATIONAL_HUBS){n++;if(!stationFacilities(st).includes('Post office'))bad('national hub without a post office',st);
    const p=rrPlans.get(st);if(!p)continue;const L=rrPlanLocs(st,'Post office');if(L.length!==1){bad('post office: not one place on the station map',st+' '+L.length);continue}

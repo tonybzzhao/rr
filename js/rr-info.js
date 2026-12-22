@@ -1238,6 +1238,16 @@ function rrReplacementSummary(t,here,isArrival,day){
    ${!isArrival&&here>0?fact('Origin',rrStnLink(t.origin)):''}
   </dl>`;
 }
+// A train as it runs on one day, counted from today: boards and journeys both read it. A train keeps the running of the day it
+// started, so a delay, a cancellation or a platform change carries on past midnight. Later days are not known yet: as planned.
+function rrTrainOn(t,offset){
+ if(!offset||t.bus)return t;
+ const planned={...t,platforms:t.basePlatforms,plat:t.basePlat,platformChanged:{},status:'On time',tomorrow:offset>0};
+ if(offset!==-1)return planned;
+ const ran={dailyDelay:0,...rrRoad.yesterdayRuns.get(t.id)};
+ return {...planned,...ran,roadDate:rrDateKey(rrDay(-1)),dailyAlert:null,
+  status:rrRoad.yesterday.has(t.id)?'Cancelled':rrDelayStatus(t,ran.dailyDelay,RR_NOW+1440)};
+}
 function rrWithBoardTime(t){
  if(t.throughDay&&t.throughDay>rrDay().getTime()){
   const boardRel=(t.throughDay-rrDay().getTime())/60000+timeOrdinal(t.hereTime)-RR_NOW;
@@ -1263,16 +1273,12 @@ function rrWithBoardTime(t){
    if(boardRel>=-2)return {...row,boardRel:railRel};
   }
  }
- // One row per train: the working of the day it is still due in. A train keeps the running of the day it started, so a delay,
- // a cancellation or a platform change carries on past midnight (until 2026-12-21 the delay vanished at 00:00).
+ // One row per train: the working of the day it is still due in.
  const rel=row=>stopOrdinal(row,row.hereIndex)-(row.isArrival?rrDwellMinutes(row,row.hereIndex):0)-RR_NOW;
- const ran={dailyDelay:0,platforms:t.basePlatforms,plat:t.basePlat,platformChanged:{},...rrRoad.yesterdayRuns.get(t.id)};
- const yesterday={...t,...ran,roadDate:rrDateKey(rrDay(-1)),tomorrow:false,dailyAlert:null,
-  status:rrRoad.yesterday.has(t.id)?'Cancelled':rrDelayStatus(t,ran.dailyDelay,RR_NOW+1440)};
+ const yesterday=rrTrainOn(t,-1);
  if(rel(yesterday)-1440>=-2)return {...yesterday,boardRel:rel(yesterday)-1440};
  if(rel(t)>=-2)return {...t,boardRel:rel(t),tomorrow:false};
- // Tomorrow's running is not known yet: show it as planned.
- const next={...t,platforms:t.basePlatforms,plat:t.basePlat,platformChanged:{},status:'On time',tomorrow:true};
+ const next=rrTrainOn(t,1);
  return {...next,boardRel:rel(next)+1440};
 }
 function rrBoardStatus(t,isArrival){
@@ -4162,7 +4168,9 @@ function rrWalkClock(n,base){
  if(days<0)return `<span class="time-value"><span class="time-primary">${text}</span> <span class="day-offset">−${base-days}</span></span>`;
  return timeMarkup(text,base);
 }
-function rrJourneyDisplayTrain(leg){return leg.planned?{...leg.train,status:'On time',tomorrow:true}:leg.train}
+// leg.day: the calendar day the train starts, so a journey left open over midnight still reads the right day
+function rrDayNumber(){return Date.parse(RR_DAY_KEY)/864e5}
+function rrJourneyDisplayTrain(leg){return rrTrainOn(leg.train,leg.day-rrDayNumber())}
 function rrJourneyStopTime(leg,index,base,train=rrJourneyDisplayTrain(leg)){
  return stopTimeMarkup(train,index,base-leg.shift/1440,index===leg.toIdx);
 }
@@ -4192,7 +4200,7 @@ function rrJourneyOptions(value={}){
   maxChanges:[0,1,2,Infinity].includes(maxChanges)?maxChanges:2,
   minChange:Number.isInteger(minChange)?Math.max(0,Math.min(720,minChange)):0,
   trainType:['all','mainline','high-speed','regional'].includes(trainType)?trainType:'all',
-  planned,stopovers,via:first?.station??'',stopover:first?.minutes??0,window
+  planned,stopovers,via:first?.station??'',stopover:first?.minutes??0,window,today:rrDayNumber()
  };
 }
 function rrJourneyTrainAllowed(train,options,planned=options.planned){
@@ -4259,24 +4267,23 @@ function rrJourneyRuns(train,options){
   if(!window&&(options.planned||train.offset))return [];
   const shift=(window?.liveShift??0)+train.offset*1440;
   if(window&&(scheduled.at(-1)+shift<window.depFrom||scheduled[0]+shift>window.arrBy))return [];
-  return [{train,at:(_,i)=>scheduled[i]+shift,shift,planned:false}];
+  return [{train,at:(_,i)=>scheduled[i]+shift,shift,day:options.today}];
  }
- // A timetable's scheduled minutes are stable. Use today's delay separately
+ // A timetable's scheduled minutes are stable. Use each day's delay separately
  // so neither live delays nor cancellations are cached across searches.
- const live=delayMinutes(train.status)>0?stopDelays(train):null;
- if(!window){
-  const at=live&&!options.planned?(_,i)=>scheduled[i]+live[i]:(_,i)=>scheduled[i];
-  return [{train,at,shift:0,planned:options.planned}];
- }
- const cancelled=statusTone(train.status)==='cancelled';
+ const run=(day,shift)=>{
+  const known=day===0||day===-1&&(rrRoad.yesterdayRuns.has(train.id)||rrRoad.yesterday.has(train.id)),ran=known?rrTrainOn(train,day):null;
+  if(ran&&statusTone(ran.status)==='cancelled')return [];
+  const live=ran&&delayMinutes(ran.status)>0?stopDelays(ran):null;
+  return [{train,at:live?(_,i)=>scheduled[i]+live[i]+shift:(_,i)=>scheduled[i]+shift,shift,day:options.today+day}];
+ };
+ if(!window)return run(options.planned?1:0,0);
  const startDay=Math.ceil((window.depFrom-scheduled.at(-1)-60)/1440);
  const endDay=Math.floor((Math.min(window.arrBy,window.depBefore+(window.horizon??1440))-scheduled[0])/1440);
  const runs=[];
  for(let day=startDay;day<=endDay;day++){
-  const shift=day*1440,planned=shift!==window.liveShift;
-  if(!planned&&cancelled||shift===window.liveShift-1440&&rrRoad.yesterday.has(train.id))continue;
-  const at=live&&!planned?(_,i)=>scheduled[i]+live[i]+shift:(_,i)=>scheduled[i]+shift;
-  runs.push({train,at,shift,planned});
+  const shift=day*1440;
+  runs.push(...run((shift-window.liveShift)/1440,shift));
  }
  return runs;
 }
@@ -4557,7 +4564,7 @@ function rrOpenChangeJourneys(runs,origins,destinations,options,fromWindow,toWin
     if(!stopovers.length&&stations.some(([name])=>visited.has(name)))break;
     stations.forEach(([name])=>visited.add(name));
     legs.push(Object.assign(leg,{
-     shift:service.shift,planned:service.planned
+     shift:service.shift,day:service.day
     }));
     if(path.walk)walks.push(rrFootPart(path.walk,legs.length,path.alight.at));
     boarding=path.board;
@@ -4601,7 +4608,7 @@ function findRailJourneys(from,to,value=false,allowWalking=true){
  }
  const leg=(run,i,k)=>{
   const segment=journeyLeg(run.train,i,k,run.at);
-  return segment&&Object.assign(segment,{shift:run.shift,planned:run.planned,viaIdx:run.calls.find(index=>i<=index&&index<=k)});
+  return segment&&Object.assign(segment,{shift:run.shift,day:run.day,viaIdx:run.calls.find(index=>i<=index&&index<=k)});
  };
  for(const t of TRAINS.concat(rrRoad.trips)){
   if(!options.maxChanges&&!callsAtBoth(t))continue;
