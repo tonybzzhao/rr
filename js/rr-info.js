@@ -107,8 +107,6 @@ function rrDayLabel(offset){const d=rrFmtDate(rrDay(offset));return offset===1?'
 let RR_NOW=rrNowMinutes();
 function rrHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function rrRandom(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-// Relative minutes from `now` to an ordinal, wrapped into the next 24 hours.
-function rrRelative(ordinal,now=RR_NOW,grace=0){let rel=ordinal-now;while(rel<-grace)rel+=1440;while(rel>=1440-grace)rel-=1440;return rel}
 const RR_STATION_PLATFORMS=new Map();
 for(const t of TRAINS){
  t.basePlatforms=t.platforms||{};t.basePlat=t.plat;
@@ -153,10 +151,13 @@ function rrRefreshLiveStatus(){
  for(const t of TRAINS){
   if(t.dailyCancelled){t.status='Cancelled';continue}
   if(!t.dailyDelay){t.status='On time';continue}
-  const start=timeOrdinal(t.route[0][1]),end=timeOrdinal(t.route[t.route.length-1][1])+t.dailyDelay;
-  const live=[RR_NOW,RR_NOW+1440,RR_NOW-1440].some(n=>n>=start-90&&n<=end+30);
-  t.status=live?`Expected +${t.dailyDelay} min`:'On time';
+  t.status=rrDelayStatus(t,t.dailyDelay,RR_NOW);
  }
+}
+// now: minutes since midnight of the day the train starts (today's trains RR_NOW, yesterday's RR_NOW+1440)
+function rrDelayStatus(t,delay,now){
+ const start=timeOrdinal(t.route[0][1]),end=timeOrdinal(t.route[t.route.length-1][1])+delay;
+ return delay&&now>=start-90&&now<=end+30?`Expected +${delay} min`:'On time';
 }
 function rrPlatformChangedFrom(t,station){return t.platformChanged?.[station]||''}
 function rrBoardPlatform(t,station){if(t.bus)return '';
@@ -974,10 +975,11 @@ function rrBusOperator(bus){
  return `<span class="rr-service-identity rr-bus-operator" style="--rr-service-identity-color:#5C636A;--rr-service-aa-color:#BAC1C8">${mark}${caption}</span>`;
 }
 
-let rrRoad={trips:[],byId:new Map(),byTrain:new Map(),yesterday:new Set()};
+let rrRoad={trips:[],byId:new Map(),byTrain:new Map(),yesterday:new Set(),yesterdayRuns:new Map()};
 function rrRoadOperations(offset){
- const cancelled=new Set(),delays=new Map();
+ const cancelled=new Set(),delays=new Map(),runs=new Map();   // runs: each affected train's delay and platform changes that day
  function record(t){
+  if(t.dailyProblem)runs.set(t.id,{dailyDelay:t.dailyDelay,platforms:t.platforms,plat:t.plat,platformChanged:t.platformChanged});
   if(t.dailyCancelled)cancelled.add(t.id);
   if(t.dailyDelay)delays.set(t.id,stopDelays({...t,status:'Expected +'+t.dailyDelay+' min'}));
  }
@@ -989,7 +991,7 @@ function rrRoadOperations(offset){
    rrAssignOperation(copy,r,i,target);record(copy);
   }
  }
- return {cancelled,delays};
+ return {cancelled,delays,runs};
 }
 function rrReplacementPlan(){
  const key=RR_DAY_KEY,prior=rrDateKey(rrDay(-1));
@@ -1146,7 +1148,7 @@ function rrReplacementPlan(){
   if(today.has(t.id))dispatch(t,0);
   if(yesterday.has(t.id))dispatch(t,-1);
  }
- return {trips,byId,byTrain,yesterday};
+ return {trips,byId,byTrain,yesterday,yesterdayRuns:operations(-1).runs};
 }
 function rrReplacementTime(m){
  return rrMinutesToInput(m%1440)+(m>=1440?' +'+Math.floor(m/1440):'');
@@ -1261,15 +1263,17 @@ function rrWithBoardTime(t){
    if(boardRel>=-2)return {...row,boardRel:railRel};
   }
  }
- const rel=rrRelative(stopOrdinal(t,t.hereIndex)-(t.isArrival?rrDwellMinutes(t,t.hereIndex):0),RR_NOW,2);
- // A 23:58 service delayed to 00:08 is still today's working. Keep its
- // delay and notice. The board divider and explicit date use the revised time.
- const serviceShift=Math.round((RR_NOW+rel-stopDelay(t,t.hereIndex)-timeOrdinal(t.hereTime))/1440);
- if(serviceShift===-1)return {...t,boardRel:rel,roadDate:rrDateKey(rrDay(-1)),tomorrow:false,
-  status:rrRoad.yesterday.has(t.id)?'Cancelled':'On time',dailyAlert:null};
- const tomorrow=serviceShift>0;
+ // One row per train: the working of the day it is still due in. A train keeps the running of the day it started, so a delay,
+ // a cancellation or a platform change carries on past midnight (until 2026-12-21 the delay vanished at 00:00).
+ const rel=row=>stopOrdinal(row,row.hereIndex)-(row.isArrival?rrDwellMinutes(row,row.hereIndex):0)-RR_NOW;
+ const ran={dailyDelay:0,platforms:t.basePlatforms,plat:t.basePlat,platformChanged:{},...rrRoad.yesterdayRuns.get(t.id)};
+ const yesterday={...t,...ran,roadDate:rrDateKey(rrDay(-1)),tomorrow:false,dailyAlert:null,
+  status:rrRoad.yesterday.has(t.id)?'Cancelled':rrDelayStatus(t,ran.dailyDelay,RR_NOW+1440)};
+ if(rel(yesterday)-1440>=-2)return {...yesterday,boardRel:rel(yesterday)-1440};
+ if(rel(t)>=-2)return {...t,boardRel:rel(t),tomorrow:false};
  // Tomorrow's running is not known yet: show it as planned.
- return tomorrow?{...t,boardRel:rel,tomorrow,status:'On time'}:{...t,boardRel:rel,tomorrow};
+ const next={...t,platforms:t.basePlatforms,plat:t.basePlat,platformChanged:{},status:'On time',tomorrow:true};
+ return {...next,boardRel:rel(next)+1440};
 }
 function rrBoardStatus(t,isArrival){
  if(t.bus)return t.status;
@@ -1427,7 +1431,7 @@ const ICONS={
  'Toddler Compartment':'toddler','Power Car':'power-car',
  'Duplex':'duplex','Police':'police','First Class lounge':'first','Lost property':'lost-property','Mobility assistance':'mobility',
  // station pictograms added 2026-11-20 (RR Info/Station)
- 'Assistance':'help-point','Car park':'car-park','First aid':'first-aid','Pharmacy':'pharmacy','Business centre':'business-centre','Changing Places':'changing-places',
+ 'Assistance':'help-point','Car park':'car-park','First aid':'first-aid','Pharmacy':'pharmacy','Business centre':'business-centre','Post office':'post-office','Changing Places':'changing-places',
  'Baby feeding room':'baby-room','Water fountain':'water-fountain','Pet water point':'dog-water','Seating':'seating','Photo booth':'photo-booth',
  'Ticket machines':'ticket-machine','Defibrillator (AED)':'aed','Animal relief area':'animal-relief','Drop-off':'drop-off',
  'City check-in':'city-check-in',
@@ -1451,7 +1455,7 @@ const AIRPORT_STATIONS={has:n=>rrIsAirport(n)};
 const RR_H=(a,b)=>[a*60,b*60];
 const RR_DAILY=(a,b)=>({wk:RR_H(a,b),sat:RR_H(a,b),sun:RR_H(a,b)});
 const STATION_HOURS={
- national:{'RR Services':RR_DAILY(5.5,23.5),'Police':RR_DAILY(0,24),'First aid':RR_DAILY(0,24),'Pharmacy':{wk:RR_H(7,21),sat:RR_H(8,20),sun:RR_H(9,18)},'Business centre':{wk:RR_H(6,22),sat:RR_H(8,20),sun:RR_H(8,20)},'Mobility assistance':RR_DAILY(5,24),'First Class lounge':{wk:RR_H(5.5,22),sat:RR_H(6,22),sun:RR_H(6,22)},
+ national:{'RR Services':RR_DAILY(5.5,23.5),'Police':RR_DAILY(0,24),'First aid':RR_DAILY(0,24),'Pharmacy':{wk:RR_H(7,21),sat:RR_H(8,20),sun:RR_H(9,18)},'Post office':{wk:RR_H(8,19),sat:RR_H(9,17),sun:null},'Business centre':{wk:RR_H(6,22),sat:RR_H(8,20),sun:RR_H(8,20)},'Mobility assistance':RR_DAILY(5,24),'First Class lounge':{wk:RR_H(5.5,22),sat:RR_H(6,22),sun:RR_H(6,22)},
   'Lost property':{wk:RR_H(8,19),sat:RR_H(9,17),sun:null},'Café':{wk:RR_H(5.5,22),sat:RR_H(6,22),sun:RR_H(7,21)},'Left luggage':{wk:RR_H(6,23),sat:RR_H(6,23),sun:RR_H(7,22)}},
  major:{'RR Services':{wk:RR_H(6,22),sat:RR_H(7,21),sun:RR_H(7,21)},'First aid':{wk:RR_H(6,23),sat:RR_H(7,23),sun:RR_H(7,22)},'Pharmacy':{wk:RR_H(8,20),sat:RR_H(9,18),sun:null},'Police':{wk:RR_H(7,23),sat:RR_H(7,23),sun:RR_H(8,22)},'Mobility assistance':{wk:RR_H(6,22),sat:RR_H(7,21),sun:RR_H(7,21)},
   'Lost property':{wk:RR_H(9,17),sat:null,sun:null},'Café':{wk:RR_H(6,21),sat:RR_H(7,20),sun:RR_H(8,20)},'Left luggage':{wk:RR_H(7,21),sat:RR_H(8,20),sun:RR_H(8,20)}},
@@ -1657,7 +1661,7 @@ function pictoItem(name){
 // no 'Accessible' at stations (owner 2026-12-17: "accessible is not a facility"); step-free access shows per platform and lift
 const STATION_CORE=['Information','Assistance','Defibrillator (AED)','Ticket machines','Accessible Toilet','Toilet','Lift','Escalator'];   // no Seating (user 2026-11-22: "remove seating from facilities")
 const STATION_AMENITIES={   // no Wi-Fi at stations (owner 2026-12-17: "do not show wifi as facilities"); on-board Wi-Fi stays a train feature
- national:['Café','Restaurant','Pharmacy','Business centre','Left luggage','Cycle parking','Car park','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
+ national:['Café','Restaurant','Pharmacy','Business centre','Post office','Left luggage','Cycle parking','Car park','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
  major:['Café','Restaurant','Pharmacy','Left luggage','Cycle parking','Car park','Drop-off','Baby Changing','Baby feeding room','Changing Places','Family room','Water fountain','Pet water point','Animal relief area','Photo booth'],
  regional:['Café','Left luggage','Drop-off','Baby Changing','Water fountain'],
  local:['Café']
@@ -1762,7 +1766,7 @@ const RR_FAC_GROUPS=[
  ['Tickets and information','Billets et information',['RR Services','Information','Assistance','Mobility assistance','Ticket machines','City check-in','First Class lounge','Lost property']],   // assistance is a help desk, like information (owner 2026-12-17)
  ['Accessibility','Accessibilité',['Lift','Escalator','Accessible Toilet','Changing Places']],
  ['Safety','Sécurité',['Police','First aid','Defibrillator (AED)']],
- ['Amenities','Commodités',['Toilet','Left luggage','Baby Changing','Baby feeding room','Family room','Water fountain','Pet water point','Animal relief area','Photo booth','Business centre']],
+ ['Amenities','Commodités',['Toilet','Left luggage','Baby Changing','Baby feeding room','Family room','Water fountain','Pet water point','Animal relief area','Photo booth','Business centre','Post office']],
  ['Food and shops','Restauration et commerces',['Café','Restaurant','Pharmacy']],
  ['Cycles and cars','Vélos et voitures',['Cycle parking','Car park','Drop-off']]];
 function rrFacilityGroups(list){const out=RR_FAC_GROUPS.map(([en,fr,m])=>[en,fr,m.filter(f=>list.includes(f))]);   // in the group's own order
@@ -5528,7 +5532,7 @@ const rrFrenchExact=Object.freeze({
  'Find trains':'Rechercher','Searching…':'Recherche…','Reset':'Effacer','Edit':'Modifier','Edit search':'Modifier la recherche','From':'Départ','To':'Arrivée',
  'Direct only':'Trajets directs uniquement','High-speed only':'Grande vitesse uniquement',
  'Time':'Heure','Train':'Train','Destination':'Destination','To / Via':'Vers / Via','From / Via':'De / Via','Outer circle':'Circulaire extérieure','Continues round the outer circle':'Continue sur la boucle extérieure','Continues round the inner circle':'Continue sur la boucle intérieure','Inner circle':'Circulaire intérieure','Outer circle: clockwise':'Circulaire extérieure : sens horaire','Inner circle: anticlockwise':'Circulaire intérieure : sens antihoraire',
- 'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Changing Places':'Toilettes adaptées avec banc','Changing places':'Toilettes adaptées avec banc','Car park':'Parking','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
+ 'Stations':'Gares','First aid':'Premiers secours','Pharmacy':'Pharmacie','Business centre':'Centre d’affaires','Post office':'Bureau de poste','Changing Places':'Toilettes adaptées avec banc','Changing places':'Toilettes adaptées avec banc','Car park':'Parking','Baby feeding room':'Espace allaitement','Water fountain':'Fontaine à eau','Pet water point':'Point d’eau pour animaux','Seating':'Places assises','Photo booth':'Photomaton','Ticket machines':'Distributeurs de billets','Defibrillator (AED)':'Défibrillateur (DAE)','Animal relief area':'Espace pour animaux','Drop-off':'Dépose-minute','Staffed first aid room':'Poste de premiers secours','Medicines and toiletries':'Médicaments et produits d’hygiène','Desks, printing and meeting rooms':'Postes de travail, impression et salles de réunion','Origin':'Provenance','Platform':'Voie','Status':'État','Service':'Type de train','Route details':'Détails de la ligne','Route':'Parcours','all stations':'toutes les gares','main stations only':'gares principales uniquement','No more departures today.':'Plus de départs aujourd’hui.','RR Local · 4-car suburban EMU':'RR Banlieue · automotrice de banlieue, 4 voitures','RR Local · two coupled 4-car EMUs':'RR Banlieue · deux automotrices de 4 voitures','Frequent stopping service with wide doors and level boarding.':'Desserte fréquente, portes larges et accès de plain-pied.','Two L4 units at peak times; you cannot walk between the units.':'Deux unités L4 aux heures de pointe ; pas d’intercirculation entre les unités.','Driving cab · multi-purpose area for bicycles, pushchairs and wheelchairs':'Cabine de conduite · espace multifonction pour vélos, poussettes et fauteuils roulants','Priority seats':'Places prioritaires','Level boarding · wheelchair spaces':'Accès de plain-pied · emplacements PMR','Hide earlier stops':'Masquer les arrêts','Out of order':'Hors service','Expected back':'Retour prévu','The lift to the platforms is out of order. Step-free access: ask RR staff for help or use the next station.':'L’ascenseur vers les quais est hors service. Accès de plain-pied : demandez de l’aide au personnel RR ou utilisez la gare suivante.','The escalator is stopped for repairs. Please use the stairs or the lift.':'L’escalier mécanique est arrêté pour réparation. Veuillez utiliser l’escalier ou l’ascenseur.','The accessible toilet is closed for repairs.':'Les toilettes accessibles sont fermées pour réparation.','The toilets are closed for cleaning.':'Les toilettes sont fermées pour nettoyage.','Show earlier stops':'Afficher les arrêts précédents','Help and services':'Aide et services','RR Services':'Services RR','Police':'Police','Mobility assistance':'Assistance PMR','First Class lounge':'Salon Première classe','Lost property':'Objets trouvés','City check-in':'Enregistrement en ville','Cycle parking':'Parking vélos','Family room':'Salle famille','Lockers and staffed bag storage':'Casiers et consigne surveillée','Open 24 hours':'Ouvert 24 h/24','Opening hours':'Horaires d’ouverture','Mainline and high-speed':'Magistrale et grande vitesse','First and last trains':'Premiers et derniers trains','Towards':'Direction','Station':'Gare','Closed':'Fermé','Daily':'Tous les jours','24 hours':'24 h/24','Mon–Fri':'Lun–ven','Saturday':'Samedi','Sunday':'Dimanche','Tickets, travel advice and help with your journey':'Billets, conseils et aide pour votre voyage','Run by the Federal Police':'Assuré par la Police fédérale','Help getting on and off trains':'Aide à la montée et à la descente des trains','For First Class ticket holders':'Réservé aux titulaires d’un billet de Première classe','Items found on trains and at the station':'Objets trouvés dans les trains et en gare','Food and drinks':'Restauration','Left luggage':'Consigne à bagages','Journey from here':'Trajet depuis cette gare','Journey to here':'Trajet vers cette gare','Choose a station':'Choisissez une gare','Plan a journey':'Planifiez un trajet','Major stations':'Grandes gares','Operator':'Transporteur','Services':'Services','Facilities':'Équipements','Choose a From and a To station.':'Choisissez une gare de départ et une gare d’arrivée.',
  'Departure':'Départ','Arrival':'Arrivée','Calling at':'Gares desservies',
  'Radeland time':'Heure du Radeland',
  'Train cancelled':'Train supprimé',[RR_REPLACEMENT_BUS]:'Car de substitution',
