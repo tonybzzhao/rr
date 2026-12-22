@@ -1531,7 +1531,10 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   // calling points in one format (owner 2026-12-19 "all calling at now become time line station platform format like journey folded stops
   // ... slightly tighten spacing (not hard coded number, proportionate to text size)" and journey stops "unify time-station name-platform
   // number, use same spacing logic"): time | line | station | platform, one text size, each plain row 1.35 + 2 x 0.45 of that size tall
-  {const st0=currentStation,marked=[];let n=0;
+  {const st0=currentStation,marked=[];let n=0;const wrapped={};
+   // a name on two lines or more is always measured, not only when such a train happens to run: one plain row and one with a changed time
+   const long=(rows,lab,sel)=>{for(const chg of [false,true]){const r=[...rows].find(r=>r.getClientRects().length&&!!r.querySelector(sel[0]+' .time-delayed')===chg);if(!r)continue;const N=r.querySelector(sel[2]),h=N.innerHTML;
+     N.textContent='Mapleriver International Exhibition Centre and Harbour Gardens North Interchange';row(r,lab+' (long name)',sel);wrapped[lab+(chg?', changed time':', plain')]=1;N.innerHTML=h}};
    const row=(r,lab,[ti,li,na,pl])=>{if(!r.getClientRects().length)return;const T=r.querySelector(ti),L=r.querySelector(li),N=r.querySelector(na),P=r.querySelector(pl);
     if(!T||!L||!N||!P){bad('calling point: time, line, station or platform missing',lab+' '+r.textContent.trim().slice(0,40));return}n++;
     const x=e=>e.getBoundingClientRect();if(!(x(T).left<x(L).left&&x(L).left<x(N).left&&x(N).left<x(P).left))bad('calling point not in time | line | station | platform order',lab+' '+N.textContent.trim());
@@ -1551,8 +1554,9 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
    try{window.rrPlatformChangedFrom=(t,s)=>{if(!t.platforms?.[s]||String(t.platforms[s])==='7')return '';if(!pmap.has(t.id+s))pmap.set(t.id+s,(pk++)%3===0);return pmap.get(t.id+s)?'7':''};   // some changed values to measure (restored after)
     TRAINS.forEach((t,i)=>{if(i%3===0&&!t.bus&&!delayMinutes(t.status)&&!/cancel/i.test(t.status||'')){marked.push([t,t.status]);t.status='Expected +6 min'}});rrDelayCache.clear?.();
     setViewMode('departures');setCurrentStation(LABELS.find(s=>upcoming(s).length>3)||st0);
-    for(const tr of [...document.querySelectorAll('#board .trainrow')].slice(0,3)){tr.click();for(const r of document.querySelectorAll('#detailsBody .stop-list>.stop:not(.stop-fold,.stop-continues,.stop-folded,.has-checkin):not(:has(>.rr-ferry-call,>.rr-through-call))'))row(r,'calling at',['.stop-time','.stop-marker','.stop-name','.jt-plat'])}
-    const [p1,p2]=[...rrPlans.keys()];for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,3)){setViewMode('journeys');chooseJourney(j);document.querySelectorAll('.jt-calls-toggle[aria-expanded="false"]').forEach(b=>b.click());for(const r of document.querySelectorAll('.jt-calls-list>.jt-call'))row(r,'journey stops',['.jt-time','.jt-spine','.jt-station','.jt-plat'])}
+    for(const tr of [...document.querySelectorAll('#board .trainrow')].slice(0,3)){tr.click();const R=document.querySelectorAll('#detailsBody .stop-list>.stop:not(.stop-fold,.stop-continues,.stop-folded,.has-checkin):not(:has(>.rr-ferry-call,>.rr-through-call))'),q=['.stop-time','.stop-marker','.stop-name','.jt-plat'];for(const r of R)row(r,'calling at',q);long(R,'calling at',q)}
+    const [p1,p2]=[...rrPlans.keys()];for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,3)){setViewMode('journeys');chooseJourney(j);document.querySelectorAll('.jt-calls-toggle[aria-expanded="false"]').forEach(b=>b.click());const R=document.querySelectorAll('.jt-calls-list>.jt-call'),q=['.jt-time','.jt-spine','.jt-station','.jt-plat'];for(const r of R)row(r,'journey stops',q);long(R,'journey stops',q)}
+    for(const l of ['calling at','journey stops'])if(!wrapped[l+', plain']&&!wrapped[l+', changed time'])bad('calling point: no long name measured',l);
     // a changed journey card starts at the card's own inset: the box (one line) or the old time's figures (stacked), from the type (owner 2026-12-19)
     if(CSS.supports('text-box','trim-both cap alphabetic')){
      let m=0;for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,8)){setViewMode('journeys');chooseJourney(j);const h=[...document.querySelectorAll('.journey-summary-time')].find(e=>e.getClientRects().length&&e.querySelector('.time-delayed'));if(!h)continue;m++;
