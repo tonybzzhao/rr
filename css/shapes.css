@@ -2261,6 +2261,15 @@ input[type=search]::-webkit-search-cancel-button{display:none}
  #detailsBody .stop-list>.stop>.jt-plat .pl-long{display:none!important}
  #detailsBody .stop-list>.stop>.jt-plat .pl-short{display:inline-flex!important;align-items:center}
  :is(#detailsBody .stop-list>.stop,.jt-calls-list>.jt-call)>.jt-plat :is(.pl-word,.pl-num){text-box:trim-both cap alphabetic}
+ /* a journey's stops hang from the row's top too, so a long name's second line moves nothing. Under a changed time the first line is
+    the middle of the old time over its box: figures (.75 of the new time's size), gap and box */
+ .jt-calls-list>.jt-call{--call-mid:calc(var(--call-pad) + .675em)}
+ .jt-calls-list>.jt-call:has(>.jt-time .time-delayed){--call-mid:max(var(--call-pad) + .675em,var(--fs-small) * (.75 + var(--clock-gap-y) + 1.55) / 2)}
+ .jt-calls-list>.jt-call>:is(.jt-time,.jt-plat){align-self:start;align-content:center;height:calc(2 * var(--call-mid))}
+ .jt-calls-list>.jt-call>.jt-station{align-self:start;margin-top:calc(var(--call-mid) - var(--call-pad) - .675em)}
+ .jt-calls-list>.jt-call>.jt-spine>.jt-tick{top:var(--call-mid)}
+ .jt-calls-list>.jt-call>.jt-spine::before{height:var(--call-mid)}
+ .jt-calls-list>.jt-call>.jt-spine::after{top:var(--call-mid)}
 }
 
 #planWorld .native-core { fill:color-mix(in srgb,var(--ink) 19%,var(--surface));stroke:var(--stroke-strong);stroke-width:.65px;pointer-events:none }
