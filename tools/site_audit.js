@@ -154,6 +154,15 @@
   setViewMode('departures')}
 // every main / central station has Regio trains (user 2026-11-21: "why regio won't serve a central station???")
 {let nm=0;for(const x of STATIONS)if(LABELS.includes(x.name)||/(Central|Centrale|Hbf|Main)$/.test(x.name)){nm++;if(!/R/.test(x.sys||''))bad('main station without Regio trains',x.name)}out.counts['main stations with Regio checked']=nm}
+// A station plan can add mapped bus, coach, taxi, tram and ferry links.
+// Check the exact multiset of modes from both registers, including any duplicates.
+const connectionModesMatch=(x,rows)=>{
+ const want=x.conn.map(c=>c[0]);
+ if(want.includes('metro'))for(const c of rrPlans.get(x.name)?.connections||[]){
+  if(!['car','cycle'].includes(c.mode)&&!want.includes(c.mode))want.push(c.mode);
+ }
+ return want.sort().join('|')===[...rows].map(e=>e.dataset.mode).sort().join('|');
+};
 // Onward travel (owner 2026-12-17, superseding the 2026-11-23 card of its own): connections are the first group of the
 // Facilities card, as db.info's local-transport group, never a "Connections" group inside Services
 {let no=0;for(const x of STATIONS.filter(x=>x.conn?.length).slice(0,15)){fillStationInfo(x.name);no++;const fac=detail.querySelector('.station-facilities');
@@ -161,7 +170,7 @@
   if(!first||!first.classList.contains('station-onward-sub'))bad('Onward travel not the first Facilities group',x.name+': '+(first?.textContent||'no Facilities card'));
   if(detail.querySelector('.rr-card.station-onward'))bad('Onward travel still a card of its own',x.name);
   if([...detail.querySelectorAll('.station-svc-group')].some(h=>h.textContent==='Connections'))bad('Connections group still inside Services',x.name);
-  if((fac?.querySelectorAll('.station-onward .station-conn').length||0)!==x.conn.length)bad('Onward travel rows missing',x.name)}out.counts['Onward travel groups checked']=no}
+  if(!connectionModesMatch(x,fac?.querySelectorAll('.station-onward .station-conn')||[]))bad('Onward travel rows missing',x.name)}out.counts['Onward travel groups checked']=no}
 // way outs under the platforms (owner 2026-12-18 "add way outs under platforms, use same square number badges just change to
 // yellow square black text"; "platforms, squares, divider, way outs, squares"): every mapped station with numbered way outs
 // lists each once, in number order, straight under the platform squares and a divider; the squares are the platform squares'
@@ -334,7 +343,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   /* coaches (user 2026-11-22): every airport station and every city main station has long-distance coaches, once the data has them */
   if(STATIONS.some(x=>(x.conn||[]).some(c=>c[0]==='coach')))for(const x of STATIONS)if(rrIsAirport(x.name)&&/Airport\b/.test(x.name)&&!(x.conn||[]).some(c=>c[0]==='coach'))bad('airport station without coaches',x.name);
   for(const x of withC.filter((_,i)=>i%Math.max(1,Math.floor(withC.length/12))===0).slice(0,12)){fillStationInfo(x.name);const rows=[...detail.querySelectorAll('.station-conn')];nc++;
-   if(rows.length!==x.conn.length)bad('station connections missing from Services',x.name);
+   if(!connectionModesMatch(x,rows))bad('station connections missing from Services',x.name);
    for(const r of rows){const m=r.dataset.mode;if(m!=='metro'&&!r.querySelector('.station-conn-icon use'))bad('connection without its pictogram',x.name+': '+m);
     if(m==='airport'&&!/ \([A-Z]{3}\)$/.test(r.querySelector('.station-svc-name').textContent.trim()))bad('airport row without its official name and (IATA) code',x.name)}}
   // invented names are English (Windale, not Vindelle; user 2026-11-21) and every airport code is unique
@@ -607,10 +616,21 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
    }
   }
   setCurrentStation(st0||LABELS[0]);out.counts['responsive delay statuses checked']=ne}
- // metro connections carry the official names (user 2026-11-22, Metro_names_for_approval.csv): English = official name, French "Métro";
- // a U-Bahn keeps its name in every language (owner 2026-12-17: "Havenbolme should be U-Bahn in all languages")
- {const OFFICIAL=new Set(['Peiting URS','Metrail','Prinsburg Underground','Somerfield Underground','Yuchow Underground','Chungsia Metro','Windale Metro','Victoria Metro','Yenchia Metro','Touraine Metro','Havenbolme U-Bahn','Amptonside Metro']);let nm=0;
-  for(const x of STATIONS)for(const c of x.conn||[])if(c[0]==='metro'){nm++;if(!OFFICIAL.has(c[1]))bad('metro connection not under its official name',x.name+': '+c[1]);if(c[3]!==(/U-Bahn$/.test(c[1])?c[1]:'Métro'))bad('metro connection not "Métro" in French',x.name+': '+c[3])}
+ // The operator and its localized caption now come from the ten-city register.
+ {const systems={Peiting:'Peiting URS',Mapleriver:'Metrail',Prinsburg:'Prinsburg Underground',Somerfield:'Somerfield Underground',Hiltsbury:'Hiltsbury Metro',Amptonside:'Amptonside Metro',Vindelle:'Windale Metro',Bayarfort:'Bayarfort Metro',Yenchia:'Yenchia Metro',Havenbolme:'Havenbolme U-Bahn'};
+  let nm=0;
+  for(const x of STATIONS){
+   const data=rrProposedMetro[x.station_id],rows=(x.conn||[]).filter(c=>c[0]==='metro');
+   if(rows.length!==Number(!!data))bad('wrong metro connection count',x.name);
+   if(!data)continue;
+   const en=systems[data[0]],fr=data[0]==='Vindelle'?'Métro de Vindelle':en;
+   const box=document.createElement('div');box.innerHTML=rrOnwardGroup(x.name);
+   const label=box.querySelector('[data-mode="metro"] .station-svc-name span');
+   if(!en||rows[0]?.[1]!==en||data[1]!==en||label?.textContent!==en)bad('metro connection not under its official name',x.name);
+   if(!fr||rows[0]?.[3]!==fr||label?.dataset.rrFr!==fr)bad('wrong French metro name',x.name);
+   nm++;
+  }
+  if(nm!==Object.keys(rrProposedMetro).length||nm!==259)bad('metro register out of sync',nm);
   out.counts['metro names checked']=nm}
  // a Connections row never repeats the plane after the airport name: its pictogram says it (user 2026-11-22: "why tf icon in connections")
  {let nc=0;for(const x of STATIONS.filter(x=>(x.conn||[]).some(c=>c[0]==='airport')).slice(0,20)){fillStationInfo(x.name);for(const r of document.querySelectorAll('#detailsBody .station-conn')){nc++;if(r.textContent.includes('✈'))bad('plane glyph in a Connections row',x.name+': '+r.textContent.trim())}}
@@ -1478,6 +1498,10 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     TRAINS.forEach((t,i)=>{if(i%3===0&&!t.bus&&!delayMinutes(t.status)&&!/cancel/i.test(t.status||'')){marked.push([t,t.status]);t.status='Expected +6 min'}});rrDelayCache.clear?.();
     const st=[...rrPlans.keys()][1]||LABELS[0];setViewMode('departures');setCurrentStation(st);scan();
     const r=[...document.querySelectorAll('#board .trainrow')].find(r=>r.querySelector('.row-time .time-delayed')&&r.querySelector('.platform .rr-plat-delayed'))||[...document.querySelectorAll('#board .trainrow')].find(r=>r.querySelector('.row-time .time-delayed'));if(r){r.click();scan()}
+    // Train details on a train this check delays itself. The marks above are today's running: just after midnight the whole board
+    // is yesterday's trains, none is marked and nothing was measured (the 2026-12-21 stop).
+    {const t=upcoming(st).find(t=>!t.bus&&!rrRoadAt(t)&&t.platforms?.[st]&&String(t.platforms[st])!=='7'&&!/cancel/i.test(t.status||''));
+     if(t){pick.set(t.id,true);chooseTrain({...t,status:'Expected +6 min'});scan()}}
     const [p1,p2]=[...rrPlans.keys()];for(const j of (p1&&p2?findJourneys(p1,p2,false):[]).slice(0,6)){setViewMode('journeys');chooseJourney(j);scan()}
     setViewMode('departures');setCurrentStation(st);for(const t of upcoming(st).filter(t=>!t.bus&&t.platforms?.[st]).slice(0,4)){fillRouteInfo(t.type,t.network,t.line,st);scan();if(document.querySelector('.route-dep-plat .rr-plat-delayed'))break}
     // The next four mainline departures may have no local or regional route panel.
@@ -1539,7 +1563,7 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
  // what the map shows - a station map its station, a route its route, the plain network the whole country
  {const st=[...rrPlans.keys()].find(n=>S.has(n));if(st){const z0=zoom,x0=panX,y0=panY,phone=matchMedia('(max-width:750px)').matches,pm=app.classList.contains('phone-map');
    if(phone)rrSetPhoneView(true,false);resize();const [ax,ay]=rrPlans.get(st).anchor,at=z=>{zoom=z;const sc=fit*zoom;panX=W/2-ax*sc-((W-graphWidth*sc)/2-minX*sc);panY=H/2-ay*sc-((H-graphHeight*sc)/2-minY*sc);updateWorld()};
-   rrPlanMode=false;at(rrNetMaxZoom());rrSetMapScale(1.5,W/2,H/2);rrPlaceWorld();if(phone&&rrPlanMode)bad('phone: zooming in opens the station map',st);rrPlanMode=false;rrPlanHere=null;
+   rrPlanMode=false;at(rrNetMaxZoom());rrSetMapScale(1.5,W/2,H/2);rrPlaceWorld();if(rrPlanMode)bad('zooming in opens the station map',st);rrPlanMode=false;rrPlanHere=null;
    rrPlanMode=true;rrPlanFrameStation(st);const fz=rrPlanFitZoom(st);for(let i=0;i<6;i++){rrSetMapScale(.5,W/2,H/2);rrPlaceWorld()}if(!rrPlanMode||Math.abs(zoom/fz-1)>.01)bad('zooming out leaves the station map',st);
    zoom=fz*3;rrPlaceWorld();$('zoomFit').click();if(!rrPlanMode||Math.abs(zoom/fz-1)>.01)bad('Fit does not frame the station map',st);
    // the marker in focus grows as a whole - plate, pictogram and number - in its own SVG transform (owner 2026-12-18: Safari
@@ -1648,7 +1672,10 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
     if(a.dataset.faceMap!==f||decodeURIComponent(a.dataset.planStation)!==n)bad('platform link to the wrong platform',n+' '+f+' -> '+a.dataset.planStation+' '+a.dataset.faceMap);
     if(a.querySelector('svg,img'))bad('platform link carries an icon',n);
     a.click();if(!rrPlanMode||rrPlanHere!==n||rrPlanFocus?.face!==f)bad('platform link does not open the station map at its platform',n+' '+f);rrPlanExit()}
-   const plain=LABELS.find(n=>!rrPlans.has(n)&&upcoming(n).some(t=>!t.bus&&t.platforms?.[n]));if(plain){setViewMode('departures');setCurrentStation(plain);chooseTrain(upcoming(plain).find(t=>!t.bus&&t.platforms?.[plain]));if(document.querySelector('#detailsBody .plat-map-link'))bad('platform link at a station without a station map',plain)}
+   const plain=LABELS.find(n=>!rrPlans.has(n)&&upcoming(n).some(t=>!t.bus&&t.platforms?.[n]));if(plain){setViewMode('departures');setCurrentStation(plain);chooseTrain(upcoming(plain).find(t=>!t.bus&&t.platforms?.[plain]));for(const btn of document.querySelectorAll('#detailsBody .plat-map-link')){
+ const target=decodeURIComponent(btn.dataset.planStation),stop=btn.closest('.stop')?.querySelector('.stop-name')?.textContent;
+ if(!stop||target!==stop||!rrPlanFaceAnchor(target,btn.dataset.faceMap))bad('platform link at a station without a station map',plain+' / '+target)
+}}
    const [p1,p2]=[...rrPlans.keys()],j=p1&&p2&&findJourneys(p1,p2,false)[0];
    if(j){setViewMode('journeys');chooseJourney(j);const ends=[j.legs[0].from,j.legs.at(-1).to],got=[...document.querySelectorAll('#detailsBody .jt-plat .plat-map-link')].map(a=>decodeURIComponent(a.dataset.planStation));
     for(const e of ends)if(rrPlans.has(e)&&!got.includes(e))bad('journey leg platform not a station map link',p1+' to '+p2+': '+e);nl+=got.length;
@@ -1719,6 +1746,53 @@ const b=i.parentElement.querySelectorAll(':scope>.input-clear');if(b.length!==1)
   for(const loc of ['en','fr']){rrApplyLocale(loc);for(const n of ['Peiting Central','Mapleriver Central'].filter(n=>S.has(n))){fillStationInfo(n);rrLocalizeSubtree(document.body);check(loc+' station '+n)}
    const t=TRAINS.find(x=>x.ring)||TRAINS[0];setCurrentStation(t.route[1][0]);openAuditedTrain(t);rrLocalizeSubtree(document.body);check(loc+' train')}
   rrApplyLocale(loc0);setCurrentStation(st0||LABELS[0]);out.counts['line breaks checked']=nw}
+ // over midnight: a train keeps the running of the day it started, and tonight's running is not shown a day early (until 2026-12-21
+ // every delay vanished at 00:00). Read at 00:03, whatever the time now.
+ {const now0=RR_NOW;let n=0,late=0;try{RR_NOW=3;rrRefreshLiveStatus();
+   for(const st of LABELS)for(const t of upcoming(st)){if(t.bus||t.roadDate===RR_DAY_KEY)continue;n++;const d=delayMinutes(t.status);
+    if(t.roadDate&&t.status!=='Cancelled'){const run=rrRoad.yesterdayRuns.get(t.id),want=run?.dailyDelay&&1443>=timeOrdinal(t.route[0][1])-90?run.dailyDelay:0;if(want)late++;
+     if(d!==want)bad('after midnight: a train that started yesterday lost or changed its delay',st+' '+t.id+' +'+d+', ran +'+want)}
+    else if(d&&t.boardRel>1200)bad('after midnight: tonight’s delay shown a day early',st+' '+t.id)}
+   if(!late)bad('after midnight: no late overnight train found to check',RR_DAY_KEY)}
+  finally{RR_NOW=now0;rrRefreshLiveStatus()}out.counts['trains over midnight checked']=n}
+ // journeys follow the boards over midnight: at 00:03, midday and 23:59 each leg has the time, status and platform its train shows on the
+ // board. Three of yesterday's trains are given a delay, a platform change and a cancellation, so every kind is read whatever the day.
+ {const now0=RR_NOW,view0=viewMode,st0=currentStation,q0=appliedJourneyQuery,res0=journeyResults,date=rrIsoDate(rrDay(0)),runs0=new Map(rrRoad.yesterdayRuns),off0=new Set(rrRoad.yesterday);let n=0,moved=null;
+  const search=(a,b)=>rrSearchJourneyResults({from:a,to:b,stopovers:[],options:rrJourneyOptions({maxChanges:0}),when:{mode:'depart',time:RR_NOW,date}});
+  const look=(t,st)=>[stopStatus(t,t.route.findIndex(r=>r[0]===st)),rrPlatformAt(t,st),rrPlatformChangedFrom(t,st)].join('|');
+  try{for(const at of [3,720,1439]){RR_NOW=at;rrRefreshLiveStatus();rrRoad.yesterdayRuns=new Map(runs0);rrRoad.yesterday=new Set(off0);const clock=at===3?'00:03':at===720?'12:00':'23:59',kinds=new Map();
+    if(at===3){for(const st of LABELS){if(kinds.size===3)break;for(const t of upcoming(st)){
+       if(kinds.size===3)break;if(t.bus||!t.roadDate||t.roadDate===RR_DAY_KEY||t.boardRel<5||runs0.has(t.id)||off0.has(t.id)||[...kinds.values()].some(k=>k.id===t.id)||!/^\d+$/.test(t.basePlatforms[st]||''))continue;
+       const kind=['delay','platform','cancel'][kinds.size],base=t.basePlatforms[st];kinds.set(kind,{id:t.id,st,to:t.route.at(-1)[0]});
+       if(kind==='cancel')rrRoad.yesterday.add(t.id);
+       else rrRoad.yesterdayRuns.set(t.id,{dailyDelay:kind==='delay'?25:0,platforms:kind==='platform'?{...t.basePlatforms,[st]:'97'}:t.basePlatforms,plat:t.basePlat,platformChanged:kind==='platform'?{[st]:base}:{}})}}
+     if(kinds.size!==3)bad('journeys after midnight: no overnight trains to test',[...kinds.keys()].join())}
+    const pairs=[...kinds].map(([kind,k])=>[k.st,k.to,kind,k.id]);
+    for(const st of LABELS.slice(0,24))for(const t of upcoming(st).filter(t=>!t.bus&&(t.dailyProblem||t.roadDate)).slice(0,2))pairs.push([st,t.route.at(-1)[0]]);
+    // a train that has already gone today, given a platform change today (none happen by themselves while every platform is reviewed)
+    if(at===720){let st,id;for(st of LABELS){id=upcoming(st).find(t=>t.tomorrow&&t.basePlatforms[st])?.id;if(id)break}const t=TRAINS.find(x=>x.id===id);
+     if(t){moved={t,platforms:t.platforms,platformChanged:t.platformChanged};t.platforms={...t.basePlatforms,[st]:'97'};t.platformChanged={[st]:t.basePlatforms[st]};pairs.push([st,t.route.at(-1)[0],'later',t.id])}
+     else bad('journeys: no departed train to test','12:00')}
+    for(const [a,b,kind,id] of pairs){const board=new Map(upcoming(a).map(t=>[t.id,t]));let seen=false;
+     for(const j of search(a,b)){const l=j.legs[0],row=board.get(l.train.id),t=rrJourneyDisplayTrain(l),ahead=l.day-rrDayNumber();if(l.train.bus)continue;n++;
+      if(ahead>0&&(delayMinutes(t.status)||rrPlatformChangedFrom(t,a)))bad('journey: today’s running shown on a later day',clock+' '+a+' '+t.id);
+      if(kind==='later'&&l.train.id===id&&ahead===1)seen=true;
+      const same=row&&row.route[row.hereIndex][0]===l.from&&(row.roadDate&&row.roadDate!==RR_DAY_KEY?-1:row.tomorrow?1:0)===ahead;if(!same)continue;
+      if(look(row,l.from)!==look(t,l.from)||row.status!=='Cancelled'&&row.boardRel+RR_NOW!==l.dep)bad('journey differs from the departure board',clock+' '+a+' '+t.id+': '+look(t,l.from)+', board '+look(row,l.from));
+      if(l.train.id!==id||ahead!==-1)continue;seen=true;if(kind==='cancel')continue;
+      setViewMode('journeys');chooseJourney(j);const e=detail.querySelector('.jt-node.jt-board');
+      if(kind==='delay'?!e?.querySelector('.time-delayed'):!e?.textContent.includes('97'))bad('journey details: overnight '+kind+' not shown',a+' '+t.id);
+      const open=rrOpenTrainAt(t.id,a);if(!open||look(open,a)!==look(t,a))bad('train details differ from the journey they open from',a+' '+t.id)}
+     if(kind&&seen!==(kind!=='cancel'))bad(kind==='cancel'?'journey offers a train cancelled yesterday':'overnight train missing from journeys',a+' '+id)}}}
+  finally{if(moved){moved.t.platforms=moved.platforms;moved.t.platformChanged=moved.platformChanged}rrRoad.yesterdayRuns=runs0;rrRoad.yesterday=off0;RR_NOW=now0;rrRefreshLiveStatus();appliedJourneyQuery=q0;journeyResults=res0;clear();setViewMode(view0);setCurrentStation(st0||LABELS[0])}
+  out.counts['journeys over midnight checked']=n}
+ // post offices: every national hub has one; on a station map it is one unit with walls (never a marker on open floor), named in both languages
+ {let n=0;for(const st of NATIONAL_HUBS){n++;if(!stationFacilities(st).includes('Post office'))bad('national hub without a post office',st);
+   const p=rrPlans.get(st);if(!p)continue;const L=rrPlanLocs(st,'Post office');if(L.length!==1){bad('post office: not one place on the station map',st+' '+L.length);continue}
+   const q=L[0],inUnit=p.areas.some(a=>{if(a.level!==q.level||!/^(room|unit-)/.test(a.kind))return false;const v=[...a.d.matchAll(/([\d.]+)[ ,]([\d.]+)/g)].map(m=>[+m[1],+m[2]]);let c=false;
+    for(let i=0,j=v.length-1;i<v.length;j=i++)if((v[i][1]>q.y)!==(v[j][1]>q.y)&&q.x<(v[j][0]-v[i][0])*(q.y-v[i][1])/(v[j][1]-v[i][1])+v[i][0])c=!c;return c});
+   if(!inUnit)bad('post office: no unit round it on the station map',st);if(!q.where?.[0]||!q.where?.[1])bad('post office: hall not named in both languages',st)}
+  if(rrFrenchText('Post office')!=='Bureau de poste')bad('post office: French name',rrFrenchText('Post office'));out.counts['post offices checked']=n}
  // an inline style never takes a url() from a custom property: there "../assets" resolves against the page, not the stylesheet that
  // declared it, and on the live site (served under /rr/) points at the site root - the operator-logo shelf 404'd that way from #324
  // until 2026-12-20; on a root-served copy it looks fine, so the rule is checked, not the request
