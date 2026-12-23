@@ -2947,13 +2947,15 @@ function rrOnLand(x, y) {
    const b = ring[(i + 1) % ring.length], last = Math.floor(Math.max(a[1], b[1]) / 4);
    for (let k = Math.floor(Math.min(a[1], b[1]) / 4); k <= last; k++) {
     if (!rrCoastBands.has(k)) rrCoastBands.set(k, []);
-    rrCoastBands.get(k).push([...a, ...b]);
+    rrCoastBands.get(k).push([...a, ...b, ring]);
    }
   });
  }
- let inside = false;
- for (const [ax, ay, bx, by] of rrCoastBands.get(Math.floor(y / 4)) || [])
+ let inside = false, current;   // ring by ring: an island in a lagoon lies inside two rings
+ for (const [ax, ay, bx, by, ring] of rrCoastBands.get(Math.floor(y / 4)) || []) {
+  if (ring !== current) { if (inside) return true; current = ring; }
   if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+ }
  return inside;
 }
 function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
