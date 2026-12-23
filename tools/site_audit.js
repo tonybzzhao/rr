@@ -46,7 +46,9 @@
  const perim=r=>r.reduce((s,p,i)=>s+Math.hypot(r[(i+1)%r.length][0]-p[0],r[(i+1)%r.length][1]-p[1]),0);
  const lakes=(GRAPH.water||[]).filter(r=>area(r)>60&&4*Math.PI*area(r)/perim(r)**2>0.08) /* compact: a lake, not a long thin river */.map(r=>{const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);return{r,b:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}});
  const inRing=(x,y,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
- const onLand=(x,y)=>(GRAPH.land||[]).some(r=>inRing(x,y,r));
+ // the coast is detailed (100,000 points and more): a point is tested against the shore at its own height only, in bands of 2 map units, ring by ring (an island in a lagoon lies inside two rings)
+ const shore=new Map();for(const r of GRAPH.land||[])r.forEach((a,i)=>{const b=r[(i+1)%r.length];for(let k=Math.floor(Math.min(a[1],b[1])/2);k<=Math.floor(Math.max(a[1],b[1])/2);k++){if(!shore.has(k))shore.set(k,[]);shore.get(k).push([a[0],a[1],b[0],b[1],r])}});
+ const onLand=(x,y)=>{let c=false,ring;for(const [xi,yi,xj,yj,r] of shore.get(Math.floor(y/2))||[]){if(r!==ring){if(c)return true;ring=r}if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
  const wetSeg=new Map();
  const isWet=(x,y)=>lakes.some(l=>x>=l.b[0]&&x<=l.b[2]&&y>=l.b[1]&&y<=l.b[3]&&inRing(x,y,l.r))||!onLand(x,y);
  const wetLen=(a,b)=>{const k=a<b?a+'_'+b:b+'_'+a;if(wetSeg.has(k))return wetSeg.get(k);const [x1,y1]=P[a],[x2,y2]=P[b],L=Math.hypot(x2-x1,y2-y1),n=Math.max(1,Math.ceil(L/0.5));
@@ -117,6 +119,10 @@
  const seen=new Set();let nt=0;
  for(const t of TRAINS){const key=(t.mp??'x')+'|'+t.route.map(x=>x[0]).join('>');if(seen.has(key))continue;seen.add(key);nt++;
   const r=getTrainPath(t),ends=routeStopPathEnds.get(t.id)||[];checkPath(rrTrainLabel(t)+' '+t.route[0][0]+' - '+t.route.at(-1)[0],r,t.route.map(x=>x[0]),ends,true,t)}
+ // a train ferry sails between ports at the shore: no more than 0.3 km of its crossing may lie over land
+ for(const f of GRAPH.trainFerries){const [a,b]=f.quays.map(i=>P[i]),n=2000,km=Math.hypot(b[0]-a[0],b[1]-a[1])/RR_UNITS_PER_KM;let dry=0;
+  for(let i=0;i<n;i++){const t=(i+.5)/n;if(onLand(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))dry+=km/n}
+  if(dry>.3)bad('train ferry drawn over land',f.fromPt+'–'+f.toPt+': '+dry.toFixed(1)+' km')}
  for(const f of GRAPH.trainFerries)for(const [a,b] of [[f.fromPt,f.toPt],[f.toPt,f.fromPt]]){
   if(!crossings.has(a+'_'+b))bad('missing scheduled train ferry direction',a+' to '+b);
   if(edge.has(a+'_'+b))bad('ferry represented as track',a+' to '+b)

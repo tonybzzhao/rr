@@ -2,7 +2,8 @@
 
 This is for the GIS writer. Since 22 December 2026 the data comes from the national hydrology release
 (`_work/hydrology_v2/release/`, later `physical_active/`): `Radeland_Hydrology.gpkg`, layers `revised_major_rivers`,
-`river_channels` and `lakes`. The coast (`land`) is unchanged.
+`river_channels` and `lakes`. The coast and islands (`land`) come from the same release:
+`Radeland_Geography_v2.gpkg`, layer `land`.
 
 The rule is: **"only major water bodies in web map, details in GIS."** The site draws major rivers and major lakes, and nothing
 else: no minor streams, no small lakes and no wetlands, at any zoom. Leave a key out, or make it `[]`, and the site draws
@@ -19,6 +20,13 @@ GRAPH = {pts, edges, land, water, links, paths, causeways,
 
 Use the same space and the same `site((x * U, y * U))` transform as `land` and `water`, with points rounded to 1 decimal.
 1 km is about 2.25 units.
+
+## `land`: the coast and islands
+
+- One ring for each piece of land of 0.01 km² or more, simplified to 30 m. Coordinates keep 2 decimals.
+- Rings have no holes. Water shut in by land (a lagoon) goes to `water`.
+- Region borders (`railRegionBoundaries`) that end at the sea are cut at the coast, or run on to it.
+- A train ferry port must stand at the shore.
 
 ## `rivers`: major rivers only
 
