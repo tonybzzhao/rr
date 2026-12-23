@@ -2958,10 +2958,22 @@ function rrOnLand(x, y) {
  }
  return inside;
 }
+// Names keep off lakes too: only the lakes drawn now whose box holds the point are tested (non-zero fill, as drawn).
+function rrInLake(x, y) {
+ let winding = 0;
+ for (const lake of rrLakes) {
+  if (lake.level > rrWaterLevel || x < lake.x0 || x > lake.x1 || y < lake.y0 || y > lake.y1) continue;
+  const ring = lake.points;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+   const [ax, ay] = ring[j], [bx, by] = ring[i];
+   if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) winding += by > ay ? 1 : -1;
+  }
+ }
+ return winding !== 0;
+}
 function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
  const groups = GRAPH.railRegionLabelAnchors;
  if (!groups?.length || !rrCanShowRailRegionNames()) return;
- const water = $('waterShape');
  const boundaryGrid = rrScreenGrid();
  for (const path of GRAPH.railRegionBoundaries) {
   for (let i = 1; i < path.length; i++) {
@@ -2989,8 +3001,8 @@ function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
   if ((!allowMinorOverlap || selectedPath.length) && segGrid.some(x,y,x+w,y+h,crosses)) return false;
   if (boundaryGrid.some(x,y,x+w,y+h,crosses)) return false;
   const insideLand = (along, across) => {
-   const point = new DOMPoint((cx+along*tx+across*nx-offX)/scale,(cy+along*ty+across*ny-offY)/scale);
-   return rrOnLand(point.x, point.y) && !water.isPointInFill(point);
+   const px = (cx+along*tx+across*nx-offX)/scale, py = (cy+along*ty+across*ny-offY)/scale;
+   return rrOnLand(px, py) && !rrInLake(px, py);
   };
   return insideLand(0,0) && [-halfWidth,halfWidth].every(along =>
    [-halfHeight,halfHeight].every(across => insideLand(along,across)));
