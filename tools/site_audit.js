@@ -117,6 +117,10 @@
  const seen=new Set();let nt=0;
  for(const t of TRAINS){const key=(t.mp??'x')+'|'+t.route.map(x=>x[0]).join('>');if(seen.has(key))continue;seen.add(key);nt++;
   const r=getTrainPath(t),ends=routeStopPathEnds.get(t.id)||[];checkPath(rrTrainLabel(t)+' '+t.route[0][0]+' - '+t.route.at(-1)[0],r,t.route.map(x=>x[0]),ends,true,t)}
+ // a train ferry sails between ports at the shore: no more than 0.3 km of its crossing may lie over land
+ for(const f of GRAPH.trainFerries){const [a,b]=f.quays.map(i=>P[i]),n=2000,km=Math.hypot(b[0]-a[0],b[1]-a[1])/RR_UNITS_PER_KM;let dry=0;
+  for(let i=0;i<n;i++){const t=(i+.5)/n;if(onLand(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))dry+=km/n}
+  if(dry>.3)bad('train ferry drawn over land',f.fromPt+'–'+f.toPt+': '+dry.toFixed(1)+' km')}
  for(const f of GRAPH.trainFerries)for(const [a,b] of [[f.fromPt,f.toPt],[f.toPt,f.fromPt]]){
   if(!crossings.has(a+'_'+b))bad('missing scheduled train ferry direction',a+' to '+b);
   if(edge.has(a+'_'+b))bad('ferry represented as track',a+' to '+b)

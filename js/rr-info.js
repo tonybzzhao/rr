@@ -2937,10 +2937,29 @@ const RR_RAIL_REGION_NAME_MIN_PX_PER_KM = 2;
 function rrCanShowRailRegionNames() {
  return fit * zoom * RR_UNITS_PER_KM >= RR_RAIL_REGION_NAME_MIN_PX_PER_KM;
 }
+// Names keep off the sea. The coast is detailed, so a point is tested only against the shore
+// at its own height (bands of 4 map units), never against the whole country.
+let rrCoastBands;
+function rrOnLand(x, y) {
+ if (!rrCoastBands) {
+  rrCoastBands = new Map();
+  for (const ring of GRAPH.land || []) ring.forEach((a, i) => {
+   const b = ring[(i + 1) % ring.length], last = Math.floor(Math.max(a[1], b[1]) / 4);
+   for (let k = Math.floor(Math.min(a[1], b[1]) / 4); k <= last; k++) {
+    if (!rrCoastBands.has(k)) rrCoastBands.set(k, []);
+    rrCoastBands.get(k).push([...a, ...b]);
+   }
+  });
+ }
+ let inside = false;
+ for (const [ax, ay, bx, by] of rrCoastBands.get(Math.floor(y / 4)) || [])
+  if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+ return inside;
+}
 function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
  const groups = GRAPH.railRegionLabelAnchors;
  if (!groups?.length || !rrCanShowRailRegionNames()) return;
- const coast = $('landShape'), water = $('waterShape');
+ const water = $('waterShape');
  const boundaryGrid = rrScreenGrid();
  for (const path of GRAPH.railRegionBoundaries) {
   for (let i = 1; i < path.length; i++) {
@@ -2969,7 +2988,7 @@ function rrLayoutRailRegionNames(placedGrid, dotGrid, segGrid, overlays) {
   if (boundaryGrid.some(x,y,x+w,y+h,crosses)) return false;
   const insideLand = (along, across) => {
    const point = new DOMPoint((cx+along*tx+across*nx-offX)/scale,(cy+along*ty+across*ny-offY)/scale);
-   return coast.isPointInFill(point) && !water.isPointInFill(point);
+   return rrOnLand(point.x, point.y) && !water.isPointInFill(point);
   };
   return insideLand(0,0) && [-halfWidth,halfWidth].every(along =>
    [-halfHeight,halfHeight].every(across => insideLand(along,across)));
